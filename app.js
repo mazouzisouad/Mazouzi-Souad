@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · ajouter un examen depuis « Examens à venir »';
+const APP_VERSION = '2026-11-30 · toute la journée visible sans descendre (grand écran)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -509,6 +509,17 @@ function viewConnexion() {
 
 const estMoniteur = () => Cloud.moniteur;
 
+// Toute la journée (heure de début → heure de fin) visible d'un coup sur grand écran
+function ajusterHauteurPlanning() {
+  if (UI.view !== 'planning' || window.innerWidth < 900) return;
+  const col = document.querySelector('.ag-col'); if (!col) return;
+  const nb = Math.max(1, (toMin(DB.settings.heureMax) - toMin(DB.settings.heureMin)) / 30);
+  const haut = col.getBoundingClientRect().top + window.scrollY; // position de la 1re heure dans la page
+  const voulu = Math.max(15, Math.min(56, Math.floor((window.innerHeight - haut - 16) / nb)));
+  if (UI.rowHEcran === voulu) return;
+  UI.rowHEcran = voulu;
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
 function render() {
   oublierIndexSeances();
   const v = $('#view');
@@ -523,7 +534,7 @@ function render() {
   $$('#tabs button').forEach((b) => { b.hidden = estMoniteur() && !['planning', 'motos'].includes(b.dataset.view); });
   if (estMoniteur() && !['planning', 'motos'].includes(UI.view)) UI.view = 'planning';
   majMenu();
-  if (UI.view === 'planning') v.innerHTML = viewPlanning();
+  if (UI.view === 'planning') { v.innerHTML = viewPlanning(); requestAnimationFrame(ajusterHauteurPlanning); }
   else if (UI.view === 'eleves') {
     // la fiche ouverte devient l'élève sélectionné à gauche du planning
     if (UI.eleveOuvert && !estMoniteur() && byId('eleves', UI.eleveOuvert) && UI.eleveSel !== UI.eleveOuvert) { UI.eleveSel = UI.eleveOuvert; TRACE.selection = null; memoEleveSel(); }
@@ -799,6 +810,8 @@ function agendaGrid(cols) {
   // hauteur d'une demi-heure : au moins de quoi lire les élèves d'une leçon de 2 h, plus si l'écran est haut
   const hautDispo = Math.max(0, window.innerHeight - 230), nbDemi = Math.max(1, (toMin(DB.settings.heureMax) - toMin(DB.settings.heureMin)) / 30);
   ROW_H = Math.max(cols.some((c) => c.jour) ? 40 : 32, Math.min(56, Math.floor(hautDispo / nbDemi)));
+  // grand écran : toute la journée tient dans l'écran, sans descendre (comme AGX) — hauteur mesurée après affichage
+  if (UI.rowHEcran && window.innerWidth >= 900) ROW_H = UI.rowHEcran;
   const hMin = toMin(DB.settings.heureMin);
   const hMax = toMin(DB.settings.heureMax);
   const nSlots = Math.ceil((hMax - hMin) / 30);
@@ -830,7 +843,7 @@ function agendaGrid(cols) {
   cols.forEach((c, i) => { c.vide = groupes && window.innerWidth >= 700 && !poids[i]; });
   return `
   <div class="agenda-wrap" id="agenda">
-    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${lignes ? 'lignes' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
+    <div class="agenda ${ROW_H < 26 ? 'compact' : ''} ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${lignes ? 'lignes' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
       ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong></div>`).join('')}` : ''}
       <div class="ag-corner"></div>
       ${cols.map((c) => {

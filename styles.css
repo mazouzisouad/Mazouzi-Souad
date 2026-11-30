@@ -1382,3 +1382,17 @@ main.pleine-largeur { max-width: none; }
 .nv-exam-el { background: #f1f5f9; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
 .nv-exam-el button { border: 0; background: none; cursor: pointer; color: #94a3b8; }
 .nv-exam-eleves .btn.primary { margin-left: auto; }
+
+/* Toute la journée à l'écran : cases plus serrées pour garder tous les noms visibles */
+.agenda.compact .ag-bloc { padding: 2px 4px; }
+.agenda.compact .ag-bloc-top { font-size: 10.5px; margin-bottom: 0; }
+.agenda.compact .ag-type > i { width: 13px; height: 13px; font-size: 8px; border-radius: 4px; }
+.agenda.compact .ag-els, .agenda.compact .ag-els.en-lignes { gap: 1px !important; margin-top: 1px !important; }
+.agenda.compact .ag-el { font-size: 10px !important; line-height: 1.15 !important; padding: 0 4px !important; }
+.agenda.compact .ag-el .tag-el { font-size: 8.5px !important; }
+.agenda.compact .ag-lieu, .agenda.compact .ag-libre, .agenda.compact .ag-rdv { font-size: 9.5px; margin-top: 0; }
+.agenda.compact .ag-carte .c-h { font-size: 10px; } .agenda.compact .ag-carte .c-n { font-size: 11px; line-height: 1.15; } .agenda.compact .ag-carte .c-t { font-size: 9px; }
+.agenda.compact .ag-places span { width: 6px; height: 6px; }
+/* bandeaux du haut plus fins, pour laisser la place au planning */
+main.pleine-largeur .alert, main.pleine-largeur .bandeau { padding-top: 6px; padding-bottom: 6px; }
+.agenda.compact .ag-bloc:not(.ag-cote) .ag-els { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
