@@ -1095,3 +1095,21 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .agenda.groupes .ag-bloc-top, .agenda.serre .ag-bloc-top { gap: 4px; }
 .agenda.groupes .ag-places + .fill { font-size: 9.5px; margin-left: auto; padding-left: 3px; }
 .agenda.groupes .ag-bloc-top .fill { display: none; } /* semaine, tous les moniteurs : on garde la place pour l’heure */
+
+/* ---------- Une ligne par élève, aussi en vue jour (grand écran) ---------- */
+.agenda.lignes .ag-els, .agenda.lignes .ag-els.en-lignes { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.agenda.lignes .ag-el, .agenda.lignes .ag-els.en-lignes .ag-el {
+  display: block; background: color-mix(in srgb, var(--a) 34%, #fff); border-left: 3px solid color-mix(in srgb, var(--a) 85%, #000);
+  border-radius: 4px; padding: 1px 6px; font-size: 12.5px; font-weight: 700; line-height: 1.35; color: #0f172a;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.agenda.lignes.groupes .ag-el, .agenda.lignes.serre .ag-el { font-size: 11px; padding: 1px 4px; }
+.agenda.lignes .ag-el::before, .agenda.lignes .ag-el .ini { display: none; }
+.agenda.lignes .ag-el .tag-el { display: inline; margin-left: 4px; font-size: 10px; padding: 0 4px; vertical-align: 0; }
+.agenda.lignes .ag-el.abs { opacity: .55; text-decoration: line-through; }
+.agenda.lignes .ag-el.sel { outline: 2px solid #0f172a; outline-offset: -1px; }
+.agenda.lignes .ag-bloc.avec-ajout .ag-els, .agenda.lignes .ag-bloc.avec-ajout .ag-bloc-top { margin-right: 24%; }
+.ag-ajout.a-droite { left: auto; right: 3px; width: 22%; top: 3px; bottom: 3px; }
+
+.agenda.lignes:not(.groupes):not(.serre) .ag-el { font-size: 12px; line-height: 1.25; padding: 1px 6px; }
+.agenda.lignes .ag-els { gap: 1px; margin-top: 3px; }
+.agenda.lignes .ag-bloc { padding-top: 4px; padding-bottom: 3px; }

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · semaine : une ligne par élève, aux couleurs des auto-écoles';
+const APP_VERSION = '2026-11-30 · une ligne par élève aussi en vue jour (comme AGX)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -635,7 +635,9 @@ function agendaGrid(cols) {
   // en vue jour comme en vue semaine (cases plus étroites, noms coupés sur plusieurs lignes)
   // vue jour sur un écran assez large : une case par élève, côte à côte ;
   // vue semaine : une ligne par élève dans la leçon (comme AGX), plus lisible quand les colonnes sont étroites
-  const coteACote = window.innerWidth >= 700 && !groupes && cols.length <= 3 ? 'large' : '';
+  const coteACote = ''; // une ligne par élève dans la leçon, en vue jour comme en vue semaine (comme AGX)
+  const lignes = window.innerWidth >= 700; // grand écran : lignes aux couleurs des auto-écoles
+  const ajoutADroite = lignes && !groupes && cols.length <= 3; // vue jour : colonne « + » à droite pour ajouter un élève sur un créneau
   // vue semaine « tous les moniteurs » : un moniteur sans leçon ce jour-là garde une fine colonne,
   // les autres se partagent la place selon le nombre d'élèves de leurs leçons
   const poids = cols.map((c) => {
@@ -647,7 +649,7 @@ function agendaGrid(cols) {
   cols.forEach((c, i) => { c.vide = groupes && window.innerWidth >= 700 && !poids[i]; });
   return `
   <div class="agenda-wrap" id="agenda">
-    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
+    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${lignes ? 'lignes' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
       ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong></div>`).join('')}` : ''}
       <div class="ag-corner"></div>
       ${cols.map((c) => {
@@ -670,7 +672,7 @@ function agendaGrid(cols) {
         }
         const blocks = DB.seances
           .filter((s) => s.date === c.date && s.moniteurId === c.mon)
-          .map((s) => blocSeance(s, hMin, coteACote)).join('');
+          .map((s) => blocSeance(s, hMin, coteACote, ajoutADroite)).join('');
         const line = c.date === todayISO() && nowMin >= hMin && nowMin <= hMax
           ? `<div class="ag-now ${cols.findIndex((x) => x.date === c.date) === ci ? 'moto' : ''}" style="top:${((nowMin - hMin) / 30) * ROW_H}px"></div>` : '';
         return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''} ${c.vide ? 'vide' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${line}</div>`;
@@ -700,7 +702,7 @@ function choixHoraire(p, i) {
   return `<select class="horaire-el ${hz.partiel ? 'partiel' : ''}" data-on-change="setHoraireEleve" data-i="${i}" aria-label="Horaire de l'élève">${opts.map(([v, l]) => `<option value="${v}" ${v === cle ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 const nrmTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-function blocSeance(s, hMin, coteACote) {
+function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const top = ((toMin(s.debut) - hMin) / 30) * ROW_H;
   const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(s.debut)) / 30) * ROW_H) - 2;
   const cap = capDe(s);
@@ -725,11 +727,13 @@ function blocSeance(s, hMin, coteACote) {
   const nbEval = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'evaluation').length : 0;
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
-  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
+  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, cap)}</div>
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && n < cap ? `<div class="ag-libre">${cap - n} place${cap - n > 1 ? 's' : ''} à attribuer</div>` : ''}
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
+    ${blocSeance.ajout ? colonneAjout(s, n, n + 1).replace(/class="ag-ajout" style="[^"]*"/, 'class="ag-ajout a-droite"') : ''}
   </div>`;
 }
 
