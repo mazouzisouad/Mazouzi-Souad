@@ -14,7 +14,20 @@
 
 const STATUTS_FAITS = ['present', 'absent', 'valide', 'nonvalide']; // heures dues (l'absence non excusée est due)
 
-const forfaitDe = (e) => (e && e.forfait && (Number(e.forfait.prix) > 0 || Number(e.forfait.heures) > 0) ? e.forfait : null);
+// Forfait de l'élève + ce qu'on lui a ajouté (un 2e forfait, des heures à l'unité) : e.ajouts = [{ libelle, heures, prix, date }]
+const forfaitBase = (e) => (e && e.forfait && (Number(e.forfait.prix) > 0 || Number(e.forfait.heures) > 0) ? e.forfait : null);
+const ajoutsDe = (e) => (e && Array.isArray(e.ajouts) ? e.ajouts.filter((a) => Number(a.prix) > 0 || Number(a.heures) > 0) : []);
+function forfaitDe(e) {
+  const base = forfaitBase(e), ajouts = ajoutsDe(e);
+  if (!ajouts.length) return base;
+  const parts = (base ? [base] : []).concat(ajouts);
+  return {
+    libelle: (base ? base.libelle || 'Forfait' : 'Heures achetées') + ajouts.map((a) => ` + ${a.libelle}`).join(''),
+    prix: round2(parts.reduce((t, x) => t + (Number(x.prix) || 0), 0)),
+    heures: parts.reduce((t, x) => t + (Number(x.heures) || 0), 0),
+    prestationId: base ? base.prestationId : '', date: base ? base.date : ajouts[0].date, base, ajouts,
+  };
+}
 const heuresDuForfait = (p) => Number(p.heures) || 0;
 // Prix d'une prestation / d'un forfait pour une auto-école (chaque auto-école peut avoir son prix)
 const prixPour = (p, agenceId) => {
@@ -158,7 +171,10 @@ function blocCompte(eid) {
       ${f ? `<div><div class="cpt-titre">📦 ${esc(f.libelle || 'Forfait')} · ${eur(f.prix)}</div>
             <div class="small muted">${f.heures ? `${fmtH(heuresDuForfait(f))} de conduite incluses · soit ${eur(c.tauxForfait)} l'heure · ` : ''}paiement libre, en plusieurs fois</div></div>`
           : `<div><div class="cpt-titre">⚠️ Aucun forfait choisi</div><div class="small muted">Les heures sont comptées au tarif horaire (${eur(tarifs.plateau)} plateau, ${eur(tarifs.circulation)} circulation).</div></div>`}
-      <button class="btn ${f ? '' : 'primary'}" data-action="choisirForfait" data-id="${eid}">${f ? '✏️ Modifier le forfait' : '📦 Choisir un forfait'}</button>
+      <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn ${f ? '' : 'primary'}" data-action="choisirForfait" data-id="${eid}">${forfaitBase(byId('eleves', eid)) ? '✏️ Modifier le forfait' : '📦 Choisir un forfait'}</button>
+        <button class="btn" data-action="ajouterHeures" data-id="${eid}" title="Un forfait en plus, ou des heures à l'unité">➕ Ajouter des heures</button>
+      </div>
     </div>
 
     <div class="cpt-heures">
@@ -180,7 +196,8 @@ function blocCompte(eid) {
       : c.heuresPosees > 0 || c.paye > 0 ? `<div class="alert ok-msg" style="margin:10px 0 0">✅ Toutes les heures posées sont payées${c.heuresPossibles > 0.01 ? ` · il peut encore poser <strong>${fmtH(c.heuresPossibles)}</strong> avec ce qu'il a réglé` : ''}.</div>` : ''}
 
     <div class="cpt-recap">
-      ${f ? ligne(esc(f.libelle || 'Forfait'), Number(f.prix) || 0) : ligne(`Leçons faites (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
+      ${f ? (f.ajouts ? (f.base ? ligne('📦 ' + esc(f.base.libelle || 'Forfait'), Number(f.base.prix) || 0) : '') + f.ajouts.map((a) => `<div class="cpt-l"><span>➕ ${esc(a.libelle)}${a.date ? ` <span class="muted small">· ${fmtDate(a.date)}</span>` : ''} <button class="btn small ghost" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">🗑️</button></span><strong>${eur(Number(a.prix) || 0)}</strong></div>`).join('')
+        : ligne(esc(f.libelle || 'Forfait'), Number(f.prix) || 0)) : ligne(`Leçons faites (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
       ${f && c.montantHeuresSup ? ligne(`Heures en plus du forfait (${fmtH(c.heuresSup)})`, c.montantHeuresSup) : ''}
       ${c.evaluations ? ligne('Évaluation de départ', c.evaluations) : ''}
       ${c.examens - c.evaluations > 0.005 ? ligne('Examens (accompagnement / repassage)', round2(c.examens - c.evaluations)) : ''}
@@ -206,6 +223,35 @@ function alertesPaiementSeance(draft) {
   }
   return out;
 }
+
+/* ---------- Ajouter un forfait en plus, ou des heures à l'unité ---------- */
+function openAjoutHeures(eid) {
+  const e = byId('eleves', eid);
+  const heuresLib = (p) => heuresDuForfait(p) || Number((String(p.libelle).match(/(\d+(?:[.,]\d+)?)\s*h\b/i) || [])[1]?.replace(',', '.') || 0);
+  const forfaits = DB.prestations.filter((p) => heuresLib(p) > 0);
+  const tarif = DB.settings.tarifHeure.plateau || 45;
+  openModal({
+    title: `➕ Ajouter des heures — ${esc(eleveNom(e))}`,
+    body: `
+      <div class="seg" style="margin-bottom:10px"><button type="button" class="on" data-action="ajoutGenre" data-g="unite">⏱ Heures à l'unité</button><button type="button" data-action="ajoutGenre" data-g="forfait">📦 Un forfait en plus</button></div>
+      <form id="ajout-form" class="form-grid" onsubmit="return false">
+        <div class="field full aj-forfait" hidden><span>Forfait</span><select id="aj-forfait">${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixPour(p, e.agenceId)}" data-h="${heuresLib(p)}">${esc(p.libelle)} — ${eur(prixPour(p, e.agenceId))}</option>`).join('') || '<option value="">Aucun forfait dans Paramètres</option>'}</select></div>
+        <label class="field aj-unite"><span>Nombre d'heures</span><input id="aj-h" type="number" step="0.5" min="0.5" value="2"></label>
+        <label class="field aj-unite"><span>Prix de l'heure (€)</span><input id="aj-pu" type="number" step="0.01" min="0" value="${tarif}"></label>
+        <label class="field"><span>Total (€)</span><input id="aj-prix" type="number" step="0.01" min="0" value="${round2(2 * tarif)}"></label>
+        <label class="field"><span>Le</span><input id="aj-date" type="date" value="${todayISO()}"></label>
+      </form>
+      <p class="muted small" style="margin-bottom:0">Ces heures s'ajoutent à son forfait : elles comptent dans ce qu'il doit, et il peut les poser dès qu'il les a réglées.</p>`,
+    foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="enregistrerAjout" data-id="${eid}">Ajouter</button>`,
+    onMount: (m) => {
+      const calc = () => { if (AJOUT_GENRE.g === 'unite') $('#aj-prix').value = round2((Number($('#aj-h').value) || 0) * (Number($('#aj-pu').value) || 0)); };
+      $('#aj-h', m).addEventListener('input', calc); $('#aj-pu', m).addEventListener('input', calc);
+      $('#aj-forfait', m).addEventListener('change', () => { const o = $('#aj-forfait').selectedOptions[0]; if (o && o.value) $('#aj-prix').value = o.dataset.prix; });
+    },
+  });
+  AJOUT_GENRE.g = 'unite';
+}
+const AJOUT_GENRE = { g: 'unite' };
 
 /* ---------- Choisir / modifier le forfait ---------- */
 function openForfait(eid) {
@@ -236,6 +282,36 @@ function openForfait(eid) {
 }
 
 const COMPTE_ACTIONS = {
+  ajouterHeures(d) { openAjoutHeures(d.id); },
+  ajoutGenre(d) {
+    AJOUT_GENRE.g = d.g;
+    $$('.modal .seg button').forEach((b) => b.classList.toggle('on', b.dataset.g === d.g));
+    $$('#ajout-form .aj-unite').forEach((x) => { x.hidden = d.g !== 'unite'; });
+    $$('#ajout-form .aj-forfait').forEach((x) => { x.hidden = d.g !== 'forfait'; });
+    if (d.g === 'forfait') { const o = $('#aj-forfait').selectedOptions[0]; if (o && o.value) $('#aj-prix').value = o.dataset.prix; }
+    else $('#aj-prix').value = round2((Number($('#aj-h').value) || 0) * (Number($('#aj-pu').value) || 0));
+  },
+  enregistrerAjout(d) {
+    const e = byId('eleves', d.id); if (!e) return;
+    let a;
+    if (AJOUT_GENRE.g === 'forfait') {
+      const o = $('#aj-forfait').selectedOptions[0];
+      if (!o || !o.value) return toast('Ajoutez d\'abord ce forfait dans Paramètres → Prestations.', true);
+      a = { id: uid(), prestationId: o.value, libelle: o.dataset.lib, heures: Number(o.dataset.h) || 0, prix: round2($('#aj-prix').value), date: $('#aj-date').value || todayISO() };
+    } else {
+      const h = Number($('#aj-h').value) || 0;
+      if (h <= 0) return toast("Indiquez le nombre d'heures.", true);
+      a = { id: uid(), libelle: `${fmtH(h)} à l'unité`, heures: h, prix: round2($('#aj-prix').value), date: $('#aj-date').value || todayISO() };
+    }
+    e.ajouts = (e.ajouts || []).concat(a);
+    save(); closeModal(); render(); toast(`➕ ${a.libelle} ajouté${a.libelle.endsWith('unité') ? 'es' : ''} (${eur(a.prix)})`);
+  },
+  retirerAjout(d) {
+    const e = byId('eleves', d.id); if (!e) return;
+    const a = (e.ajouts || []).find((x) => x.id === d.a); if (!a) return;
+    if (!confirm(`Retirer « ${a.libelle} » (${eur(a.prix)}) ?`)) return;
+    e.ajouts = e.ajouts.filter((x) => x.id !== d.a); save(); render();
+  },
   choisirForfait(d) { openForfait(d.id); },
   forfaitChoix(d, el) {
     const o = el.selectedOptions[0]; if (!o || !o.value) return;

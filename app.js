@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · boutons Plateau / Circulation à gauche pour les rendez-vous de l’élève';
+const APP_VERSION = '2026-11-30 · ajouter un forfait en plus ou des heures à l’unité';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
