@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · importer des examens depuis une photo RdvPermis';
+const APP_VERSION = '2026-11-30 · planning plus grand (toute la largeur, cases plus hautes)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -515,6 +515,7 @@ function render() {
   $('#user-chip').innerHTML = Cloud.user
     ? `<span class="small">${esc(Cloud.user.email)}${Cloud.role === 'moniteur' ? ' · moniteur' : Cloud.role === 'admin' ? ' · direction' : ''}</span> <button class="btn small" data-action="cloudLogout" title="Se déconnecter">⎋ Déconnexion</button>`
     : '';
+  v.classList.toggle('pleine-largeur', !bloque && UI.view === 'planning'); // le planning prend toute la largeur de l'écran
   if (bloque) { v.innerHTML = viewConnexion(); return; }
   // Moniteur : uniquement le planning
   $$('#tabs button').forEach((b) => { b.hidden = estMoniteur() && !['planning', 'motos'].includes(b.dataset.view); });
@@ -794,7 +795,9 @@ function bandeauEleveSel(du, nbJours) {
 }
 
 function agendaGrid(cols) {
-  ROW_H = cols.some((c) => c.jour) ? 34 : 30; // hauteur d'une demi-heure (assez pour lire les élèves d'une leçon de 2 h)
+  // hauteur d'une demi-heure : au moins de quoi lire les élèves d'une leçon de 2 h, plus si l'écran est haut
+  const hautDispo = Math.max(0, window.innerHeight - 230), nbDemi = Math.max(1, (toMin(DB.settings.heureMax) - toMin(DB.settings.heureMin)) / 30);
+  ROW_H = Math.max(cols.some((c) => c.jour) ? 40 : 32, Math.min(56, Math.floor(hautDispo / nbDemi)));
   const hMin = toMin(DB.settings.heureMin);
   const hMax = toMin(DB.settings.heureMax);
   const nSlots = Math.ceil((hMax - hMin) / 30);

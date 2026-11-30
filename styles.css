@@ -1327,3 +1327,7 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 
 .imp-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
 #imp-ocr { margin-bottom: 8px; padding: 6px 10px; background: #f1f5f9; border-radius: 10px; }
+
+/* Le planning prend toute la largeur de l'écran (grands écrans) */
+main.pleine-largeur { max-width: none; }
+@media (min-width: 1500px) { .pl-avec-eleve { grid-template-columns: 270px minmax(0, 1fr); } }
