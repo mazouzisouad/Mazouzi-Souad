@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · compte : forfait + heures à l’unité';
+const APP_VERSION = '2026-11-30 · élève choisi : double-clic sur un examen pour l’y inscrire';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -669,8 +669,12 @@ function placerDirect(o) {
   const e = byId('eleves', UI.eleveSel); if (!e) return;
   const p = { eleveId: e.id, statut: 'prevu', vehicule: vehiculeHabituel(e.id) };
   let essai, l = o.lecon, nouvelle = null;
-  if (l) {
-    if (categorie(l.type) !== 'lecon') return toast('Double-clic : seulement sur une leçon (pour un examen, ouvrez-le).', true);
+  if (l && isExam(l.type)) { // examen : l'élève choisi prend une place (s'il en reste)
+    if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà inscrit à cet examen.`, true);
+    if (l.eleves.length >= capDe(l)) return toast(`Plus de place à cet examen (${l.eleves.length}/${capDe(l)}). Ajoutez une place dans l'examen si vous en avez réservé une.`, true);
+    essai = Object.assign({}, l, { eleves: l.eleves.concat([p]) });
+  } else if (l) {
+    if (categorie(l.type) !== 'lecon') return toast('Double-clic : seulement sur une leçon ou un examen (pour un examen blanc, ouvrez-le).', true);
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà dans cette leçon.`, true);
     if (baseDe(l.type) !== typePose(e.id)) return toast(`Cette leçon est en ${TYPES[baseDe(l.type)].label.toLowerCase()} et vous avez choisi ${TYPES[typePose(e.id)].label.toLowerCase()} à gauche : changez le choix à gauche ou prenez un autre créneau.`, true);
     if (l.eleves.length >= capDe(l)) return toast(`Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`, true);
@@ -699,7 +703,7 @@ function placerDirect(o) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
   const s = l || nouvelle; const h = horaireP(s, p);
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}`);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}`);
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé
@@ -735,7 +739,7 @@ function blocSelection(c, hMin) {
   return `<div class="ag-selection" style="top:${((z.a - hMin) / 30) * ROW_H + 1}px;height:${((z.b - z.a) / 30) * ROW_H - 2}px" data-action="selPlacer" title="Double-clic : placer ${esc(eleveNom(e))}">
     <button type="button" class="sel-x" data-action="selAnnuler" aria-label="Annuler la sélection">✕</button>
     <b>${heureCourte(fromMin(z.a))} – ${heureCourte(fromMin(z.b))}</b>
-    <span>👆👆 Double-clic : placer <strong>${esc(eleveCourt(e))}</strong>${z.lecon ? ' dans la leçon' : ` en ${ICONE_TYPE[typePose(e.id)]} ${TYPES[typePose(e.id)].label.toLowerCase()}`}${modePose(e.id) !== 'lecon' ? ` · ${MODES_POSE[modePose(e.id)]}` : ''}</span>
+    <span>👆👆 Double-clic : placer <strong>${esc(eleveCourt(e))}</strong>${z.lecon ? (isExam(byId('seances', z.lecon)?.type) ? ' à cet examen' : ' dans la leçon') : ` en ${ICONE_TYPE[typePose(e.id)]} ${TYPES[typePose(e.id)].label.toLowerCase()}`}${modePose(e.id) !== 'lecon' ? ` · ${MODES_POSE[modePose(e.id)]}` : ''}</span>
   </div>`;
 }
 
@@ -3061,7 +3065,7 @@ const ACTIONS = {
     const s = byId('seances', d.id); if (!s) return;
     const ouvrir = () => (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s));
     // élève choisi + leçon qui a de la place (et où il n'est pas) : 1 clic = cadre bleu sur la leçon, 2 clics = il est ajouté
-    const peutRejoindre = UI.eleveSel && categorie(s.type) === 'lecon' && s.eleves.length < capDe(s) && !s.eleves.some((q) => q.eleveId === UI.eleveSel);
+    const peutRejoindre = UI.eleveSel && (categorie(s.type) === 'lecon' || isExam(s.type)) && s.eleves.length < capDe(s) && !s.eleves.some((q) => q.eleveId === UI.eleveSel);
     const simple = peutRejoindre ? () => { TRACE.selection = { date: s.date, mon: s.moniteurId, a: toMin(s.debut), b: toMin(s.fin), lecon: s.id }; render(); } : ouvrir;
     if (avecDoubleClic(e, simple, () => placerDirect({ lecon: s }))) return;
     ouvrir();
