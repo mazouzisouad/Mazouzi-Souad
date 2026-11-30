@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · recherche d’élève instantanée, bouton Doublons toujours visible';
+const APP_VERSION = '2026-11-30 · un seul forfait A2 20h, avec le prix de chaque auto-école';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -856,6 +856,37 @@ function voiesSeances(liste) {
   clore();
   return res;
 }
+// Plusieurs forfaits pour le même nombre d'heures (un par auto-école) → un seul, avec un prix par auto-école
+const motsSansAccent = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+function agenceDansLibelle(libelle) {
+  const mots = motsSansAccent(libelle);
+  const communs = new Set(['my', 'auto', 'ecole', 'permis', 'moto', 'de', 'la', 'le', 'l', 'd', 'a2', 'a', 'forfait', 'h']);
+  return DB.agences.find((a) => motsSansAccent(a.nom).filter((m) => !communs.has(m) && m.length > 2).some((m) => mots.includes(m))) || null;
+}
+function forfaitsARegrouper() {
+  const parHeures = new Map();
+  for (const p of DB.prestations) {
+    const h = heuresDuForfait(p); if (!h) continue;
+    const formation = motsSansAccent(p.libelle).includes('passerelle') ? 'passerelle' : '';
+    const k = `${h}|${formation}`;
+    if (!parHeures.has(k)) parHeures.set(k, []);
+    parHeures.get(k).push(p);
+  }
+  for (const [k, liste] of parHeures) {
+    if (liste.length < 2) continue;
+    const heures = Number(k.split('|')[0]);
+    // on garde celui qui a déjà des prix par auto-école, sinon celui sans nom d'auto-école
+    const cible = liste.find((p) => p.prixAgences && Object.keys(p.prixAgences).length) || liste.find((p) => !agenceDansLibelle(p.libelle)) || liste[0];
+    const sansAgence = liste.find((p) => p !== cible && !agenceDansLibelle(p.libelle));
+    const base = Number((sansAgence || cible).prix) || 0;
+    const prix = Object.assign({}, cible.prixAgences || {});
+    for (const p of liste) { if (p === cible) continue; const a = agenceDansLibelle(p.libelle); if (a) prix[a.id] = Number(p.prix) || 0; }
+    const a2 = liste.some((p) => motsSansAccent(p.libelle).includes('a2'));
+    return { liste, length: liste.length, cible, heures, base, prix, nom: `Forfait ${a2 ? 'A2 ' : ''}${fmtH(heures)}` };
+  }
+  return null;
+}
+
 const ICONE_TYPE = { plateau: '🅿️', circulation: '🛣️' };
 function placesRonds(n, cap) {
   const court = `<span class="fill ${n >= cap ? 'full' : 'free'}">${n}/${cap}</span>`;
@@ -2652,6 +2683,7 @@ function viewParametres() {
     ${viewParamContrats()}
     <div class="card">
       <h2>Prestations (pour les factures)</h2>
+      ${(() => { const g = forfaitsARegrouper(); return g ? `<div class="alert warn" style="margin-bottom:10px">📦 <b>${g.length} forfaits ${fmtH(g.heures)}</b> en double (un par auto-école). <button class="btn small primary" data-action="regrouperForfaits">Regrouper en un seul « ${esc(g.nom)} »</button><div class="small muted" style="margin-top:4px">Il restera un seul forfait ; en cliquant dessus, vous verrez le prix de chaque auto-école.</div></div>` : ''; })()}
       <p class="muted small" style="margin-top:-4px">Pour un forfait, indiquez les heures de conduite incluses : il pourra être choisi sur la fiche de l'élève.</p>
       ${DB.prestations.map((p) => ligne(`<span class="name">${heuresDuForfait(p) ? '📦 ' : ''}${esc(p.libelle)}${heuresDuForfait(p) ? ` <span class="muted small">· ${fmtH(heuresDuForfait(p))} incluses</span>` : ''}</span><strong>${prixAffiche(p)}</strong>`, 'editPrestation', p.id)).join('')}
       <button class="btn" data-action="editPrestation">+ Ajouter</button>
@@ -3331,6 +3363,18 @@ const ACTIONS = {
         DB.moniteurs = DB.moniteurs.filter((x) => x.id !== m.id); return true;
       }),
     });
+  },
+  regrouperForfaits() {
+    const g = forfaitsARegrouper(); if (!g) return;
+    const apercu = DB.agences.map((a) => `• ${a.nom} : ${eur(g.prix[a.id] ?? g.base)}`).join('\n');
+    if (!confirm(`Regrouper ces ${g.length} forfaits en un seul « ${g.nom} » ?\n\nPrix par auto-école :\n${apercu}\n\nLes élèves qui ont déjà un de ces forfaits gardent leur prix.`)) return;
+    const cible = g.cible;
+    Object.assign(cible, { libelle: g.nom, heures: g.heures, prix: g.base, prixAgences: g.prix });
+    const ids = new Set(g.liste.map((p) => p.id));
+    for (const e of DB.eleves) if (e.forfait && ids.has(e.forfait.prestationId)) e.forfait.prestationId = cible.id;
+    DB.prestations = DB.prestations.filter((p) => p === cible || !ids.has(p.id));
+    save(); render();
+    toast(`✅ Un seul forfait « ${g.nom} », avec le prix de chaque auto-école`);
   },
   editPrestation(d) {
     const p = d.id ? byId('prestations', d.id) : null;
