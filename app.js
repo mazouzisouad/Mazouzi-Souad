@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · déplacer un seul élève (par son nom) ou toute la leçon (par l’heure)';
+const APP_VERSION = '2026-11-30 · petit calendrier à gauche, double-clic pour poser le rendez-vous, sélection moins floue';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -581,9 +581,9 @@ function viewPlanning() {
     if (!e) {
       UI.eleveSel = null;
       if (moni || window.innerWidth < 900) return grille; // téléphone : la colonne seulement quand un élève est choisi
-      return `<div class="pl-avec-eleve"><aside class="pl-aside">${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
+      return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
     }
-    return `<div class="pl-avec-eleve"><aside class="pl-aside">${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
+    return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
   })()}
   <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
   &nbsp; ${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;
@@ -613,13 +613,78 @@ function panneauEleve(e, du, nbJours) {
     </div>
     ${c.forfait ? `<div class="small muted">📦 ${esc(c.forfait.libelle || 'Forfait')} · ${eur(c.forfait.prix)}</div>` : ''}
     ${c.montantNonPaye > 0.005 ? `<div class="small txt-bad">⚠️ ${eur(c.montantNonPaye)} à encaisser</div>` : c.reste > 0.005 ? `<div class="small txt-bad">Reste à payer : ${eur(c.reste)}</div>` : ''}
-    <div class="pa-conseil">👆 Touchez une case vide du planning pour lui placer une leçon</div>
+    <div class="pa-conseil">👆👆 Double-clic sur un créneau ou une leçon : le rendez-vous est posé tout de suite</div>
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
     <div class="row" style="margin-top:10px;gap:6px"><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
 }
 
 // Colonne de gauche sans élève choisi : recherche + élèves à planifier
+// Élève choisi à gauche : double-clic sur un créneau (ou une leçon) = le rendez-vous est posé tout de suite (comme AGX).
+// Un simple clic garde son effet habituel (ouvrir la fenêtre), avec un petit délai pour laisser la place au double-clic.
+const CLIC = { t: null };
+function avecDoubleClic(e, simple, double) {
+  if (!e || estMoniteur() || !UI.eleveSel || !byId('eleves', UI.eleveSel)) return false;
+  clearTimeout(CLIC.t);
+  if (e.detail >= 2) { CLIC.t = null; double(); return true; }
+  CLIC.t = setTimeout(() => { CLIC.t = null; simple(); }, 260);
+  return true;
+}
+function placerDirect(o) {
+  const e = byId('eleves', UI.eleveSel); if (!e) return;
+  const p = { eleveId: e.id, statut: 'prevu', vehicule: vehiculeHabituel(e.id) };
+  let essai, l = o.lecon, nouvelle = null;
+  if (l) {
+    if (categorie(l.type) !== 'lecon') return toast('Double-clic : seulement sur une leçon (pour un examen, ouvrez-le).', true);
+    if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà dans cette leçon.`, true);
+    if (l.eleves.length >= capDe(l)) return toast(`Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`, true);
+    const tot = toMin(l.fin) - toMin(l.debut);
+    if (o.dec != null && tot > 60) { p.dec = Math.min(o.dec, tot - 60); p.dur = 60; }
+    essai = Object.assign({}, l, { eleves: l.eleves.concat([p]) });
+  } else {
+    // type : celui de sa dernière leçon (sinon plateau), durée habituelle, arrêtée avant la leçon suivante du moniteur
+    const der = DB.seances.filter((x) => categorie(x.type) === 'lecon' && x.eleves.some((q) => q.eleveId === e.id)).sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut))[0];
+    const type = der ? baseDe(der.type) : 'plateau';
+    const debut = toMin(o.t);
+    const suivante = DB.seances.filter((x) => x.date === o.date && x.moniteurId === o.mon).map((x) => toMin(x.debut)).filter((t) => t > debut).sort((a, b) => a - b)[0];
+    let fin = Math.min(debut + dureeDe(type), toMin(DB.settings.heureMax));
+    if (suivante != null && suivante < fin) fin = suivante;
+    if (fin - debut < 30) return toast('Pas assez de temps libre à cet horaire.', true);
+    essai = { id: uid(), type, date: o.date, debut: o.t, fin: fromMin(fin), moniteurId: o.mon, lieu: '', eleves: [p] };
+  }
+  const { errors } = seanceConflicts(essai);
+  if (errors.length) return toast(errors[0], true);
+  const avant = l ? [{ id: l.id, eleves: l.eleves.map((q) => ({ ...q })) }] : [];
+  if (l) l.eleves = essai.eleves; else { nouvelle = essai; DB.seances.push(essai); }
+  GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
+  save(); render();
+  const s = l || nouvelle; const h = horaireP(s, p);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}`);
+}
+
+// Petit calendrier en haut à gauche (comme AGX) : un clic sur un jour y va directement
+function miniCalendrier() {
+  const mois = UI.calMois || UI.date.slice(0, 7);
+  const premier = parseISO(mois + '-01');
+  const debut = mondayOf(toISODate(premier));
+  const auj = todayISO();
+  const lundiSel = mondayOf(UI.date);
+  const semaine = UI.mode === 'semaine';
+  const avecLecon = new Set(DB.seances.filter((x) => x.date.startsWith(mois)).map((x) => x.date));
+  let cases = '';
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(debut, i);
+    if (i === 35 && !d.startsWith(mois)) break;
+    const choisi = semaine ? mondayOf(d) === lundiSel : d === UI.date;
+    cases += `<button type="button" class="mc-j ${d.startsWith(mois) ? '' : 'autre'} ${d === auj ? 'auj' : ''} ${choisi ? 'choisi' : ''} ${avecLecon.has(d) ? 'pris' : ''}" data-action="calAller" data-date="${d}">${parseISO(d).getDate()}</button>`;
+  }
+  const titre = premier.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return `<div class="mini-cal">
+    <div class="mc-tete"><button type="button" class="btn small ghost" data-action="calMois" data-n="-1" aria-label="Mois précédent">◀</button><strong>${titre}</strong><button type="button" class="btn small ghost" data-action="calMois" data-n="1" aria-label="Mois suivant">▶</button></div>
+    <div class="mc-grille">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((j) => `<span class="mc-n">${j}</span>`).join('')}${cases}</div>
+  </div>`;
+}
+
 function panneauSansEleve() {
   const auj = todayISO();
   const aVenir = new Set();
@@ -2755,7 +2820,13 @@ const ACTIONS = {
   navPick(d, el) { if (el.value) { UI.date = el.value; render(); } },
 
   /* Placer une leçon */
-  slot(d) {
+  calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
+  calAller(d) { UI.date = d.date; UI.calMois = d.date.slice(0, 7); render(); },
+  slot(d, el, e) {
+    if (avecDoubleClic(e, () => ACTIONS.slotSimple(d), () => placerDirect({ date: d.date, mon: d.mon, t: d.t }))) return;
+    ACTIONS.slotSimple(d);
+  },
+  slotSimple(d) {
     if (estMoniteur()) return toast('Seule la direction place les leçons. Cliquez sur une leçon pour noter les présences.');
     const type = 'circulation';
     const debut = toMin(d.t);
@@ -2774,7 +2845,12 @@ const ACTIONS = {
     }
     openSeance({ type, date: d.date, debut: d.t, fin: fromMin(fin), moniteurId: d.mon, lieu: '', eleves: UI.eleveSel && byId('eleves', UI.eleveSel) ? [{ eleveId: UI.eleveSel, statut: 'prevu' }] : [] });
   },
-  editSeance(d) { const s = byId('seances', d.id); if (s) (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s)); },
+  editSeance(d, el, e) {
+    const s = byId('seances', d.id); if (!s) return;
+    const ouvrir = () => (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s));
+    if (avecDoubleClic(e, ouvrir, () => placerDirect({ lecon: s }))) return;
+    ouvrir();
+  },
   suiviDepuisSeance(d) {
     if (estMoniteur()) {
       const s = byId('seances', draft.id);
@@ -2850,8 +2926,10 @@ const ACTIONS = {
   plSansEleve() { UI.eleveSel = null; render(); },
   plAllerLecon(d) { UI.date = d.date; render(); setTimeout(() => document.querySelector(`.ag-bloc[data-id="${d.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); },
   planifierEleve(d) { go('planning', { eleveSel: d.id, mode: UI.mode || 'semaine' }); },
-  ajoutCreneau(d) {
+  ajoutCreneau(d, el, e) {
     if (GLISSE.ignorerClic) return;
+    const s0 = byId('seances', d.id);
+    if (s0 && avecDoubleClic(e, () => ACTIONS.ajoutCreneau(d), () => placerDirect({ lecon: s0, dec: +d.dec || 0 }))) return;
     const s = byId('seances', d.id); if (!s) return;
     const tot = toMin(s.fin) - toMin(s.debut), dec = Math.min(+d.dec || 0, tot - 30);
     openSeance(s);
