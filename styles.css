@@ -1263,3 +1263,9 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .pay-poste span { flex: 1; } .pay-poste b { white-space: nowrap; }
 
 .pa-lien { cursor: pointer; } strong.pa-lien:hover { text-decoration: underline; color: var(--accent, #ea580c); }
+
+/* Plateau / circulation pour l'élève choisi */
+.pa-type { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 12px; margin-top: 6px; }
+.pa-type button { border: 0; background: none; border-radius: 9px; padding: 7px 4px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: #475569; }
+.pa-type button.on.plateau { background: #dbeafe; color: #1e3a8a; box-shadow: 0 1px 2px rgba(15,23,42,.15); }
+.pa-type button.on.circulation { background: #ede9fe; color: #4c1d95; box-shadow: 0 1px 2px rgba(15,23,42,.15); }
