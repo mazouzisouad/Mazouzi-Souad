@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · ajouter un forfait en plus ou des heures à l’unité';
+const APP_VERSION = '2026-11-30 · encaisser : montant au choix sur chaque ligne (ex. 400 € d’heures)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2443,7 +2443,7 @@ function openPaiement(p, avecPostes) {
     const postes = eid ? postesAEncaisser(eid) : [];
     if (!postes.length) return '';
     const coches = avecPostes ? new Set(postes.filter((x) => x.k !== 'forfait').map((x) => x.k)) : new Set();
-    return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${postes.map((x) => `<label class="pay-poste"><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="${x.m}" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}" ${coches.has(x.k) ? 'checked' : ''}><span>${esc(x.lib)}</span><b>${eur(x.m)}</b></label>`).join('')}</div>`;
+    return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${postes.map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="${x.m}" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}" ${coches.has(x.k) ? 'checked' : ''}><span>${esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" max="${x.m}" value="${x.m}" data-k="${x.k}" aria-label="Montant pour ${esc(x.lib)}" title="Vous pouvez n'en encaisser qu'une partie (dû : ${eur(x.m)})"> €</span></div>`).join('')}</div>`;
   };
   const facturesDe = (eid) => DB.factures.filter((f) => f.eleveId === eid);
   const premiereDue = (eid) => facturesDe(eid).filter((f) => factureStatut(f).key !== 'ok').sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -2490,9 +2490,16 @@ function openPaiement(p, avecPostes) {
         if (!cases.length) return;
         const choisis = cases.filter((x) => x.checked);
         if (!choisis.length && !forcer) return; // rien de coché : on garde le montant (facture, saisie…)
-        $('#pay-montant').value = choisis.length ? round2(choisis.reduce((t, x) => t + Number(x.dataset.m), 0)) : '';
+        const montantDe = (x) => Number($(`#pay-postes .pay-poste-m input[data-k="${x.dataset.k}"]`)?.value) || 0;
+        $('#pay-montant').value = choisis.length ? round2(choisis.reduce((t, x) => t + montantDe(x), 0)) : '';
       };
       m.addEventListener('change', (ev) => { if (ev.target.closest('#pay-postes')) recalculer(true); });
+      // taper un montant à côté d'une ligne la coche et met le total à jour (ex. 400 € sur les heures faites)
+      m.addEventListener('input', (ev) => {
+        const inp = ev.target.closest('#pay-postes .pay-poste-m input'); if (!inp) return;
+        const c = $(`#pay-postes input[type=checkbox][data-k="${inp.dataset.k}"]`); if (c) c.checked = Number(inp.value) > 0;
+        recalculer(true);
+      });
       $('#pay-eleve', m).addEventListener('change', (ev) => { const b = $('#pay-postes'); if (b) b.innerHTML = postesHtml(ev.target.value); preselect(ev.target.value); recalculer(); });
       $('#pay-facture', m).addEventListener('change', fillReste);
       if (isNew && p.eleveId) { preselect(p.eleveId); recalculer(); }
@@ -2501,7 +2508,10 @@ function openPaiement(p, avecPostes) {
         if (!form.reportValidity()) return;
         const data = formData(form);
         data.montant = round2(data.montant);
-        const pour = $$('#pay-postes input[type=checkbox]:checked').map((x) => x.dataset.lib);
+        const pour = $$('#pay-postes input[type=checkbox]:checked').map((x) => {
+          const v = Number($(`#pay-postes .pay-poste-m input[data-k="${x.dataset.k}"]`)?.value) || 0;
+          return Math.abs(v - Number(x.dataset.m)) > 0.005 ? `${x.dataset.lib} (${eur(v)})` : x.dataset.lib;
+        });
         if (pour.length) data.pour = pour.join(', ');
         if (isNew) DB.paiements.push({ id: uid(), ...data });
         else Object.assign(byId('paiements', p.id), data);

@@ -1269,3 +1269,8 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .pa-type button { border: 0; background: none; border-radius: 9px; padding: 7px 4px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: #475569; }
 .pa-type button.on.plateau { background: #dbeafe; color: #1e3a8a; box-shadow: 0 1px 2px rgba(15,23,42,.15); }
 .pa-type button.on.circulation { background: #ede9fe; color: #4c1d95; box-shadow: 0 1px 2px rgba(15,23,42,.15); }
+
+.pay-poste { display: flex; align-items: center; gap: 8px; }
+.pay-poste > label { display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+.pay-poste-m { display: flex; align-items: center; gap: 3px; font-weight: 700; white-space: nowrap; }
+.pay-poste-m input { width: 96px; text-align: right; padding: 4px 6px; font-weight: 700; }
