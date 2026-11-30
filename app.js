@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · à gauche : leçon, évaluation, examen blanc ou prépa examen';
+const APP_VERSION = '2026-11-30 · heures arrondies à la minute (plus de « 1h60 »)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -84,7 +84,7 @@ function fmtDayLong(iso) { return parseISO(iso).toLocaleDateString('fr-FR', { we
 function toMin(hhmm) { const [h, m] = (hhmm || '0:0').split(':').map(Number); return h * 60 + m; }
 function fromMin(m) { return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; }
 function durH(s) { return Math.max(0, (toMin(s.fin) - toMin(s.debut)) / 60); }
-function fmtH(h) { const hh = Math.floor(h); const mm = Math.round((h - hh) * 60); return mm ? `${hh}h${pad(mm)}` : `${hh}h`; }
+function fmtH(h) { const t = Math.round((Number(h) || 0) * 60); const hh = Math.floor(t / 60), mm = t - hh * 60; return mm ? `${hh}h${pad(mm)}` : `${hh}h`; } // arrondi à la minute (jamais « 1h60 »)
 function overlaps(a, b) { return a.date === b.date && toMin(a.debut) < toMin(b.fin) && toMin(b.debut) < toMin(a.fin); }
 /* Horaire propre à un élève dans une leçon (ex. évaluation d'1h pendant un plateau de 2h).
    p.dec = minutes après le début de la leçon, p.dur = durée en minutes (absent = toute la leçon). */
