@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · tracer sur une leçon pas complète ajoute l’élève dedans';
+const APP_VERSION = '2026-11-30 · rendez-vous simultanés côte à côte (plus de textes superposés)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -694,9 +694,12 @@ function agendaGrid(cols) {
           const t = fromMin(hMin + i * 30);
           slots += `<div class="ag-slot ${i % 2 ? 'half' : ''}" style="height:${ROW_H}px" data-action="slot" data-date="${c.date}" data-mon="${c.mon}" data-t="${t}"></div>`;
         }
-        const blocks = DB.seances
-          .filter((s) => s.date === c.date && s.moniteurId === c.mon)
-          .map((s) => blocSeance(s, hMin, coteACote, ajoutADroite)).join('');
+        const blocks = voiesSeances(DB.seances.filter((s) => s.date === c.date && s.moniteurId === c.mon))
+          .map(({ s, voie, nb }) => {
+            const h = blocSeance(s, hMin, coteACote, ajoutADroite);
+            // deux rendez-vous en même temps (ex. leçon + examen) : chacun sa part de la colonne, sans se superposer
+            return nb > 1 ? `<div class="ag-voie" style="left:${(voie * 100) / nb}%;width:${100 / nb}%">${h}</div>` : h;
+          }).join('');
         const line = c.date === todayISO() && nowMin >= hMin && nowMin <= hMax
           ? `<div class="ag-now ${cols.findIndex((x) => x.date === c.date) === ci ? 'moto' : ''}" style="top:${((nowMin - hMin) / 30) * ROW_H}px"></div>` : '';
         return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''} ${c.vide ? 'vide' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${line}</div>`;
@@ -705,6 +708,22 @@ function agendaGrid(cols) {
   </div>`;
 }
 
+// Rendez-vous qui se chevauchent dans une même colonne : on les range côte à côte (voies)
+function voiesSeances(liste) {
+  const tri = [...liste].sort((a, b) => toMin(a.debut) - toMin(b.debut) || toMin(b.fin) - toMin(a.fin));
+  const res = []; let groupe = [], finGroupe = -1, voies = [];
+  const clore = () => { const nb = voies.length; groupe.forEach((x) => { x.nb = nb; }); groupe = []; voies = []; };
+  for (const s of tri) {
+    const d = toMin(s.debut), f = toMin(s.fin);
+    if (d >= finGroupe) { clore(); finGroupe = -1; }
+    let v = voies.findIndex((fin) => fin <= d);
+    if (v < 0) { v = voies.length; voies.push(f); } else voies[v] = f;
+    const x = { s, voie: v, nb: 1 }; groupe.push(x); res.push(x);
+    finGroupe = Math.max(finGroupe, f);
+  }
+  clore();
+  return res;
+}
 const ICONE_TYPE = { plateau: '🅿️', circulation: '🛣️' };
 function placesRonds(n, cap) {
   const court = `<span class="fill ${n >= cap ? 'full' : 'free'}">${n}/${cap}</span>`;

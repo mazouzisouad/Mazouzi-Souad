@@ -1122,3 +1122,8 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .txt-ok { color: var(--ok); font-weight: 600; }
 
 .ag-trace em.ok { color: #15803d; }
+
+/* Rendez-vous simultanés (ex. leçon + examen du même moniteur) : chacun sa voie */
+.ag-voie { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.ag-voie > * { pointer-events: auto; }
+.ag-voie + .ag-voie > .ag-bloc, .ag-voie + .ag-voie > .ag-carte-grp { margin-left: 2px; }
