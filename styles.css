@@ -1261,3 +1261,5 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .pay-poste { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; font-size: 14px; border-bottom: 1px dashed #e2e8f0; }
 .pay-poste:last-child { border-bottom: 0; }
 .pay-poste span { flex: 1; } .pay-poste b { white-space: nowrap; }
+
+.pa-lien { cursor: pointer; } strong.pa-lien:hover { text-decoration: underline; color: var(--accent, #ea580c); }

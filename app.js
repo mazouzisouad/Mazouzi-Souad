@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · l’élève ouvert dans Élèves est sélectionné dans le planning';
+const APP_VERSION = '2026-11-30 · clic sur le nom de l’élève à gauche : sa fiche';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -626,8 +626,8 @@ function panneauEleve(e, du, nbJours) {
       <span class="pa-date">${fmtDayHead(x.date)}</span><span>${heureCourte(h.debut)}-${heureCourte(h.fin)} · ${TYPES[x.type].short}${m !== 'lecon' && MODES_ELEVE[m] ? ' · ' + MODES_ELEVE[m] : ''}</span></button>`; };
   return `
     <div class="pa-tete" style="--a:${esc(a?.couleur || '#94a3b8')}">
-      <div class="pa-av">${esc((e.prenom || e.nom || '?').trim()[0].toUpperCase())}</div>
-      <div><strong>${esc(eleveNom(e))}</strong>${agenceBadge(a)}${e.tel ? `<div class="small"><a href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a></div>` : ''}</div>
+      <div class="pa-av pa-lien" data-action="plFiche" data-id="${e.id}" title="Ouvrir sa fiche">${esc((e.prenom || e.nom || '?').trim()[0].toUpperCase())}</div>
+      <div><strong class="pa-lien" data-action="plFiche" data-id="${e.id}" title="Ouvrir sa fiche">${esc(eleveNom(e))} ›</strong>${agenceBadge(a)}${e.tel ? `<div class="small"><a href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a></div>` : ''}</div>
       <button class="btn small ghost pa-x" data-action="plSansEleve" aria-label="Fermer">✕</button>
     </div>
     <div class="pa-chiffres">
@@ -3110,6 +3110,7 @@ const ACTIONS = {
     box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</span><span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
   },
   plChoisirEleve(d) { UI.eleveSel = d.id; memoEleveSel(); render(); },
+  plFiche(d) { go('eleves', { eleveOuvert: d.id, ongletFiche: 'lecons', retourPlanning: true }); },
   plSansEleve() { UI.eleveSel = null; memoEleveSel(); TRACE.selection = null; render(); },
   plAllerLecon(d) { UI.date = d.date; render(); setTimeout(() => document.querySelector(`.ag-bloc[data-id="${d.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); },
   planifierEleve(d) { go('planning', { eleveSel: d.id, mode: UI.mode || 'semaine' }); memoEleveSel(); },
