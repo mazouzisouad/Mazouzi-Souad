@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · examens : une case par élève, places = places réservées';
+const APP_VERSION = '2026-11-30 · examens : un seul bloc (pas une case par élève)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -938,7 +938,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(s.debut)) / 30) * ROW_H) - 2;
   const cap = capDe(s);
   const n = s.eleves.length;
-  if (coteACote && (categorie(s.type) === 'lecon' || isExam(s.type)) && n) return blocCoteACote(s, top, height, placesAffichees(s), coteACote === 'etroit');
+  if (coteACote && categorie(s.type) === 'lecon' && n) return blocCoteACote(s, top, height, cap, coteACote === 'etroit'); // examens : un seul bloc
   const noms = s.eleves.map((p) => {
     const e = byId('eleves', p.eleveId);
     const a = agenceDe(e);
