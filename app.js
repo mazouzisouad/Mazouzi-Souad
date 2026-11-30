@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · onglet Moniteurs (congés, absences) et absence à poser depuis la colonne de gauche';
+const APP_VERSION = '2026-11-30 · glisser un élève seul dans une autre leçon de plateau (s’il y a de la place)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1056,8 +1056,14 @@ function cibleEleve(g, date, mon, a, b) {
   const np = Object.assign({}, g.p); delete np.dec; delete np.dur; delete np.horaireAuto;
   const sous = DB.seances.filter((x) => x.date === date && x.moniteurId === mon && toMin(x.debut) < b && a < toMin(x.fin));
   const l = sous.length === 1 && categorie(sous[0].type) === 'lecon' ? sous[0] : null;
+  const seul = src.eleves.length === 1; // seul dans sa leçon : sa leçon part avec lui
+  if (l && l !== src && categorie(src.type) === 'lecon' && baseDe(l.type) !== baseDe(src.type)) {
+    return { date, mon, debut: fromMin(a), fin: fromMin(b), lecon: l, np, erreur: `Cette leçon est en ${TYPES[l.type].label.toLowerCase()} et ${eleveCourt(byId('eleves', g.eid))} est en ${TYPES[src.type].label.toLowerCase()} : on ne mélange pas les deux.` };
+  }
   let essai;
-  if (l) {
+  if (!l && seul) {
+    essai = Object.assign({}, src, { date, moniteurId: mon, debut: fromMin(a), fin: fromMin(b), eleves: [np] });
+  } else if (l) {
     const d0 = toMin(l.debut), tot = toMin(l.fin) - d0;
     const dec = Math.max(0, a - d0), dur = Math.min(tot - dec, b - Math.max(a, d0));
     if (!(dec === 0 && dur >= tot)) { np.dec = dec; np.dur = dur; }
@@ -1068,15 +1074,24 @@ function cibleEleve(g, date, mon, a, b) {
   // vérification sans compter l'élève dans sa leçon de départ
   const i = src.eleves.indexOf(g.p);
   let errors;
+  const toutes = DB.seances;
   src.eleves.splice(i, 1);
-  try { errors = seanceConflicts(essai).errors; } finally { src.eleves.splice(i, 0, g.p); }
-  const pareil = l === src && (np.dec ?? null) === (g.p.dec ?? null) && (np.dur ?? null) === (g.p.dur ?? null);
+  if (seul && l !== src) DB.seances = toutes.filter((x) => x !== src); // sa leçon, vide, ne gêne plus
+  try { errors = seanceConflicts(essai).errors; } finally { DB.seances = toutes; src.eleves.splice(i, 0, g.p); }
+  const pareil = (l === src && (np.dec ?? null) === (g.p.dec ?? null) && (np.dur ?? null) === (g.p.dur ?? null))
+    || (!l && seul && date === src.date && mon === src.moniteurId && fromMin(a) === src.debut);
   return { date, mon, debut: fromMin(a), fin: fromMin(b), lecon: l, np, essai, pareil, erreur: errors[0] || '' };
 }
 function poserEleve(g, c) {
   if (c.pareil) return;
   if (c.erreur) return toast(c.erreur, true);
   const src = g.seance, e = byId('eleves', g.eid);
+  if (!c.lecon && src.eleves.length === 1) { // seul dans sa leçon, posé sur un créneau libre : on déplace sa leçon
+    GLISSE.annuler = { id: src.id, avant: { date: src.date, moniteurId: src.moniteurId, debut: src.debut, fin: src.fin, eleves: src.eleves.map((q) => ({ ...q })) } };
+    Object.assign(src, { date: c.date, moniteurId: c.mon, debut: c.debut, fin: c.fin, eleves: [c.np] });
+    save(); render();
+    return toastAnnuler(`✅ Déplacée : ${fmtDayHead(c.date)} ${c.debut} – ${c.fin}${DB.moniteurs.length > 1 ? ' · ' + moniteurNom(byId('moniteurs', c.mon)) : ''}`);
+  }
   const avant = DB.seances.map((x) => ({ id: x.id, eleves: x.eleves.map((q) => ({ ...q })) }));
   src.eleves = src.eleves.filter((q) => q !== g.p);
   let nouvelle = null;
@@ -1194,7 +1209,8 @@ document.addEventListener('pointerdown', (e) => {
   const caseEl = e.target.closest('[data-eid]');
   const parHeure = e.target.closest('.ag-bloc-top'); // en-tête d'une leçon en lignes (vue semaine) : toute la leçon ; une case d'élève : lui seul
   const s0 = byId('seances', el.dataset.id);
-  const eid = caseEl && !parHeure && s0 && s0.eleves.length > 1 ? caseEl.dataset.eid : null;
+  // leçon (plateau / circulation) : on attrape toujours l'élève, même seul dans sa leçon, pour pouvoir le mettre dans une autre leçon
+  const eid = caseEl && !parHeure && s0 && (s0.eleves.length > 1 || categorie(s0.type) === 'lecon') ? caseEl.dataset.eid : null;
   GLISSE.pret = { id: el.dataset.id, el, eid, x0: e.clientX, y0: e.clientY, tactile, pid: e.pointerId };
   if (tactile) {
     GLISSE.pret.minuteur = setTimeout(() => {
