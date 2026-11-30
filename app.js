@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · absence posée en sélectionnant sur le planning, jours de repos chaque semaine';
+const APP_VERSION = '2026-11-30 · colonne de gauche allégée : recherche + élèves avec des heures à poser';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -743,21 +743,16 @@ function miniCalendrier() {
 }
 
 function panneauSansEleve() {
-  const auj = todayISO();
-  const aVenir = new Set();
-  for (const x of DB.seances) if (x.date >= auj) x.eleves.forEach((q) => aVenir.add(q.eleveId));
-  const aPlanifier = DB.eleves.filter((e) => e.statut === 'en_cours' && !aVenir.has(e.id))
+  // seulement les élèves qui ont encore des heures payées à poser : des idées quand on n'arrive pas à remplir
+  const idees = DB.eleves.filter((e) => e.statut === 'en_cours')
     .map((e) => ({ e, h: compteEleve(e.id).heuresPossibles || 0 }))
-    .sort((a, b) => (b.h - a.h) || triNom(a.e, b.e)).slice(0, 12);
+    .filter((x) => x.h > 0.01)
+    .sort((a, b) => (b.h - a.h) || triNom(a.e, b.e)).slice(0, 15);
   return `
-    <div class="lbl" style="margin:0">👤 Choisir un élève</div>
-    <div class="pl-eleve pa-recherche"><input placeholder="Tapez son nom…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>
-    <div class="pa-conseil">Choisissez un élève : ses leçons ressortent dans le planning, et une case vide lui place une leçon.</div>
-    <div class="lbl" style="margin:10px 0 4px">À planifier <span class="muted small" style="text-transform:none;letter-spacing:0">(aucune leçon prévue)</span></div>
-    ${aPlanifier.length ? aPlanifier.map(({ e, h }) => `<button class="pa-lecon" data-action="plChoisirEleve" data-id="${e.id}">
-        <span class="pa-date"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span>${esc(eleveNom(e))}</span>
-        <span class="small ${h > 0.01 ? 'txt-ok' : 'muted'}">${h > 0.01 ? `${fmtH(h)} payée${h > 1 ? 's' : ''} à poser` : esc(agenceDe(e)?.nom || '')}</span></button>`).join('')
-      : '<p class="small muted" style="margin:0">Tous les élèves en cours ont une leçon prévue 👍</p>'}`;
+    <div class="pl-eleve pa-recherche"><input placeholder="🔍 Chercher un élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>
+    ${idees.length ? `<div class="lbl" style="margin:10px 0 4px">💡 Heures payées à poser</div>
+    ${idees.map(({ e, h }) => `<button class="pa-idee" data-action="plChoisirEleve" data-id="${e.id}" title="${esc(agenceDe(e)?.nom || '')}">
+        <span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><span class="pa-idee-nom">${esc(eleveNom(e))}</span><b>${fmtH(h)}</b></button>`).join('')}` : ''}`;
 }
 
 // (ancien bandeau, gardé pour compatibilité)

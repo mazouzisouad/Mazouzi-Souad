@@ -1241,3 +1241,10 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pl-aside > * { min-width: 0; }
 .pa-abs input, .pa-abs-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
 .pa-abs-dates label { min-width: 0; }
+
+/* Colonne de gauche allégée : élèves avec des heures payées à poser */
+.pa-idee { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; font: inherit; font-size: 13px; padding: 5px 6px; border-radius: 8px; cursor: pointer; text-align: left; }
+.pa-idee:hover { background: #f1f5f9; }
+.pa-idee .dot { flex: none; }
+.pa-idee-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-idee b { color: var(--ok, #16a34a); font-size: 12.5px; }
