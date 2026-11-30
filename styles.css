@@ -1340,3 +1340,5 @@ main.pleine-largeur { max-width: none; }
 .ag-col, .ag-colhead { border-left: 1px solid #cbd5e1; }
 .agenda.groupes .ag-col.debut-jour, .agenda.groupes .ag-colhead.debut-jour { border-left: 2px solid #94a3b8; }
 .agenda.groupes .ag-col:not(.debut-jour), .agenda.groupes .ag-colhead:not(.debut-jour) { border-left: 1px dotted #cbd5e1; }
+
+.lines-table select[data-k=mon] { min-width: 120px; }

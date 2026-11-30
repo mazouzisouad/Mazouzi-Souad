@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · photo RdvPermis : centre mieux lu, et « centre pour toutes les lignes »';
+const APP_VERSION = '2026-11-30 · import RdvPermis : moniteur par ligne, centre mieux nettoyé';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1547,12 +1547,14 @@ function analyserImport(texte) {
   const mots = (txt) => txt.split(/[^a-z]+/).filter((x) => x.length > 1);
   const mot = (txt, w) => { if (!w) return false; if (motExact(txt, w)) return true; if (w.length < 5) return false; const tol = w.length >= 8 ? 2 : 1; return w.split(/\s+/).every((p) => p.length < 3 || mots(txt).some((x) => distance(x, p) <= (p.length >= 8 ? tol : 1))); };
   const centreLigne = (i, nomsAEnlever) => {
-    let t = ' ' + norm(lignes[i]) + ' ';
+    if (/inspecteur|\b\d{9,}\b/i.test(lignes[i])) return null; // ligne RdvPermis : le centre est dans le titre, pas sur la ligne
+    let t = ' ' + norm(lignes[i]).replace(/[-‐–]/g, ' ') + ' ';
     t = t.replace(/\b\d{1,4}[\/.-]\d{1,2}([\/.-]\d{2,4})?\b/g, ' ').replace(/\b\d{1,2}\s*(h|:)\s*\d{0,2}\b/g, ' ')
-      .replace(/hors[\s-]+circulation|circulation|plateau|\bhc\b|\bcirc\b|\bcategorie\b|\ba2\b|\ba1\b|\bam\b|\b\d{6,}\b/g, ' ');
+      .replace(/hors[\s-]+circulation|circulation|plateau|\bhc\b|\bcircu?\b|\bcir\b|\bplat\b|\bcategorie\b|\ba2\b|\ba1\b|\bam\b|\binspecteur\s*\d*|\b\d{3,}\b|[^a-z0-9' -]/g, ' ')
+      .replace(/(^|\s)[a-z](?=\s|$)/g, ' ');
     for (const w of nomsAEnlever) if (w) t = t.replace(new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), ' ');
     t = t.replace(/[|;,()]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (t.length < 3 || /^(date|heure|nom|prenom|epreuve|centre)/.test(t)) return null;
+    if (t.length < 3 || !/[a-z]{4,}/.test(t) || /^(date|heure|nom|prenom|epreuve|centre|groupe|candidat)/.test(t)) return null;
     // on reprend l'écriture d'origine (majuscules, accents)
     const brut = lignes[i].split(/\s{2,}|\t|\|/).map((c) => c.trim()).find((c) => norm(c).includes(t.split(' ')[0]));
     return (brut && norm(brut).length <= t.length + 4 ? brut : t.toUpperCase()).trim();
@@ -1709,10 +1711,10 @@ function openImportApercu() {
       <div class="row" style="margin-bottom:10px">
         <label class="small" style="display:flex;align-items:center;gap:6px"><strong>Centre d'examen pour toutes les lignes :</strong><input id="imp-centre-tous" placeholder="ex : TREMBLAY" style="width:180px" value="${esc(importRows.length && importRows.every((r) => r.lieu === importRows[0].lieu) ? importRows[0].lieu || '' : '')}"><button type="button" class="btn small" data-action="impCentreTous">Appliquer</button></label>
         <span class="small"><strong>Moniteur accompagnateur :</strong></span>
-        <select id="imp-mon" style="width:auto">${DB.moniteurs.map((m) => `<option value="${m.id}" ${UI.importMon === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select>
+        <select id="imp-mon" style="width:auto" data-on-change="impMonTous" title="Change le moniteur de toutes les lignes">${DB.moniteurs.map((m) => `<option value="${m.id}" ${UI.importMon === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select>
       </div>
       <div class="table-wrap lines-table"><table>
-        <thead><tr><th>Élève</th><th>Épreuve</th><th>Date</th><th>Heure</th><th>Centre d'examen</th><th></th></tr></thead>
+        <thead><tr><th>Élève</th><th>Épreuve</th><th>Date</th><th>Heure</th><th>Centre d'examen</th><th>Moniteur</th><th></th></tr></thead>
         <tbody>${importRows.map((r, i) => `<tr>
           <td><select data-on-change="impEdit" data-i="${i}" data-k="eleveId">${optEleves(r.eleveId)}</select></td>
           <td><select data-on-change="impEdit" data-i="${i}" data-k="type">
@@ -1721,6 +1723,7 @@ function openImportApercu() {
           <td><input type="date" data-on-change="impEdit" data-i="${i}" data-k="date" value="${esc(r.date)}"></td>
           <td><input type="time" data-on-change="impEdit" data-i="${i}" data-k="debut" value="${esc(r.debut)}" step="900"></td>
           <td><input data-on-change="impEdit" data-i="${i}" data-k="lieu" value="${esc(r.lieu)}"></td>
+          <td><select data-on-change="impEdit" data-i="${i}" data-k="mon" aria-label="Moniteur accompagnateur">${DB.moniteurs.map((m) => `<option value="${m.id}" ${(r.mon || UI.importMon || DB.moniteurs[0]?.id) === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select></td>
           <td><button class="btn small ghost" data-action="impDel" data-i="${i}">✕</button></td>
         </tr>`).join('')}</tbody>
       </table></div>
@@ -1742,9 +1745,9 @@ function validerImport() {
     // déjà au planning pour cette épreuve ce jour-là ?
     if (DB.seances.some((s) => s.type === r.type && s.date === r.date && s.eleves.some((p) => p.eleveId === r.eleveId))) { deja++; continue; }
     // examen existant au même moment → on y ajoute l'élève ; sinon on crée le créneau
-    let s = DB.seances.find((x) => x.type === r.type && x.date === r.date && x.debut === r.debut && (!r.lieu || !x.lieu || norm(x.lieu) === norm(r.lieu)));
+    let s = DB.seances.find((x) => x.type === r.type && x.date === r.date && x.debut === r.debut && (!r.mon || x.moniteurId === r.mon) && (!r.lieu || !x.lieu || norm(x.lieu) === norm(r.lieu)));
     const nouveau = !s;
-    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: monId, lieu: r.lieu, eleves: [] };
+    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, eleves: [] };
     const essai = { ...s, eleves: [...s.eleves, { eleveId: r.eleveId, statut: 'prevu' }] };
     const { errors } = seanceConflicts(essai);
     if (errors.length) { erreurs.push(`${eleveNom(byId('eleves', r.eleveId))} : ${errors[0]}`); continue; }
@@ -3446,6 +3449,7 @@ const ACTIONS = {
   },
   importRetour() { openImport(); },
   impEdit(d, el) { importRows[+d.i][d.k] = el.value; },
+  impMonTous(d, el) { UI.importMon = el.value; importRows.forEach((r) => { r.mon = el.value; }); $$('.modal select[data-k=mon]').forEach((x) => { x.value = el.value; }); },
   impCentreTous() {
     const v = ($('#imp-centre-tous').value || '').trim(); if (!v) return;
     $$('.modal [data-on-change=impEdit]').forEach((el) => { const r = importRows[+el.dataset.i]; if (r) r[el.dataset.k] = el.value; });
