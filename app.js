@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · élève sélectionné encadré en orange';
+const APP_VERSION = '2026-11-30 · colonne « + » : sélection bleue puis double-clic (élève choisi)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1091,6 +1091,10 @@ function finirAjout(annule) {
   GLISSE.ignorerClic = true; setTimeout(() => { GLISSE.ignorerClic = false; }, 350);
   if (annule) return;
   const s = byId('seances', g.id); if (!s) return;
+  if (UI.eleveSel && byId('eleves', UI.eleveSel) && !estMoniteur()) { // élève choisi : le créneau reste sélectionné, double-clic pour poser
+    TRACE.selection = { date: s.date, mon: s.moniteurId, a: toMin(s.debut) + g.a, b: toMin(s.debut) + g.b, lecon: s.id };
+    return render();
+  }
   rejoindreLecon(s, toMin(s.debut) + g.a, toMin(s.debut) + g.b);
 }
 document.addEventListener('pointerdown', (e) => {
@@ -2975,7 +2979,10 @@ const ACTIONS = {
   ajoutCreneau(d, el, e) {
     if (GLISSE.ignorerClic) return;
     const s0 = byId('seances', d.id);
-    if (s0 && avecDoubleClic(e, () => ACTIONS.ajoutCreneau(d), () => placerDirect({ lecon: s0, dec: +d.dec || 0 }))) return;
+    if (s0 && avecDoubleClic(e, () => { // simple clic : 1h sélectionnée dans la leçon
+      const a = toMin(s0.debut) + (+d.dec || 0);
+      TRACE.selection = { date: s0.date, mon: s0.moniteurId, a, b: Math.min(toMin(s0.fin), a + 60), lecon: s0.id }; render();
+    }, () => placerDirect({ lecon: s0, dec: +d.dec || 0 }))) return;
     const s = byId('seances', d.id); if (!s) return;
     const tot = toMin(s.fin) - toMin(s.debut), dec = Math.min(+d.dec || 0, tot - 30);
     openSeance(s);
