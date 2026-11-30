@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · lignes des heures plus visibles sur le planning';
+const APP_VERSION = '2026-11-30 · photo RdvPermis : noms en majuscules, centre dans le titre, CIR./CIRCU';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1472,8 +1472,8 @@ function trouverHeure(t) {
 }
 function trouverEpreuve(t) {
   const n = norm(t);
-  if (/hors[\s-]+circ|plateau|\bhc\b|\bpl\b|maniabilite/.test(n)) return 'exam_plateau';
-  if (/circulation|\bcirc\b|\bcir\b|en circ/.test(n)) return 'exam_circulation';
+  if (/hors[\s-]+circ|plateau|\bplat\b|\bhc\b|\bpl\b|maniabilite/.test(n)) return 'exam_plateau';
+  if (/circulation|\bcircu\b|\bcirc\b|\bcir\b|en circ/.test(n)) return 'exam_circulation';
   return null;
 }
 function trouverCentre(t) {
@@ -1524,7 +1524,7 @@ function analyserImport(texte) {
   }
   texte = nettoyerOcr(texte);
   const lignes = texte.split(/\r?\n/);
-  const lignesN = lignes.map(norm);
+  const lignesN = lignes.map((l) => norm(l).replace(/[-‐–]/g, ' '));
   const global = { date: trouverDate(texte), heure: trouverHeure(texte), type: trouverEpreuve(texte), lieu: trouverCentre(texte) };
   // Liste en tableau (copiée depuis une page web ou un tableur) : repère la colonne « Centre / Lieu / Site »
   const SEP = /\t|;|\||\s{2,}/;
@@ -1557,10 +1557,12 @@ function analyserImport(texte) {
     const brut = lignes[i].split(/\s{2,}|\t|\|/).map((c) => c.trim()).find((c) => norm(c).includes(t.split(' ')[0]));
     return (brut && norm(brut).length <= t.length + 4 ? brut : t.toUpperCase()).trim();
   };
+  const TITRE = /^\s*([A-ZÀ-Ý][A-ZÀ-Ý'’ -]*?[A-ZÀ-Ý])\s+(?:A|A1|A2|AM|B|BE|C|CE)\s+(CIRCU\w*|CIRC\w*|CIR|HC|HORS\w*|PLAT\w*)\b/;
+  const titreAuDessus = (i) => { for (let j = i; j >= 0 && j >= i - 40; j--) { const m = lignes[j].match(TITRE); if (m) return { lieu: m[1].trim(), type: trouverEpreuve(m[2]) }; } return null; };
   const rows = [];
   for (const e of DB.eleves.filter((x) => x.statut !== 'abandon')) {
-    const nom = norm(e.nom).trim();
-    const prenom = norm(e.prenom).trim();
+    const nom = norm(e.nom).replace(/[-‐–]/g, ' ').replace(/\s+/g, ' ').trim();
+    const prenom = norm(e.prenom).replace(/[-‐–]/g, ' ').replace(/\s+/g, ' ').trim();
     lignesN.forEach((ln, i) => {
       // nom + prénom sur la même ligne, ou sur deux lignes qui se suivent (« Nom : … » / « Prénom : … »)
       const ok = (mot(ln, nom) && mot(ln, prenom)) || (mot(ln, nom) && mot(lignesN[i + 1] || '', prenom));
@@ -1570,8 +1572,8 @@ function analyserImport(texte) {
         eleveId: e.id,
         type: chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau',
         date: chercherAutour(lignes, i, trouverDate) || global.date || '',
-        debut: chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00',
-        lieu: centreLigne(i, [nom, prenom]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '',
+        debut: trouverHeure(lignes[i]) || chercherAutour(lignes, i, trouverHeure, 3) || global.heure || '08:00',
+        lieu: titreAuDessus(i)?.lieu || centreLigne(i, [nom, prenom]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '',
       });
     });
   }
@@ -1580,7 +1582,7 @@ function analyserImport(texte) {
   const out = rows.filter((r) => { const k = `${r.eleveId}|${r.type}|${r.date}`; if (vus.has(k)) return false; vus.add(k); return true; });
   // lignes qui ressemblent à « NOM Prénom » mais qui ne sont pas des élèves de l'appli : proposées à la création
   const reconnues = new Set(rows.map((r) => r.ligne));
-  const exclus = /^(nom|prenom|date|heure|centre|epreuve|categorie|candidat|rdvpermis|reservation|numero|neph|lieu|site|total|permis|examen|circulation|plateau|hors|les|des)$/;
+  const exclus = /^(nom|prenom|date|heure|centre|epreuve|categorie|candidat|rdvpermis|reservation|numero|neph|lieu|site|total|permis|examen|circulation|plateau|hors|les|des|inspecteur|groupe|dossier|certains|renseignez|vous|mes|mentions|foire)$/;
   importInconnus = [];
   lignes.forEach((l, i) => {
     if (reconnues.has(i)) return;
@@ -1588,10 +1590,17 @@ function analyserImport(texte) {
     const m = [...l.matchAll(/\b([A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,}(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,})*)\s+([A-ZÀ-Ý][a-zà-ÿ'’-]{1,}(?:[\s-]+[A-ZÀ-Ý][a-zà-ÿ'’-]{1,})*)/g)]
       .map((x) => { const nomMots = x[1].trim().split(/\s+/); return [x[0], nomMots[nomMots.length - 1], x[2]]; }) // « VILLEMOMBLE DUPUIS Karima » → DUPUIS
       .find((x) => !exclus.test(norm(x[1]).split(' ')[0]) && !exclus.test(norm(x[2]).split(' ')[0]) && !/^(hors|circulation|plateau|categorie|epreuve)$/.test(norm(x[2]).split(/[\s-]/)[0]));
-    if (!m) return;
-    const cle = norm(m[1] + ' ' + m[2]);
+    let nm = m;
+    if (!nm) { // tout en majuscules entre l'heure et le n° de dossier
+      const r = l.match(/\b\d{1,2}[:h]\d{2}\b\s+(.+?)\s+\d{9,}\b/);
+      const mots = r ? r[1].replace(/[|]/g, ' ').trim().split(/\s+/).filter((w) => /^[A-ZÀ-Ý'’-]{2,}$/.test(w)) : [];
+      if (mots.length >= 2) nm = [r[1], mots[0], mots.slice(1).join(' ')];
+    }
+    if (!nm) return;
+    const m2 = nm;
+    const cle = norm(m2[1] + ' ' + m2[2]).replace(/-/g, ' ');
     if (importInconnus.some((x) => x.cle === cle)) return;
-    importInconnus.push({ cle, nom: m[1].trim(), prenom: m[2].trim(), type: chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau', date: chercherAutour(lignes, i, trouverDate) || global.date || '', debut: chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00', lieu: centreLigne(i, [norm(m[1]), norm(m[2])]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '' });
+    importInconnus.push({ cle, nom: m2[1].trim(), prenom: m2[2].trim().replace(/-/g, ' '), type: trouverEpreuve(l) || titreAuDessus(i)?.type || chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau', date: chercherAutour(lignes, i, trouverDate) || global.date || '', debut: trouverHeure(l) || chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00', lieu: titreAuDessus(i)?.lieu || centreLigne(i, [norm(m2[1]), norm(m2[2])]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '' });
   });
   return out;
 }
