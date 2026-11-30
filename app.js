@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · moto ou maxi scooter par élève, scooter bloqué s’il est déjà pris';
+const APP_VERSION = '2026-11-30 · colonne « + » : tracer l’horaire du nouvel élève sans déplacer la leçon';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -923,8 +923,60 @@ function rejoindreLecon(l, a, b) {
   refreshDraft();
   if (!UI.eleveSel) setTimeout(() => $('#s-search')?.focus(), 50);
 }
+// Colonne « + » d'une leçon : on peut y tracer l'horaire du nouvel élève (ex. 10h30 → 11h30)
+// sans déplacer la leçon ; la leçon se déplace toujours en l'attrapant ailleurs (sur les élèves).
+const AJOUT = { pret: null, actif: null };
+function decSous(g, y) {
+  const r = g.ref.getBoundingClientRect();
+  return Math.max(0, Math.min(g.tot - 30, Math.floor((y - r.top) / ROW_H) * 30));
+}
+function marquerAjout(g, y) {
+  const d = decSous(g, y);
+  if (d !== g.dec0) g.bouge = true;
+  g.a = Math.min(g.dec0, d); g.b = Math.max(g.dec0, d) + 30;
+  g.zone.querySelectorAll('.aj-case').forEach((c) => c.classList.toggle('on', +c.dataset.dec >= g.a && +c.dataset.dec < g.b));
+}
+function finirAjout(annule) {
+  const g = AJOUT.actif; AJOUT.actif = null; AJOUT.pret = null;
+  document.body.classList.remove('glisse-en-cours');
+  if (!g) return;
+  g.zone.querySelectorAll('.aj-case.on').forEach((c) => c.classList.remove('on'));
+  GLISSE.ignorerClic = true; setTimeout(() => { GLISSE.ignorerClic = false; }, 350);
+  if (annule) return;
+  const s = byId('seances', g.id); if (!s) return;
+  rejoindreLecon(s, toMin(s.debut) + g.a, toMin(s.debut) + g.b);
+}
 document.addEventListener('pointerdown', (e) => {
   if (estMoniteur() || UI.view !== 'planning' || e.button > 0) return;
+  const c = e.target.closest('.aj-case'); if (!c) return;
+  const s = byId('seances', c.dataset.id); if (!s) return;
+  const zone = c.closest('.ag-ajout');
+  const g = { id: s.id, zone, ref: zone.querySelector('.aj-case[data-dec="0"]') || c, tot: toMin(s.fin) - toMin(s.debut), dec0: +c.dataset.dec, y0: e.clientY, x0: e.clientX, tactile: e.pointerType !== 'mouse', pid: e.pointerId };
+  AJOUT.pret = g;
+  const demarrer = () => { if (AJOUT.pret !== g) return; AJOUT.actif = g; AJOUT.pret = null; document.body.classList.add('glisse-en-cours'); marquerAjout(g, g.y0); };
+  if (g.tactile) g.minuteur = setTimeout(() => { try { zone.setPointerCapture(g.pid); } catch (err) { /* */ } demarrer(); }, 350);
+  else g.demarrer = demarrer;
+});
+document.addEventListener('pointermove', (e) => {
+  if (AJOUT.actif) { e.preventDefault(); marquerAjout(AJOUT.actif, e.clientY); return; }
+  const g = AJOUT.pret; if (!g) return;
+  const d = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+  if (g.tactile) { if (d > 10) { clearTimeout(g.minuteur); AJOUT.pret = null; } return; }
+  if (d > 6) { g.demarrer(); marquerAjout(g, e.clientY); }
+});
+document.addEventListener('pointerup', () => {
+  if (AJOUT.pret) { clearTimeout(AJOUT.pret.minuteur); AJOUT.pret = null; }
+  if (AJOUT.actif) finirAjout(!AJOUT.actif.bouge && !AJOUT.actif.tactile);
+});
+document.addEventListener('pointercancel', () => {
+  if (AJOUT.pret) { clearTimeout(AJOUT.pret.minuteur); AJOUT.pret = null; }
+  if (AJOUT.actif) finirAjout(true);
+});
+document.addEventListener('touchmove', (e) => { if (AJOUT.actif) e.preventDefault(); }, { passive: false });
+
+document.addEventListener('pointerdown', (e) => {
+  if (estMoniteur() || UI.view !== 'planning' || e.button > 0) return;
+  if (e.target.closest('.ag-ajout')) return; // la colonne « + » sert à ajouter un élève, pas à déplacer la leçon
   const el = e.target.closest('.ag-bloc'); if (!el) return;
   const tactile = e.pointerType !== 'mouse';
   GLISSE.pret = { id: el.dataset.id, el, x0: e.clientX, y0: e.clientY, tactile, pid: e.pointerId };
