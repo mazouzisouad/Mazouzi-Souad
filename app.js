@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · encaisser : montant au choix sur chaque ligne (ex. 400 € d’heures)';
+const APP_VERSION = '2026-11-30 · à gauche : leçon, évaluation, examen blanc ou prépa examen';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -638,7 +638,8 @@ function panneauEleve(e, du, nbJours) {
     ${c.forfait ? `<div class="small muted">📦 ${esc(c.forfait.libelle || 'Forfait')} · ${eur(c.forfait.prix)}</div>` : ''}
     ${c.montantNonPaye > 0.005 ? `<div class="small txt-bad">⚠️ ${eur(c.montantNonPaye)} à encaisser</div>` : c.reste > 0.005 ? `<div class="small txt-bad">Reste à payer : ${eur(c.reste)}</div>` : ''}
     <div class="pa-type">${['plateau', 'circulation'].map((t) => `<button type="button" class="${typePose(e.id) === t ? 'on' : ''} ${t}" data-action="plTypePose" data-t="${t}" data-id="${e.id}">${ICONE_TYPE[t]} ${TYPES[t].label}</button>`).join('')}</div>
-    <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}</b>.</div>
+    <div class="pa-mode">${Object.entries(MODES_POSE).map(([k, l]) => `<button type="button" class="${modePose(e.id) === k ? 'on' : ''} ${k}" data-action="plModePose" data-m="${k}" data-id="${e.id}">${l}</button>`).join('')}</div>
+    <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)].replace(/^\S+\s/, '').toLowerCase() : ''}</b>.</div>
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
     <div class="row" style="margin-top:10px;gap:6px"><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
@@ -661,6 +662,9 @@ function typePose(eid) {
   const der = DB.seances.filter((x) => categorie(x.type) === 'lecon' && x.eleves.some((q) => q.eleveId === eid)).sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut))[0];
   return der ? baseDe(der.type) : 'plateau';
 }
+// Ce que fait l'élève choisi à gauche : leçon, évaluation, examen blanc, prépa examen
+const MODES_POSE = { lecon: '🏍️ Leçon', evaluation: '🧭 Évaluation', blanc: '📝 Examen blanc', prepa: '🎯 Prépa examen' };
+const modePose = (eid) => (UI.modePose && UI.modePose.eid === eid ? UI.modePose.m : 'lecon');
 function placerDirect(o) {
   const e = byId('eleves', UI.eleveSel); if (!e) return;
   const p = { eleveId: e.id, statut: 'prevu', vehicule: vehiculeHabituel(e.id) };
@@ -674,15 +678,18 @@ function placerDirect(o) {
     if (o.a != null) { const d0 = toMin(l.debut); const dec = Math.max(0, o.a - d0), dur = Math.min(tot - dec, o.b - Math.max(o.a, d0)); if (!(dec === 0 && dur >= tot)) { p.dec = dec; p.dur = dur; } }
     else if (o.dec != null && tot > 60) { p.dec = Math.min(o.dec, tot - 60); p.dur = 60; }
     essai = Object.assign({}, l, { eleves: l.eleves.concat([p]) });
+    if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
   } else {
     // type : celui de sa dernière leçon (sinon plateau), durée habituelle, arrêtée avant la leçon suivante du moniteur
     const type = typePose(e.id);
     const debut = toMin(o.t);
     const suivante = DB.seances.filter((x) => x.date === o.date && x.moniteurId === o.mon).map((x) => toMin(x.debut)).filter((t) => t > debut).sort((a, b) => a - b)[0];
     let fin = o.fin != null ? toMin(o.fin) : Math.min(debut + dureeDe(type), toMin(DB.settings.heureMax));
+    if (modePose(e.id) === 'evaluation' && o.fin == null) fin = Math.min(fin, debut + 60); // l'évaluation dure 1h
     if (suivante != null && suivante < fin) fin = suivante;
     if (fin - debut < 30) return toast('Pas assez de temps libre à cet horaire.', true);
     essai = { id: uid(), type, date: o.date, debut: o.t, fin: fromMin(fin), moniteurId: o.mon, lieu: '', eleves: [p] };
+    if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
   }
   const { errors } = seanceConflicts(essai);
   if (errors.length) return toast(errors[0], true);
@@ -692,7 +699,7 @@ function placerDirect(o) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
   const s = l || nouvelle; const h = horaireP(s, p);
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}`);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}`);
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé
@@ -715,7 +722,7 @@ function selectionnerCreneau(d) {
   const absent = absenceSur(d.mon, d.date, debut, debut + 30);
   if (absent) return toast(messageAbsence(d.mon, absent), true);
   const suivante = [...duMon.map((x) => toMin(x.debut)), ...absencesLe(d.mon, d.date).map((x) => x.debut)].filter((t) => t > debut).sort((a, b) => a - b)[0];
-  let fin = Math.min(debut + 120, toMin(DB.settings.heureMax));
+  let fin = Math.min(debut + (modePose(UI.eleveSel) === 'evaluation' ? 60 : 120), toMin(DB.settings.heureMax));
   if (suivante != null && suivante < fin) fin = suivante;
   if (fin - debut < 30) return toast('Pas assez de temps libre à cet horaire.', true);
   TRACE.selection = { date: d.date, mon: d.mon, a: debut, b: fin, lecon: null };
@@ -728,7 +735,7 @@ function blocSelection(c, hMin) {
   return `<div class="ag-selection" style="top:${((z.a - hMin) / 30) * ROW_H + 1}px;height:${((z.b - z.a) / 30) * ROW_H - 2}px" data-action="selPlacer" title="Double-clic : placer ${esc(eleveNom(e))}">
     <button type="button" class="sel-x" data-action="selAnnuler" aria-label="Annuler la sélection">✕</button>
     <b>${heureCourte(fromMin(z.a))} – ${heureCourte(fromMin(z.b))}</b>
-    <span>👆👆 Double-clic : placer <strong>${esc(eleveCourt(e))}</strong>${z.lecon ? ' dans la leçon' : ` en ${ICONE_TYPE[typePose(e.id)]} ${TYPES[typePose(e.id)].label.toLowerCase()}`}</span>
+    <span>👆👆 Double-clic : placer <strong>${esc(eleveCourt(e))}</strong>${z.lecon ? ' dans la leçon' : ` en ${ICONE_TYPE[typePose(e.id)]} ${TYPES[typePose(e.id)].label.toLowerCase()}`}${modePose(e.id) !== 'lecon' ? ` · ${MODES_POSE[modePose(e.id)]}` : ''}</span>
   </div>`;
 }
 
@@ -3126,6 +3133,7 @@ const ACTIONS = {
     const liste = DB.eleves.filter((e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom}`).includes(q)).sort(triNom).slice(0, 8);
     box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</span><span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
   },
+  plModePose(d) { UI.modePose = { eid: d.id, m: d.m }; render(); },
   plTypePose(d) { UI.typePose = { eid: d.id, t: d.t }; render(); },
   plChoisirEleve(d) { UI.eleveSel = d.id; memoEleveSel(); render(); },
   plFiche(d) { go('eleves', { eleveOuvert: d.id, ongletFiche: 'lecons', retourPlanning: true }); },
