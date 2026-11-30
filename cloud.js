@@ -168,7 +168,7 @@ const Cloud = {
   async logout() {
     this.deconnexion = true; // plus aucune écriture locale à partir d'ici
     this.stop();
-    const effacer = () => { try { localStorage.removeItem('motoplanning_v1'); localStorage.removeItem(ROLE_CACHE_KEY); } catch (e) { /* */ } };
+    const effacer = () => { try { localStorage.removeItem('motoplanning_v1'); localStorage.removeItem(ROLE_CACHE_KEY); localStorage.removeItem('gomoto_eleve_sel'); } catch (e) { /* */ } };
     effacer();
     try { await this.auth.signOut(); } catch (e) { /* */ }
     const delai = (ms) => new Promise((r) => setTimeout(r, ms));

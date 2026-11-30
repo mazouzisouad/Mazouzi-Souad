@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · colonne « + » : sélection bleue puis double-clic (élève choisi)';
+const APP_VERSION = '2026-11-30 · l’élève choisi reste à gauche jusqu’au ✕ (même après rechargement)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -429,10 +429,13 @@ function rdvAVenir(eleveId) {
 /* ---------------------------------------------------------------------
    Navigation
    --------------------------------------------------------------------- */
+const CLE_ELEVE_SEL = 'gomoto_eleve_sel';
+function memoEleveSel() { try { if (UI.eleveSel) localStorage.setItem(CLE_ELEVE_SEL, UI.eleveSel); else localStorage.removeItem(CLE_ELEVE_SEL); } catch (e) { /* */ } }
 const UI = {
   view: 'planning',
   mode: 'jour', // 'jour' : colonnes = moniteurs ; 'semaine' : colonnes = jours (1 moniteur)
   date: todayISO(),
+  eleveSel: (() => { try { return localStorage.getItem(CLE_ELEVE_SEL) || null; } catch (e) { return null; } })(),
   moniteurSemaine: null,
   rechercheEleve: '',
   filtreAgence: '',
@@ -578,8 +581,7 @@ function viewPlanning() {
   ${(() => {
     const grille = cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`;
     const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
-    if (!e) {
-      UI.eleveSel = null;
+    if (!e) { // on garde l'élève choisi même s'il n'est pas encore chargé (synchro) : il revient tout seul
       if (moni || window.innerWidth < 900) return grille; // téléphone : la colonne seulement quand un élève est choisi
       return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
     }
@@ -734,7 +736,7 @@ function panneauSansEleve() {
 // (ancien bandeau, gardé pour compatibilité)
 function bandeauEleveSel(du, nbJours) {
   const e = UI.eleveSel && byId('eleves', UI.eleveSel);
-  if (!e) { UI.eleveSel = null; return ''; }
+  if (!e) return '';
   const au = addDays(du, nbJours - 1);
   const ses = DB.seances.filter((x) => x.date >= du && x.date <= au && x.eleves.some((q) => q.eleveId === e.id)).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
   const txt = ses.map((x) => { const h = horaireDe(x, e.id); return `${nbJours > 1 ? fmtDayHead(x.date) + ' ' : ''}${heureCourte(h.debut)}-${heureCourte(h.fin)} ${TYPES[x.type].short.toLowerCase()}`; }).join(' · ');
@@ -2972,10 +2974,10 @@ const ACTIONS = {
     const liste = DB.eleves.filter((e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom}`).includes(q)).sort(triNom).slice(0, 8);
     box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)} <span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
   },
-  plChoisirEleve(d) { UI.eleveSel = d.id; render(); },
-  plSansEleve() { UI.eleveSel = null; TRACE.selection = null; render(); },
+  plChoisirEleve(d) { UI.eleveSel = d.id; memoEleveSel(); render(); },
+  plSansEleve() { UI.eleveSel = null; memoEleveSel(); TRACE.selection = null; render(); },
   plAllerLecon(d) { UI.date = d.date; render(); setTimeout(() => document.querySelector(`.ag-bloc[data-id="${d.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); },
-  planifierEleve(d) { go('planning', { eleveSel: d.id, mode: UI.mode || 'semaine' }); },
+  planifierEleve(d) { go('planning', { eleveSel: d.id, mode: UI.mode || 'semaine' }); memoEleveSel(); },
   ajoutCreneau(d, el, e) {
     if (GLISSE.ignorerClic) return;
     const s0 = byId('seances', d.id);
