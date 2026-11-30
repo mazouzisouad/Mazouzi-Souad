@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · colonne « + » : tracer l’horaire du nouvel élève sans déplacer la leçon';
+const APP_VERSION = '2026-11-30 · déplacer un seul élève (par son nom) ou toute la leçon (par l’heure)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -774,7 +774,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -806,7 +806,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const res = ['valide'].includes(p.statut) ? ' ✅' : ['nonvalide'].includes(p.statut) ? ' ❌' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
+    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
@@ -846,13 +846,22 @@ function colonneSous(x, y) {
 function commencerGlisse(g) {
   const s = byId('seances', g.id); if (!s) return;
   const r = g.el.getBoundingClientRect();
-  g.dureeMin = toMin(s.fin) - toMin(s.debut);
-  g.decalY = g.y0 - r.top;
   g.seance = s;
-  g.el.classList.add('glisse-origine');
+  g.p = g.eid ? s.eleves.find((q) => q.eleveId === g.eid) : null;
+  if (g.p) { // on déplace seulement cet élève
+    const hz = horaireP(s, g.p);
+    g.dureeMin = toMin(hz.fin) - toMin(hz.debut);
+    g.decalY = g.y0 - (r.top + ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H);
+    g.origine = g.el.querySelector(`[data-eid="${g.eid}"]`) || g.el;
+  } else {
+    g.dureeMin = toMin(s.fin) - toMin(s.debut);
+    g.decalY = g.y0 - r.top;
+    g.origine = g.el;
+  }
+  g.origine.classList.add('glisse-origine');
   const fantome = document.createElement('div');
   fantome.className = 'ag-fantome';
-  fantome.style.height = r.height + 'px';
+  fantome.style.height = ((g.dureeMin / 30) * ROW_H - 2) + 'px';
   g.fantome = fantome;
   GLISSE.actif = g;
   document.body.classList.add('glisse-en-cours');
@@ -875,23 +884,68 @@ function bougerGlisse(x, y) {
   let debut = hMin + Math.round(((haut / ROW_H) * 30) / PAS_MIN) * PAS_MIN;
   debut = Math.max(hMin, Math.min(debut, hMax - g.dureeMin));
   const essai = Object.assign({}, g.seance, { date: col.dataset.date, moniteurId: col.dataset.mon, debut: fromMin(debut), fin: fromMin(debut + g.dureeMin) });
-  const { errors } = seanceConflicts(essai);
-  g.cible = { date: essai.date, mon: essai.moniteurId, debut: essai.debut, fin: essai.fin, erreur: errors[0] || '' };
+  if (g.p) {
+    g.cible = cibleEleve(g, essai.date, essai.moniteurId, debut, debut + g.dureeMin);
+  } else {
+    const { errors } = seanceConflicts(essai);
+    g.cible = { date: essai.date, mon: essai.moniteurId, debut: essai.debut, fin: essai.fin, erreur: errors[0] || '' };
+  }
   if (g.fantome.parentNode !== col) col.appendChild(g.fantome);
   g.fantome.style.top = (((debut - hMin) / 30) * ROW_H + 1) + 'px';
   g.fantome.classList.toggle('refus', !!g.cible.erreur);
   const mo = byId('moniteurs', essai.moniteurId);
-  g.fantome.innerHTML = `<b>${essai.debut} – ${essai.fin}</b><span>${esc(fmtDayHead(essai.date))}${DB.moniteurs.length > 1 ? ' · ' + esc(moniteurNom(mo)) : ''}</span>${g.cible.erreur ? `<em>⛔ ${esc(g.cible.erreur)}</em>` : ''}`;
+  g.fantome.innerHTML = `${g.p ? `<b>${esc(eleveCourt(byId('eleves', g.eid)))}</b> ` : ''}<b>${essai.debut} – ${essai.fin}</b>${g.p && g.cible.lecon && !g.cible.erreur ? `<em class="ok">＋ dans la leçon ${heureCourte(g.cible.lecon.debut)}-${heureCourte(g.cible.lecon.fin)}</em>` : ''}<span>${esc(fmtDayHead(essai.date))}${DB.moniteurs.length > 1 ? ' · ' + esc(moniteurNom(mo)) : ''}</span>${g.cible.erreur ? `<em>⛔ ${esc(g.cible.erreur)}</em>` : ''}`;
+}
+// Où atterrit un élève qu'on sort de sa leçon : dans la leçon qui est là (s'il y a de la place),
+// à un autre horaire dans sa propre leçon, ou dans une nouvelle leçon du même type
+function cibleEleve(g, date, mon, a, b) {
+  const src = g.seance;
+  const np = Object.assign({}, g.p); delete np.dec; delete np.dur; delete np.horaireAuto;
+  const sous = DB.seances.filter((x) => x.date === date && x.moniteurId === mon && toMin(x.debut) < b && a < toMin(x.fin));
+  const l = sous.length === 1 && categorie(sous[0].type) === 'lecon' ? sous[0] : null;
+  let essai;
+  if (l) {
+    const d0 = toMin(l.debut), tot = toMin(l.fin) - d0;
+    const dec = Math.max(0, a - d0), dur = Math.min(tot - dec, b - Math.max(a, d0));
+    if (!(dec === 0 && dur >= tot)) { np.dec = dec; np.dur = dur; }
+    essai = Object.assign({}, l, { eleves: (l === src ? l.eleves.filter((q) => q !== g.p) : l.eleves).concat([np]) });
+  } else {
+    essai = { type: src.type, date, moniteurId: mon, debut: fromMin(a), fin: fromMin(b), lieu: '', eleves: [np] };
+  }
+  // vérification sans compter l'élève dans sa leçon de départ
+  const i = src.eleves.indexOf(g.p);
+  let errors;
+  src.eleves.splice(i, 1);
+  try { errors = seanceConflicts(essai).errors; } finally { src.eleves.splice(i, 0, g.p); }
+  const pareil = l === src && (np.dec ?? null) === (g.p.dec ?? null) && (np.dur ?? null) === (g.p.dur ?? null);
+  return { date, mon, debut: fromMin(a), fin: fromMin(b), lecon: l, np, essai, pareil, erreur: errors[0] || '' };
+}
+function poserEleve(g, c) {
+  if (c.pareil) return;
+  if (c.erreur) return toast(c.erreur, true);
+  const src = g.seance, e = byId('eleves', g.eid);
+  const avant = DB.seances.map((x) => ({ id: x.id, eleves: x.eleves.map((q) => ({ ...q })) }));
+  src.eleves = src.eleves.filter((q) => q !== g.p);
+  let nouvelle = null;
+  if (c.lecon) c.lecon.eleves = c.lecon === src ? src.eleves.concat([c.np]) : c.lecon.eleves.concat([c.np]);
+  else { nouvelle = Object.assign({ id: uid() }, c.essai); DB.seances.push(nouvelle); }
+  const supprimee = !src.eleves.length ? src : null; // leçon vide : on l'enlève
+  if (supprimee) DB.seances = DB.seances.filter((x) => x !== src);
+  GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id, supprimee };
+  save(); render();
+  const h = c.lecon ? horaireP(c.lecon, c.np) : { debut: c.debut, fin: c.fin };
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(c.date)} ${h.debut} – ${h.fin}${c.lecon && c.lecon !== src ? ' (ajouté dans la leçon)' : ''}`);
 }
 function finirGlisse(annule) {
   const g = GLISSE.actif;
   GLISSE.actif = null; GLISSE.pret = null;
   document.body.classList.remove('glisse-en-cours');
   if (!g) return;
-  g.fantome.remove(); g.el.classList.remove('glisse-origine');
+  g.fantome.remove(); (g.origine || g.el).classList.remove('glisse-origine');
   GLISSE.ignorerClic = true; setTimeout(() => { GLISSE.ignorerClic = false; }, 350);
   const c = g.cible, s = g.seance;
   if (annule || !c) return;
+  if (g.p) return poserEleve(g, c);
   if (c.date === s.date && c.mon === s.moniteurId && c.debut === s.debut) return;
   if (c.erreur) return toast(c.erreur, true);
   const avant = { date: s.date, moniteurId: s.moniteurId, debut: s.debut, fin: s.fin };
@@ -979,7 +1033,12 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('.ag-ajout')) return; // la colonne « + » sert à ajouter un élève, pas à déplacer la leçon
   const el = e.target.closest('.ag-bloc'); if (!el) return;
   const tactile = e.pointerType !== 'mouse';
-  GLISSE.pret = { id: el.dataset.id, el, x0: e.clientX, y0: e.clientY, tactile, pid: e.pointerId };
+  // on attrape un élève (son nom) : seul cet élève bouge ; par l'heure en haut : toute la leçon
+  const caseEl = e.target.closest('[data-eid]');
+  const parHeure = e.target.closest('.c-h, .ag-bloc-top');
+  const s0 = byId('seances', el.dataset.id);
+  const eid = caseEl && !parHeure && s0 && s0.eleves.length > 1 ? caseEl.dataset.eid : null;
+  GLISSE.pret = { id: el.dataset.id, el, eid, x0: e.clientX, y0: e.clientY, tactile, pid: e.pointerId };
   if (tactile) {
     GLISSE.pret.minuteur = setTimeout(() => {
       const g = GLISSE.pret; if (!g) return;
@@ -2680,6 +2739,12 @@ const ACTIONS = {
   voirDimanche(d) { UI.date = d.d; UI.mode = 'jour'; render(); },
   annulerDeplacement() {
     const a = GLISSE.annuler; if (!a) return;
+    if (a.eleve) {
+      if (a.nouvelle) DB.seances = DB.seances.filter((x) => x.id !== a.nouvelle);
+      if (a.supprimee && !byId('seances', a.supprimee.id)) DB.seances.push(a.supprimee);
+      for (const v of a.avant) { const x = byId('seances', v.id); if (x) x.eleves = v.eleves; }
+      GLISSE.annuler = null; save(); render(); return toast('Déplacement annulé');
+    }
     const s = byId('seances', a.id); if (!s) return;
     Object.assign(s, a.avant); GLISSE.annuler = null;
     save(); render(); toast('Déplacement annulé');
