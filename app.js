@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · un seul forfait A2 20h, avec le prix de chaque auto-école';
+const APP_VERSION = '2026-11-30 · onglet Moniteurs (congés, absences) et absence à poser depuis la colonne de gauche';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -522,6 +522,7 @@ function render() {
   else if (UI.view === 'eleves') v.innerHTML = UI.eleveOuvert ? viewFiche(UI.eleveOuvert) : viewEleves();
   else if (UI.view === 'paiements') v.innerHTML = viewPaiements();
   else if (UI.view === 'motos') v.innerHTML = viewMotos();
+  else if (UI.view === 'moniteurs') v.innerHTML = viewMoniteurs();
   else if (UI.view === 'recap') v.innerHTML = viewRecap();
   else if (UI.view === 'parametres') v.innerHTML = viewParametres();
 }
@@ -598,9 +599,9 @@ function viewPlanning() {
     const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
     if (!e) { // on garde l'élève choisi même s'il n'est pas encore chargé (synchro) : il revient tout seul
       if (moni || window.innerWidth < 900) return grille; // téléphone : la colonne seulement quand un élève est choisi
-      return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
+      return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauAbsence()}${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
     }
-    return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
+    return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauAbsence()}${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
   })()}
   <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
   &nbsp; ${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;

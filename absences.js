@@ -87,7 +87,82 @@ function openAbsences(monId, editId) {
   });
 }
 
+// Enregistre une absence ; renvoie false si c'est refusé (données incomplètes, ou l'utilisateur annule)
+function enregistrerAbsence(m, f, journee, id) {
+  if (!f.du) { toast('Indiquez le premier jour de l\'absence.', true); return false; }
+  const au = f.au && f.au >= f.du ? f.au : f.du;
+  if (!journee && !(f.debut && f.fin && f.debut < f.fin)) { toast("L'heure de fin doit être après l'heure de début.", true); return false; }
+  const abs = { id: id || uid(), motif: f.motif || 'autre', note: f.note || '', du: f.du, au, journee };
+  if (!journee) { abs.debut = f.debut; abs.fin = f.fin; }
+  const lecons = leconsPendant(m.id, abs);
+  if (lecons.length && !confirm(`Attention : ${lecons.length} leçon${lecons.length > 1 ? 's' : ''} de ${moniteurNom(m)} ${lecons.length > 1 ? 'sont prévues' : 'est prévue'} pendant cette absence :\n${lecons.slice(0, 6).map((s) => `- ${fmtDate(s.date)} ${s.debut}-${s.fin} (${TYPES[s.type].short})`).join('\n')}${lecons.length > 6 ? '\n…' : ''}\n\nEnregistrer quand même ? Pensez à les déplacer ou à changer de moniteur.`)) return false;
+  m.absences = absencesDe(m).filter((x) => x.id !== abs.id).concat(abs);
+  save();
+  toast(`🌴 Absence enregistrée : ${moniteurNom(m)}, ${periodeAbsence(abs)}`);
+  return abs;
+}
+
+/* ---------- Colonne de gauche du planning : poser une absence (comme AGX) ---------- */
+const ABS_RAPIDE = { ouvert: false, mon: '', motif: 'conge', journee: true };
+function panneauAbsence() {
+  if (estMoniteur() || !DB.moniteurs.length) return '';
+  const r = ABS_RAPIDE;
+  const mon = byId('moniteurs', r.mon) ? r.mon : (UI.moniteurSemaine && byId('moniteurs', UI.moniteurSemaine) ? UI.moniteurSemaine : DB.moniteurs[0].id);
+  if (!r.ouvert) return `<button type="button" class="btn small pa-abs-btn" data-action="absRapideOuvrir">🌴 Absence d'un moniteur</button>`;
+  return `<div class="pa-abs" id="pa-abs">
+    <div class="row" style="justify-content:space-between"><strong>🌴 Absence d'un moniteur</strong><button type="button" class="btn small ghost" data-action="absRapideFermer" aria-label="Fermer">✕</button></div>
+    <div class="pa-abs-mons">${DB.moniteurs.map((m) => `<button type="button" class="${m.id === mon ? 'on' : ''}" style="--c:${esc(m.couleur || '#94a3b8')}" data-action="absRapideMon" data-id="${m.id}">${esc(moniteurNom(m))}</button>`).join('')}</div>
+    <div class="pe-seg">${Object.entries(MOTIFS_ABSENCE).map(([k, l]) => `<button type="button" class="${k === r.motif ? 'on' : ''}" data-action="absRapideMotif" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="pa-abs-dates"><label>Du<input type="date" id="pa-abs-du" value="${UI.date}"></label><label>Au<input type="date" id="pa-abs-au" value="${UI.date}"></label></div>
+    <label class="row small" style="gap:6px"><input type="checkbox" id="pa-abs-jour" style="width:auto" ${r.journee ? 'checked' : ''} data-on-change="absRapideJour"> Toute la journée</label>
+    ${r.journee ? '' : `<div class="pa-abs-dates"><label>De<input type="time" step="900" id="pa-abs-de" value="08:00"></label><label>À<input type="time" step="900" id="pa-abs-a" value="12:00"></label></div>`}
+    <input id="pa-abs-note" placeholder="Précision (facultatif)">
+    <button type="button" class="btn primary" data-action="absRapidePoser" data-mon="${mon}">Mettre sur le planning</button>
+  </div>`;
+}
+
+/* ---------- Onglet « Moniteurs » : congés et absences de chacun ---------- */
+function heuresMoniteur(monId, du, au) {
+  return DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au).reduce((t, s) => t + (toMin(s.fin) - toMin(s.debut)) / 60, 0);
+}
+function viewMoniteurs() {
+  const auj = todayISO(), mois = auj.slice(0, 7);
+  const lundi = mondayOf(auj);
+  return `
+  <div class="toolbar"><h1>Moniteurs</h1><div class="spacer"></div><button class="btn primary" data-action="editMoniteur">+ Ajouter un moniteur</button></div>
+  ${DB.moniteurs.length ? `<div class="moni-grille">${DB.moniteurs.map((m) => {
+    const aVenir = absencesDe(m).filter((x) => finAbsence(x) >= auj).sort((x, y) => x.du.localeCompare(y.du));
+    const passees = absencesDe(m).filter((x) => finAbsence(x) < auj && finAbsence(x) >= addDays(auj, -60)).sort((x, y) => y.du.localeCompare(x.du));
+    const absentAuj = absencesLe(m.id, auj)[0];
+    const ligne = (x) => `<div class="moni-abs ${x.motif || 'autre'}"><span><b>${esc(libelleAbsence(x))}</b> ${esc(periodeAbsence(x))}${x.note ? ` <span class="muted">· ${esc(x.note)}</span>` : ''}</span><button class="btn small ghost" data-action="editAbsence" data-mon="${m.id}" data-id="${x.id}">Modifier</button></div>`;
+    return `<div class="card moni-carte">
+      <div class="moni-tete"><span class="ag-av" style="--c:${esc(m.couleur || '#94a3b8')}">${esc((m.prenom || '?').trim()[0].toUpperCase())}</span>
+        <div><strong>${esc(moniteurNom(m))}</strong>${m.tel ? `<div class="small"><a href="tel:${esc(m.tel)}">📞 ${esc(m.tel)}</a></div>` : ''}</div>
+        ${absentAuj ? `<span class="badge warn">${esc(libelleAbsence(absentAuj.a))} aujourd'hui</span>` : '<span class="badge ok">disponible</span>'}
+        <button class="btn small ghost" data-action="editMoniteur" data-id="${m.id}" title="Modifier le moniteur">✏️</button></div>
+      <div class="moni-chiffres"><div><b>${fmtH(heuresMoniteur(m.id, lundi, addDays(lundi, 6)))}</b><span>cette semaine</span></div><div><b>${fmtH(heuresMoniteur(m.id, mois + '-01', mois + '-31'))}</b><span>ce mois-ci</span></div><div><b>${joursAbsence(m, mois)}</b><span>jour${joursAbsence(m, mois) > 1 ? 's' : ''} d'absence ce mois</span></div></div>
+      <div class="pe-lbl">Congés et absences à venir</div>
+      ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="muted small" style="margin:2px 0">Aucune absence prévue.</p>'}
+      ${passees.length ? `<details><summary class="small muted">Passées (2 derniers mois) : ${passees.length}</summary>${passees.map(ligne).join('')}</details>` : ''}
+      <div class="row" style="margin-top:8px;gap:6px"><button class="btn primary small" data-action="absencesMoniteur" data-id="${m.id}">🌴 Ajouter un congé / une absence</button></div>
+    </div>`;
+  }).join('')}</div>` : '<div class="card empty">Aucun moniteur. <button class="btn primary" data-action="editMoniteur">+ Ajouter un moniteur</button></div>'}`;
+}
+
 const ABSENCE_ACTIONS = {
+  absRapideOuvrir() { ABS_RAPIDE.ouvert = true; render(); },
+  absRapideFermer() { ABS_RAPIDE.ouvert = false; render(); },
+  absRapideMon(d) { ABS_RAPIDE.mon = d.id; const du = $('#pa-abs-du')?.value, au = $('#pa-abs-au')?.value; render(); if (du) { $('#pa-abs-du').value = du; $('#pa-abs-au').value = au; } },
+  absRapideMotif(d) { ABS_RAPIDE.motif = d.v; $$('#pa-abs .pe-seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === d.v)); },
+  absRapideJour(d, el) { ABS_RAPIDE.journee = el.checked; const du = $('#pa-abs-du').value, au = $('#pa-abs-au').value; render(); $('#pa-abs-du').value = du; $('#pa-abs-au').value = au; },
+  absRapidePoser(d) {
+    const m = byId('moniteurs', d.mon); if (!m) return;
+    const f = { motif: ABS_RAPIDE.motif, note: $('#pa-abs-note').value.trim(), du: $('#pa-abs-du').value, au: $('#pa-abs-au').value, debut: $('#pa-abs-de')?.value, fin: $('#pa-abs-a')?.value };
+    const abs = enregistrerAbsence(m, f, ABS_RAPIDE.journee);
+    if (!abs) return;
+    ABS_RAPIDE.mon = m.id; ABS_RAPIDE.ouvert = false;
+    UI.date = abs.du; render(); // on montre l'absence sur le planning
+  },
   absencesMoniteur(d) { openAbsences(d.id); },
   editAbsence(d) { if (!estMoniteur()) openAbsences(d.mon, d.id); },
   absDu(d, el) { const au = $('#abs-form [name=au]'); if (!au.value || au.value < el.value) au.value = el.value; },
@@ -95,16 +170,8 @@ const ABSENCE_ACTIONS = {
   saveAbsence(d) {
     const m = byId('moniteurs', d.mon); if (!m) return;
     const f = formData($('#abs-form'));
-    const journee = $('#abs-form [name=journee]').checked;
-    if (!f.du) return toast('Indiquez le premier jour de l\'absence.', true);
-    const au = f.au && f.au >= f.du ? f.au : f.du;
-    if (!journee && !(f.debut && f.fin && f.debut < f.fin)) return toast("L'heure de fin doit être après l'heure de début.", true);
-    const abs = { id: d.id || uid(), motif: f.motif || 'autre', note: f.note || '', du: f.du, au, journee };
-    if (!journee) { abs.debut = f.debut; abs.fin = f.fin; }
-    const lecons = leconsPendant(m.id, abs);
-    if (lecons.length && !confirm(`Attention : ${lecons.length} leçon${lecons.length > 1 ? 's' : ''} de ${moniteurNom(m)} ${lecons.length > 1 ? 'sont prévues' : 'est prévue'} pendant cette absence :\n${lecons.slice(0, 6).map((s) => `- ${fmtDate(s.date)} ${s.debut}-${s.fin} (${TYPES[s.type].short})`).join('\n')}${lecons.length > 6 ? '\n…' : ''}\n\nEnregistrer quand même ? Pensez à les déplacer ou à changer de moniteur.`)) return;
-    m.absences = absencesDe(m).filter((x) => x.id !== abs.id).concat(abs);
-    save(); closeModal(); render(); toast(`Absence enregistrée : ${moniteurNom(m)}, ${periodeAbsence(abs)}`);
+    if (!enregistrerAbsence(m, f, $('#abs-form [name=journee]').checked, d.id)) return;
+    closeModal(); render();
   },
   supprAbsence(d) {
     const m = byId('moniteurs', d.mon); if (!m) return;

@@ -1204,3 +1204,25 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pe-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pe-actions .pe-suppr { margin-left: auto; }
 .ag-carte, .ag-el { cursor: pointer; }
+
+/* Onglet Moniteurs */
+.moni-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.moni-carte { display: grid; gap: 6px; }
+.moni-tete { display: flex; align-items: center; gap: 10px; }
+.moni-tete > div { flex: 1; min-width: 0; }
+.moni-tete strong { font-size: 16px; }
+.moni-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.moni-chiffres div { background: #f8fafc; border-radius: 10px; padding: 6px; text-align: center; }
+.moni-chiffres b { display: block; font-size: 16px; } .moni-chiffres span { font-size: 11px; color: var(--muted); }
+.moni-abs { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 10px; background: #f1f5f9; font-size: 13px; margin-top: 3px; }
+.moni-abs.conge { background: #ecfdf5; } .moni-abs.maladie { background: #fef2f2; } .moni-abs.formation { background: #f5f3ff; }
+/* Absence d'un moniteur depuis la colonne de gauche du planning */
+.pa-abs-btn { width: 100%; justify-content: center; margin: 4px 0; }
+.pa-abs { display: grid; gap: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 8px; margin: 4px 0; }
+.pa-abs-mons { display: flex; flex-wrap: wrap; gap: 4px; }
+.pa-abs-mons button { border: 1px solid var(--line, #e2e8f0); background: #fff; border-radius: 999px; padding: 3px 9px; font: inherit; font-size: 12.5px; cursor: pointer; border-left: 4px solid var(--c); }
+.pa-abs-mons button.on { background: #0f172a; color: #fff; font-weight: 700; }
+.pa-abs-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pa-abs-dates label { display: grid; gap: 2px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.pa-abs-dates input { font-size: 12.5px; padding: 4px 6px; }
+.pa-abs .pe-seg button { font-size: 11.5px; padding: 3px 7px; }
