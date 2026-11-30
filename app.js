@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · semaine plus lisible, cases aux couleurs des auto-écoles';
+const APP_VERSION = '2026-11-30 · élève choisi : ses leçons ressortent dans le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -551,11 +551,13 @@ function viewPlanning() {
       <input type="date" value="${UI.date}" data-on-change="navPick" aria-label="Date">
       <button class="btn" data-action="navNext" aria-label="Suivant">▶</button></div>
     <button class="btn" data-action="navToday">Aujourd'hui</button>
+    ${moni ? '' : `<div class="pl-eleve"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
     <div class="spacer"></div>
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
+  ${moni ? '' : bandeauEleveSel(semaine ? lundi : UI.date, semaine ? 6 : 1)}
   ${moni ? '' : bandeauRappels()}
   ${moni ? '' : bandeauSauvegarde()}
   ${semaine && !moni ? `<div class="seg" style="margin-bottom:10px">
@@ -566,6 +568,19 @@ function viewPlanning() {
   ${cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`}
   <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
   &nbsp; ${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;
+}
+
+// Élève choisi dans le planning : ses leçons ressortent, les autres pâlissent (comme dans AGX)
+function bandeauEleveSel(du, nbJours) {
+  const e = UI.eleveSel && byId('eleves', UI.eleveSel);
+  if (!e) { UI.eleveSel = null; return ''; }
+  const au = addDays(du, nbJours - 1);
+  const ses = DB.seances.filter((x) => x.date >= du && x.date <= au && x.eleves.some((q) => q.eleveId === e.id)).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
+  const txt = ses.map((x) => { const h = horaireDe(x, e.id); return `${nbJours > 1 ? fmtDayHead(x.date) + ' ' : ''}${heureCourte(h.debut)}-${heureCourte(h.fin)} ${TYPES[x.type].short.toLowerCase()}`; }).join(' · ');
+  return `<div class="alert info sel-bandeau"><span>👤 <strong>${esc(eleveNom(e))}</strong> ${agenceBadge(agenceDe(e))}
+      ${ses.length ? `· ${ses.length} leçon${ses.length > 1 ? 's' : ''} ${nbJours > 1 ? 'cette semaine' : "aujourd'hui"} : ${esc(txt)}` : `· aucune leçon ${nbJours > 1 ? 'cette semaine' : 'ce jour-là'}`}
+      <span class="small muted">— touchez une case vide pour lui placer une leçon</span></span>
+    <button class="btn small" data-action="plSansEleve" aria-label="Ne plus suivre cet élève">✕</button></div>`;
 }
 
 function agendaGrid(cols) {
@@ -596,7 +611,7 @@ function agendaGrid(cols) {
   cols.forEach((c, i) => { c.vide = groupes && coteACote && !poids[i]; });
   return `
   <div class="agenda-wrap" id="agenda">
-    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''}" style="--cols:${cols.length};${gabarit}">
+    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
       ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong></div>`).join('')}` : ''}
       <div class="ag-corner"></div>
       ${cols.map((c) => {
@@ -648,6 +663,7 @@ function choixHoraire(p, i) {
   }
   return `<select class="horaire-el ${hz.partiel ? 'partiel' : ''}" data-on-change="setHoraireEleve" data-i="${i}" aria-label="Horaire de l'élève">${opts.map(([v, l]) => `<option value="${v}" ${v === cle ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
+const nrmTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function blocSeance(s, hMin, coteACote) {
   const top = ((toMin(s.debut) - hMin) / 30) * ROW_H;
   const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(s.debut)) / 30) * ROW_H) - 2;
@@ -666,14 +682,14 @@ function blocSeance(s, hMin, coteACote) {
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${esc(eleveCourt(e))}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${esc(eleveCourt(e))}${res}${tag}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
   const nbEval = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'evaluation').length : 0;
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
-  <div class="ag-bloc ${s.type}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, cap)}</div>
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && n < cap ? `<div class="ag-libre">${cap - n} place${cap - n > 1 ? 's' : ''} à attribuer</div>` : ''}
@@ -696,14 +712,14 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const res = ['valide'].includes(p.statut) ? ' ✅' : ['nonvalide'].includes(p.statut) ? ' ❌' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
+    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${esc(eleveCourt(e))}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
     </div>`;
   }).join('');
   return `
-  <div class="ag-bloc ag-cote ${etroit ? 'etroit' : ''} ${s.type}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}" title="${TYPES[s.type].label} ${s.debut}–${s.fin} · ${n}/${cap}">
+  <div class="ag-bloc ag-cote ${etroit ? 'etroit' : ''} ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}" title="${TYPES[s.type].label} ${s.debut}–${s.fin} · ${n}/${cap}">
     ${cartes}${libre ? colonneAjout(s, n, lanes) : n < cap ? `<span class="c-places">+${cap - n}</span>` : ''}
   </div>`;
 }
@@ -879,7 +895,7 @@ function finirTrace(annule) {
   if (!g.bouge) return ACTIONS.slot({ date: g.col.dataset.date, mon: g.col.dataset.mon, t: fromMin(g.t0) });
   if (g.creneau.pris) return toast(messageMoniteurPris(g.creneau.pris), true);
   if (g.creneau.absent) return toast(messageAbsence(g.col.dataset.mon, g.creneau.absent), true);
-  openSeance({ type: 'circulation', date: g.col.dataset.date, debut: fromMin(g.creneau.debut), fin: fromMin(g.creneau.fin), moniteurId: g.col.dataset.mon, lieu: '', eleves: [] });
+  openSeance({ type: 'circulation', date: g.col.dataset.date, debut: fromMin(g.creneau.debut), fin: fromMin(g.creneau.fin), moniteurId: g.col.dataset.mon, lieu: '', eleves: UI.eleveSel && byId('eleves', UI.eleveSel) ? [{ eleveId: UI.eleveSel, statut: 'prevu' }] : [] });
 }
 document.addEventListener('pointerdown', (e) => {
   if (estMoniteur() || UI.view !== 'planning' || e.button > 0) return;
@@ -1396,11 +1412,13 @@ function renderResults() {
     const a = agenceDe(e);
     const busy = occupes.has(e.id);
     const tag = tags.get(e.id);
+    const ceJour = busy ? null : DB.seances.find((o) => o.id !== draft.id && o.date === draft.date && o.eleves.some((q) => q.eleveId === e.id));
     return `<button class="result" data-action="pickEleve" data-id="${e.id}" ${busy ? 'disabled title="Déjà en leçon à cette heure"' : ''}>
       <span class="dot" style="background:${esc(a?.couleur || '#94a3b8')}"></span>
       <strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}
       <span class="muted small">${esc(a?.nom || '')}${busy ? ' · déjà pris' : ''}</span>
       ${tag ? `<span class="badge exam_plateau">${esc(tag)}</span>` : ''}
+      ${ceJour ? `<span class="badge warn">📅 déjà en leçon à ${heureCourte(horaireDe(ceJour, e.id).debut)}</span>` : ''}
     </button>`;
   }).join('') + `<button class="result add" data-action="quickEleve">＋ Nouvel élève${q ? ` « ${esc(q)} »` : ''}</button>`;
 }
@@ -2495,7 +2513,7 @@ const ACTIONS = {
       if (suivante - debut < 30) return toast(`Moins de 30 min libres avant la leçon de ${fromMin(suivante)} : choisissez un autre horaire.`, true);
       fin = suivante;
     }
-    openSeance({ type, date: d.date, debut: d.t, fin: fromMin(fin), moniteurId: d.mon, lieu: '', eleves: [] });
+    openSeance({ type, date: d.date, debut: d.t, fin: fromMin(fin), moniteurId: d.mon, lieu: '', eleves: UI.eleveSel && byId('eleves', UI.eleveSel) ? [{ eleveId: UI.eleveSel, statut: 'prevu' }] : [] });
   },
   editSeance(d) { const s = byId('seances', d.id); if (s) (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s)); },
   suiviDepuisSeance(d) {
@@ -2561,6 +2579,15 @@ const ACTIONS = {
   },
   setDuree(d) { draft.fin = fromMin(toMin(draft.debut) + Number(d.d)); refreshDraft(); },
   searchEleve() { renderResults(); },
+  plChercheEleve(d, el) {
+    const q = nrmTxt(el.value);
+    const box = $('#pl-res'); if (!box) return;
+    if (!q) { box.innerHTML = ''; return; }
+    const liste = DB.eleves.filter((e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom}`).includes(q)).sort(triNom).slice(0, 8);
+    box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)} <span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
+  },
+  plChoisirEleve(d) { UI.eleveSel = d.id; render(); },
+  plSansEleve() { UI.eleveSel = null; render(); },
   ajoutCreneau(d) {
     if (GLISSE.ignorerClic) return;
     const s = byId('seances', d.id); if (!s) return;

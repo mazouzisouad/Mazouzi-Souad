@@ -1037,3 +1037,15 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 /* Semaine : cases plus lisibles quand elles ont de la place */
 .ag-bloc.ag-cote.etroit .ag-carte { font-size: 11px; }
 .ag-bloc.ag-cote.etroit .c-n { word-break: normal; overflow-wrap: anywhere; }
+
+/* ---------- Élève choisi dans le planning (comme AGX) ---------- */
+.pl-eleve { position: relative; }
+.pl-eleve input { width: 170px; border-radius: 999px; }
+.pl-res { position: absolute; z-index: 30; top: 100%; left: 0; width: 300px; max-width: 80vw; background: var(--card); border-radius: 12px; box-shadow: 0 10px 30px -10px rgba(15,23,42,.35); margin-top: 4px; }
+.pl-res:empty { display: none; }
+.sel-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.agenda.avec-sel .ag-bloc:not(.contient-sel) { opacity: .28; }
+.agenda.avec-sel .ag-bloc.contient-sel .ag-carte:not(.sel) { opacity: .35; }
+.ag-carte.sel { z-index: 4; box-shadow: 0 0 0 3px #0f172a, 0 6px 16px -6px rgba(15,23,42,.5); transform: scale(1.03); }
+.ag-el.sel { outline: 2px solid #0f172a; border-radius: 999px; font-weight: 800; }
+.agenda.avec-sel .ag-bloc.contient-sel:not(.ag-cote) { box-shadow: 0 0 0 3px #0f172a; }
