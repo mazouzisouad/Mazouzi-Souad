@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · rendez-vous simultanés côte à côte (plus de textes superposés)';
+const APP_VERSION = '2026-11-30 · moto ou maxi scooter par élève, scooter bloqué s’il est déjà pris';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -33,6 +33,16 @@ const statutsPour = (type) => (isExam(type) ? STATUTS_EXAMEN : isBlanc(type) ? S
 const statutLabel = (type, st) => statutsPour(type)[st] || st;
 // Dans une leçon plateau / circulation, chaque élève peut être en leçon normale,
 // en 📝 examen blanc ou en 🎯 préparation à l'examen (« mode » de l'élève).
+// Véhicule de l'élève pendant la leçon / l'examen : moto (par défaut) ou maxi scooter (en nombre limité)
+const VEHICULES = { moto: '🏍️ Moto', scooter: '🛵 Maxi scooter' };
+const vehiculeP = (p) => (p && p.vehicule === 'scooter' ? 'scooter' : 'moto');
+const nbScooters = () => Math.max(0, parseInt(DB.settings.nbScooters ?? 1, 10) || 0);
+// le véhicule qu'il a pris la dernière fois (pour ne pas le rechoisir à chaque leçon)
+function vehiculeHabituel(eid) {
+  let der = null;
+  for (const x of DB.seances) for (const q of x.eleves) if (q.eleveId === eid && q.vehicule && (!der || x.date + x.debut > der.k)) der = { k: x.date + x.debut, v: q.vehicule };
+  return der ? der.v : 'moto';
+}
 const MODES_ELEVE = { lecon: 'Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Évaluation' };
 function modeDe(s, eleveId) {
   if (categorie(s.type) !== 'lecon') return isBlanc(s.type) ? 'blanc' : 'exam';
@@ -110,6 +120,7 @@ function defaultState() {
       tarifHeure: { plateau: 45, circulation: 50 },
       tarifExamen: { exam_plateau: 0, exam_circulation: 0 }, // 1er accompagnement (0 = offert)
       tarifEvaluation: 50, // évaluation de départ (hors forfait)
+      nbScooters: 1, // maxi scooters de l'auto-école : pas plus d'élèves dessus en même temps
       numerotationParAgence: true, // une suite de numéros de facture par auto-école (sociétés différentes)
       fraisRepassage: { exam_plateau: 100, exam_circulation: 150 },
       heuresPrepa: { min: 4, max: 6 },
@@ -763,7 +774,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${esc(eleveCourt(e))}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -797,7 +808,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
     return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
-      <div class="c-n">${esc(eleveCourt(e))}${res}</div>
+      <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
     </div>`;
   }).join('');
@@ -1430,6 +1441,7 @@ function refreshDraft() {
   capEl.textContent = `${n}/${cap}`;
   capEl.className = 'fill ' + (n >= cap ? 'full' : 'free');
 
+  for (const p of draft.eleves) if (!p.vehicule) p.vehicule = vehiculeHabituel(p.eleveId);
   $('#s-eleves').innerHTML = n ? draft.eleves.map((p, i) => {
     const e = byId('eleves', p.eleveId);
     const a = agenceDe(e);
@@ -1442,6 +1454,7 @@ function refreshDraft() {
       <span class="es-droite">
         ${lecon ? `<select class="mode-sel ${m}" data-on-change="setModeEleveSel" data-i="${i}" aria-label="Ce que fait l'élève">${Object.entries(MODES_ELEVE).map(([k, l]) => `<option value="${k}" ${m === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
         ${voirHoraire ? choixHoraire(p, i) : lecon && toMin(draft.fin) - toMin(draft.debut) > 60 ? `<button type="button" class="btn small ghost" data-action="voirHoraire" data-i="${i}" title="Il ne fait qu'une partie de la leçon">⏱</button>` : ''}
+        <select class="vehicule-sel ${vehiculeP(p)}" data-on-change="setVehicule" data-i="${i}" aria-label="Moto ou maxi scooter">${Object.entries(VEHICULES).map(([k, l]) => `<option value="${k}" ${vehiculeP(p) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <select data-on-change="setPresence" data-i="${i}" class="presence ${p.statut}" aria-label="Présence">
           ${Object.entries(statutsEleve(draft, p)).map(([k, l]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
@@ -1551,7 +1564,27 @@ function seanceConflicts(s) {
       if (overlaps({ date: o.date, ...ho }, { date: s.date, ...hs })) errors.push(`${eleveNom(byId('eleves', p.eleveId))} est déjà en leçon de ${ho.debut} à ${ho.fin}.`);
     }
   }
-  return { errors };
+  // maxi scooter : pas plus d'élèves dessus en même temps que de scooters
+  const surScooter = s.eleves.filter((p) => vehiculeP(p) === 'scooter' && !['absent', 'excuse'].includes(p.statut));
+  if (surScooter.length && s.date) {
+    const nb = nbScooters();
+    for (const p of surScooter) {
+      const hp = { date: s.date, ...horaireP(s, p) };
+      const autres = [];
+      for (const q of surScooter) if (q !== p && overlaps(hp, { date: s.date, ...horaireP(s, q) })) autres.push({ e: q.eleveId, h: horaireP(s, q), m: s.moniteurId });
+      for (const o of DB.seances) {
+        if (o.id === s.id || o.date !== s.date) continue;
+        for (const q of o.eleves) if (vehiculeP(q) === 'scooter' && !['absent', 'excuse'].includes(q.statut) && q.eleveId !== p.eleveId && overlaps(hp, { date: o.date, ...horaireP(o, q) })) autres.push({ e: q.eleveId, h: horaireP(o, q), m: o.moniteurId });
+      }
+      if (autres.length + 1 > nb) {
+        const a = autres.find((x) => x.m !== s.moniteurId) || autres[0];
+        errors.push(nb === 0 ? 'Aucun maxi scooter n\'est réglé dans Paramètres.'
+          : a ? `🛵 Le maxi scooter est déjà pris de ${a.h.debut} à ${a.h.fin} par ${eleveNom(byId('eleves', a.e))} (${moniteurNom(byId('moniteurs', a.m))})${nb > 1 ? ` : les ${nb} maxi scooters sont pris` : ''}. Mettez ${eleveNom(byId('eleves', p.eleveId))} sur une moto ou à un autre horaire.` : '');
+        break;
+      }
+    }
+  }
+  return { errors: errors.filter(Boolean) };
 }
 
 /* ---------------------------------------------------------------------
@@ -2324,6 +2357,7 @@ function viewParametres() {
       <form id="settings-form" class="form-grid" onsubmit="return false">
         <label class="field"><span>Max élèves circulation</span><input type="number" min="1" name="capCirc" value="${s.capacite.circulation}"></label>
         <label class="field"><span>Max élèves plateau</span><input type="number" min="1" name="capPlateau" value="${s.capacite.plateau}"></label>
+        <label class="field"><span>🛵 Nombre de maxi scooters</span><input type="number" min="0" name="nbScooters" value="${s.nbScooters ?? 1}"></label>
         <label class="field"><span>Prix heure circulation (€)</span><input type="number" step="0.01" name="tarifCirc" value="${s.tarifHeure.circulation}"></label>
         <label class="field"><span>Prix heure plateau (€)</span><input type="number" step="0.01" name="tarifPlateau" value="${s.tarifHeure.plateau}"></label>
         <label class="field"><span>Évaluation de départ (€, hors forfait)</span><input type="number" step="0.01" min="0" name="tarifEval" value="${s.tarifEvaluation ?? 50}"></label>
@@ -2672,6 +2706,7 @@ const ACTIONS = {
     if (!el.value) { delete p.dec; delete p.dur; } else { const [dec, dur] = el.value.split('-').map(Number); p.dec = dec; p.dur = dur; }
     refreshDraft();
   },
+  setVehicule(d, el) { const p = draft.eleves[+d.i]; if (p) { p.vehicule = el.value === 'scooter' ? 'scooter' : 'moto'; refreshDraft(); } },
   setModeEleveSel(d, el) { ACTIONS.setModeEleve({ i: d.i, m: el.value }); },
   voirHoraire(d) { const p = draft.eleves[+d.i]; if (p) { p.voirHoraire = true; refreshDraft(); } },
   setModeEleve(d) {
@@ -2903,6 +2938,7 @@ const ACTIONS = {
     const s = DB.settings;
     s.capacite.circulation = Math.max(1, parseInt(f.capCirc, 10) || 3);
     s.capacite.plateau = Math.max(1, parseInt(f.capPlateau, 10) || 5);
+    s.nbScooters = f.nbScooters === '' || f.nbScooters == null ? 1 : Math.max(0, parseInt(f.nbScooters, 10) || 0);
     s.tarifHeure.circulation = Number(f.tarifCirc) || 0;
     s.tarifEvaluation = f.tarifEval === '' || f.tarifEval == null ? 50 : Number(f.tarifEval) || 0;
     s.tarifHeure.plateau = Number(f.tarifPlateau) || 0;
