@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · fiche élève : colonne « Heures faites » (total après chaque leçon)';
+const APP_VERSION = '2026-11-30 · absence posée en sélectionnant sur le planning, jours de repos chaque semaine';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1276,6 +1276,13 @@ function bougerTrace(y) {
   g.creneau = { debut: a, fin: b, pris, absent, rejoindre };
   g.fantome.style.top = (((a - hMin) / 30) * ROW_H + 1) + 'px';
   g.fantome.style.height = (((b - a) / 30) * ROW_H - 2) + 'px';
+  if (ABS_RAPIDE.ouvert && !estMoniteur()) { // on trace une absence
+    g.fantome.style.top = (((a - hMin) / 30) * ROW_H + 1) + 'px';
+    g.fantome.style.height = (((b - a) / 30) * ROW_H - 2) + 'px';
+    g.fantome.classList.remove('refus'); g.fantome.classList.add('trace-abs');
+    g.fantome.innerHTML = `<b>${fromMin(a)} – ${fromMin(b)}</b><span>${esc(MOTIFS_ABSENCE[ABS_RAPIDE.motif] || '')} · ${esc(moniteurNom(byId('moniteurs', g.col.dataset.mon)))}</span>`;
+    return;
+  }
   g.fantome.classList.toggle('refus', !!(pris || absent));
   const raison = !pris ? '' : l && l.eleves.length >= capDe(l) ? `Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`
     : l && UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'Cet élève est déjà dans cette leçon.' : messageMoniteurPris(pris);
@@ -1288,6 +1295,9 @@ function finirTrace(annule) {
   g.fantome.remove();
   GLISSE.ignorerClic = true; setTimeout(() => { GLISSE.ignorerClic = false; }, 350);
   if (annule || !g.creneau) return;
+  if (ABS_RAPIDE.ouvert && !estMoniteur()) { // bloc absence ouvert : ces heures-là (ou la journée sur un simple clic)
+    return g.bouge ? absenceDepuisPlanning(g.col.dataset.mon, g.col.dataset.date, g.creneau.debut, g.creneau.fin) : absenceDepuisPlanning(g.col.dataset.mon, g.col.dataset.date, null, null);
+  }
   // appui sans glisser : comme un simple clic (durée habituelle)
   if (!g.bouge) return ACTIONS.slot({ date: g.col.dataset.date, mon: g.col.dataset.mon, t: fromMin(g.t0) });
   if (g.creneau.absent) return toast(messageAbsence(g.col.dataset.mon, g.creneau.absent), true);
@@ -2965,6 +2975,7 @@ const ACTIONS = {
   calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
   calAller(d) { UI.date = d.date; UI.calMois = d.date.slice(0, 7); render(); },
   slot(d, el, e) {
+    if (ABS_RAPIDE.ouvert && !estMoniteur()) return absenceDepuisPlanning(d.mon, d.date, null, null); // bloc absence ouvert : toute la journée
     const lp = leconAvecPlace(d.date, d.mon, toMin(d.t));
     if (avecDoubleClic(e, () => selectionnerCreneau(d), () => (lp ? placerDirect({ lecon: lp, a: toMin(d.t), b: toMin(lp.fin) }) : placerDirect({ date: d.date, mon: d.mon, t: d.t })))) return;
     ACTIONS.slotSimple(d);

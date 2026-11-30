@@ -6,16 +6,30 @@
    ===================================================================== */
 'use strict';
 
-const MOTIFS_ABSENCE = { conge: '🌴 Congé', maladie: '🤒 Maladie', formation: '📚 Formation', rdv: '📅 Rendez-vous', autre: '⛔ Absent' };
+const MOTIFS_ABSENCE = { repos: '😴 Repos', conge: '🌴 Congé', maladie: '🤒 Maladie', formation: '📚 Formation', rdv: '📅 Rendez-vous', autre: '⛔ Absent' };
 const absencesDe = (m) => (m && Array.isArray(m.absences) ? m.absences : []);
 const libelleAbsence = (a) => MOTIFS_ABSENCE[a.motif] || MOTIFS_ABSENCE.autre;
 const finAbsence = (a) => a.au || a.du;
 
+// Repos chaque semaine (ex. « il ne travaille pas le mercredi ») : m.repos = { 3: 'journee' | 'matin' | 'apresmidi' }
+// (1 = lundi … 7 = dimanche ; matin = jusqu'à 13h, après-midi = à partir de 13h)
+const REPOS = { journee: 'toute la journée', matin: 'le matin', apresmidi: "l'après-midi" };
+const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const jourSemaine = (date) => ((parseISO(date).getDay() + 6) % 7) + 1;
+function reposLe(m, date) {
+  const j = jourSemaine(date), v = m && m.repos && m.repos[j];
+  if (!v) return null;
+  const a = { id: 'repos-' + j, motif: 'repos', note: `chaque ${JOURS_SEMAINE[j - 1]}`, du: date, au: date, journee: v === 'journee', debut: v === 'apresmidi' ? '13:00' : '00:00', fin: v === 'matin' ? '13:00' : '23:59' };
+  return { a, debut: v === 'apresmidi' ? 13 * 60 : 0, fin: v === 'matin' ? 13 * 60 : 24 * 60 };
+}
 // Absences d'un moniteur un jour donné, en minutes depuis minuit
 function absencesLe(monId, date) {
-  return absencesDe(byId('moniteurs', monId))
+  const m = byId('moniteurs', monId);
+  const res = absencesDe(m)
     .filter((a) => a.du <= date && date <= finAbsence(a))
     .map((a) => ({ a, debut: a.journee ? 0 : toMin(a.debut), fin: a.journee ? 24 * 60 : toMin(a.fin) }));
+  const r = reposLe(m, date);
+  return r ? res.concat(r) : res;
 }
 // Absence qui chevauche un créneau (minutes), ou null
 function absenceSur(monId, date, debut, fin) {
@@ -118,7 +132,16 @@ function panneauAbsence() {
     ${r.journee ? '' : `<div class="pa-abs-dates"><label>De<input type="time" step="900" id="pa-abs-de" value="08:00"></label><label>À<input type="time" step="900" id="pa-abs-a" value="12:00"></label></div>`}
     <input id="pa-abs-note" placeholder="Précision (facultatif)">
     <button type="button" class="btn primary" data-action="absRapidePoser" data-mon="${mon}">Mettre sur le planning</button>
+    <div class="pa-conseil" style="margin:0">👆 Ou directement sur le planning : <b>clic</b> sur une case = toute la journée, <b>glisser</b> = seulement ces heures (dans la colonne du moniteur).</div>
   </div>`;
+}
+
+// Bloc « Absence d'un moniteur » ouvert : sélection directe sur le planning (clic = journée, glisser = des heures)
+function absenceDepuisPlanning(monId, date, a, b) {
+  const m = byId('moniteurs', monId); if (!m) return;
+  const note = ($('#pa-abs-note')?.value || '').trim();
+  const f = { motif: ABS_RAPIDE.motif, note, du: date, au: date, debut: a != null ? fromMin(a) : '', fin: b != null ? fromMin(b) : '' };
+  if (enregistrerAbsence(m, f, a == null)) { ABS_RAPIDE.mon = m.id; render(); }
 }
 
 /* ---------- Onglet « Moniteurs » : congés et absences de chacun ---------- */
@@ -141,6 +164,9 @@ function viewMoniteurs() {
         ${absentAuj ? `<span class="badge warn">${esc(libelleAbsence(absentAuj.a))} aujourd'hui</span>` : '<span class="badge ok">disponible</span>'}
         <button class="btn small ghost" data-action="editMoniteur" data-id="${m.id}" title="Modifier le moniteur">✏️</button></div>
       <div class="moni-chiffres"><div><b>${fmtH(heuresMoniteur(m.id, lundi, addDays(lundi, 6)))}</b><span>cette semaine</span></div><div><b>${fmtH(heuresMoniteur(m.id, mois + '-01', mois + '-31'))}</b><span>ce mois-ci</span></div><div><b>${joursAbsence(m, mois)}</b><span>jour${joursAbsence(m, mois) > 1 ? 's' : ''} d'absence ce mois</span></div></div>
+      <div class="pe-lbl">Ne travaille pas, chaque semaine</div>
+      <div class="repos-jours">${JOURS_SEMAINE.map((j, i) => { const v = (m.repos || {})[i + 1]; return `<button type="button" class="${v || ''}" data-action="reposCycle" data-mon="${m.id}" data-j="${i + 1}" title="${j} : ${v ? REPOS[v] : 'travaille'} (cliquez pour changer)"><b>${j.slice(0, 3)}</b><small>${v === 'journee' ? 'repos' : v === 'matin' ? 'matin' : v === 'apresmidi' ? 'ap.-midi' : '✓'}</small></button>`; }).join('')}</div>
+      <div class="small muted">Cliquez sur un jour : repos toute la journée → le matin → l'après-midi → travaille.</div>
       <div class="pe-lbl">Congés et absences à venir</div>
       ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="muted small" style="margin:2px 0">Aucune absence prévue.</p>'}
       ${passees.length ? `<details><summary class="small muted">Passées (2 derniers mois) : ${passees.length}</summary>${passees.map(ligne).join('')}</details>` : ''}
@@ -150,6 +176,19 @@ function viewMoniteurs() {
 }
 
 const ABSENCE_ACTIONS = {
+  reposCycle(d) {
+    const m = byId('moniteurs', d.mon); if (!m) return;
+    const ordre = [undefined, 'journee', 'matin', 'apresmidi'];
+    m.repos = Object.assign({}, m.repos || {});
+    const suivant = ordre[(ordre.indexOf(m.repos[d.j]) + 1) % ordre.length];
+    if (suivant) m.repos[d.j] = suivant; else delete m.repos[d.j];
+    save(); render();
+    if (suivant) {
+      const r = (date) => reposLe(m, date);
+      const genees = DB.seances.filter((s) => s.moniteurId === m.id && s.date >= todayISO() && jourSemaine(s.date) === Number(d.j) && (() => { const x = r(s.date); return x && toMin(s.debut) < x.fin && x.debut < toMin(s.fin); })());
+      toast(genees.length ? `⚠️ ${moniteurNom(m)} : ${genees.length} leçon${genees.length > 1 ? 's' : ''} déjà prévue${genees.length > 1 ? 's' : ''} ${JOURS_SEMAINE[d.j - 1]} ${REPOS[suivant]} — pensez à les déplacer.` : `😴 ${moniteurNom(m)} ne travaille pas le ${JOURS_SEMAINE[d.j - 1]} (${REPOS[suivant]})`, genees.length > 0);
+    } else toast(`${moniteurNom(m)} travaille le ${JOURS_SEMAINE[d.j - 1]}`);
+  },
   absRapideOuvrir() { ABS_RAPIDE.ouvert = true; render(); },
   absRapideFermer() { ABS_RAPIDE.ouvert = false; render(); },
   absRapideMon(d) { ABS_RAPIDE.mon = d.id; const du = $('#pa-abs-du')?.value, au = $('#pa-abs-au')?.value; render(); if (du) { $('#pa-abs-du').value = du; $('#pa-abs-au').value = au; } },
@@ -164,7 +203,7 @@ const ABSENCE_ACTIONS = {
     UI.date = abs.du; render(); // on montre l'absence sur le planning
   },
   absencesMoniteur(d) { openAbsences(d.id); },
-  editAbsence(d) { if (!estMoniteur()) openAbsences(d.mon, d.id); },
+  editAbsence(d) { if (estMoniteur()) return; if (String(d.id).startsWith('repos-')) return go('moniteurs'); openAbsences(d.mon, d.id); },
   absDu(d, el) { const au = $('#abs-form [name=au]'); if (!au.value || au.value < el.value) au.value = el.value; },
   absJournee(d, el) { $$('#abs-form .abs-h').forEach((x) => { x.hidden = el.checked; }); },
   saveAbsence(d) {

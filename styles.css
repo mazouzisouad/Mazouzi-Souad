@@ -1228,3 +1228,16 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pa-abs .pe-seg button { font-size: 11.5px; padding: 3px 7px; }
 
 .cumul-h { font-size: 14px; }
+
+/* Jours de repos chaque semaine */
+.repos-jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.repos-jours button { border: 1px solid var(--line, #e2e8f0); background: #fff; border-radius: 10px; padding: 4px 0; font: inherit; cursor: pointer; display: grid; line-height: 1.15; }
+.repos-jours button b { font-size: 12px; text-transform: capitalize; } .repos-jours button small { font-size: 10px; color: #16a34a; }
+.repos-jours button.journee { background: #e2e8f0; border-color: #94a3b8; } .repos-jours button.journee small { color: #334155; font-weight: 700; }
+.repos-jours button.matin, .repos-jours button.apresmidi { background: linear-gradient(#f1f5f9, #fff); border-color: #94a3b8; } .repos-jours button.matin small, .repos-jours button.apresmidi small { color: #334155; font-weight: 700; }
+.ag-absence.repos { background: repeating-linear-gradient(135deg, #f1f5f9 0 8px, #e2e8f0 8px 16px); }
+.ag-fantome.trace-abs { background: repeating-linear-gradient(135deg, #f8fafc 0 8px, #e2e8f0 8px 16px); border-color: #64748b; }
+.pl-aside { min-width: 0; overflow-x: hidden; }
+.pl-aside > * { min-width: 0; }
+.pa-abs input, .pa-abs-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pa-abs-dates label { min-width: 0; }
