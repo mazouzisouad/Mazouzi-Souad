@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · fiche élève : total des heures et des leçons (comme AGX)';
+const APP_VERSION = '2026-11-30 · recherche d’élève à gauche : résultats en entier';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3078,7 +3078,7 @@ const ACTIONS = {
     const box = el.parentElement.querySelector('.pl-res'); if (!box) return;
     if (!q) { box.innerHTML = ''; return; }
     const liste = DB.eleves.filter((e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom}`).includes(q)).sort(triNom).slice(0, 8);
-    box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)} <span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
+    box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</span><span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
   },
   plChoisirEleve(d) { UI.eleveSel = d.id; memoEleveSel(); render(); },
   plSansEleve() { UI.eleveSel = null; memoEleveSel(); TRACE.selection = null; render(); },
