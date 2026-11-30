@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · encaisser : on coche ce que l’élève paie (évaluation, heures, frais…)';
+const APP_VERSION = '2026-11-30 · l’élève ouvert dans Élèves est sélectionné dans le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -521,7 +521,11 @@ function render() {
   if (estMoniteur() && !['planning', 'motos'].includes(UI.view)) UI.view = 'planning';
   majMenu();
   if (UI.view === 'planning') v.innerHTML = viewPlanning();
-  else if (UI.view === 'eleves') v.innerHTML = UI.eleveOuvert ? viewFiche(UI.eleveOuvert) : viewEleves();
+  else if (UI.view === 'eleves') {
+    // la fiche ouverte devient l'élève sélectionné à gauche du planning
+    if (UI.eleveOuvert && !estMoniteur() && byId('eleves', UI.eleveOuvert) && UI.eleveSel !== UI.eleveOuvert) { UI.eleveSel = UI.eleveOuvert; TRACE.selection = null; memoEleveSel(); }
+    v.innerHTML = UI.eleveOuvert ? viewFiche(UI.eleveOuvert) : viewEleves();
+  }
   else if (UI.view === 'paiements') v.innerHTML = viewPaiements();
   else if (UI.view === 'motos') v.innerHTML = viewMotos();
   else if (UI.view === 'moniteurs') v.innerHTML = viewMoniteurs();
