@@ -1357,3 +1357,11 @@ main.pleine-largeur { max-width: none; }
 .agenda .ag-bloc.exam_plateau .ag-places span, .agenda .ag-bloc.exam_circulation .ag-places span { background: #fff; }
 .agenda .ag-bloc.exam_plateau .ag-places span.vide, .agenda .ag-bloc.exam_circulation .ag-places span.vide { background: rgba(255,255,255,.35); }
 .agenda .ag-bloc.exam_plateau .fill, .agenda .ag-bloc.exam_circulation .fill { background: rgba(255,255,255,.25); color: #fff; }
+/* type de rendez-vous (« 🎓 Exam circulation ») : en entier quand il y a la place */
+.agenda:not(.groupes) .ag-type .ag-nomtype { max-width: none; }
+.agenda:not(.groupes) .ag-type > span:not(.resume-mode) { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* vue jour : le titre passe à la ligne plutôt que d'être coupé */
+.agenda:not(.groupes) .ag-bloc-top { flex-wrap: wrap; row-gap: 2px; }
+.agenda:not(.groupes) .ag-type { white-space: normal; overflow: visible; flex-wrap: wrap; }
+.agenda:not(.groupes) .ag-type > span:not(.resume-mode) { overflow: visible; text-overflow: clip; white-space: normal; }
+.agenda:not(.groupes) .ag-type .ag-nomtype { display: inline; white-space: nowrap; }
