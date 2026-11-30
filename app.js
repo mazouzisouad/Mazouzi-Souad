@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · compte de l’élève plus simple et visuel';
+const APP_VERSION = '2026-11-30 · compte : forfait + heures à l’unité';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

@@ -171,7 +171,7 @@ function blocCompte(eid) {
   const n = Math.max(inclus, Math.ceil(posees), Math.ceil(payeesPosees + c.heuresPossibles), 1);
   const cases = Array.from({ length: Math.min(n, 60) }, (_, k) => {
     const cls = k < Math.round(payeesPosees) ? 'payee' : k < Math.round(posees) ? 'nonpayee' : k < Math.round(payeesPosees + c.heuresPossibles) ? 'credit' : k < inclus ? 'libre' : 'hors';
-    return `<i class="${cls}"></i>`;
+    return `${inclus && k === inclus ? '<span class="cl-sep" title="Fin du forfait"></span>' : ''}<i class="${cls}"></i>`;
   }).join('');
   const chip = (ico, lib, m, extra = '') => `<span class="cl-chip"><span>${ico}</span>${lib}<b>${eur(m)}</b>${extra}</span>`;
   const base = f && f.ajouts ? f.base : f;
@@ -187,7 +187,7 @@ function blocCompte(eid) {
     </div>
 
     <div class="cl-heures">
-      <div class="cl-h-tete"><b>${fmtH(posees)}</b> posées${inclus ? ` sur <b>${fmtH(c.inclus)}</b>` : ''} <span class="muted">· ${fmtH(c.heuresFaites)} faites</span></div>
+      <div class="cl-h-tete"><b>${fmtH(posees)}</b> posées${inclus ? (c.heuresSup > 0.01 ? ` · forfait <b>${fmtH(c.inclus)}</b> + <b>${fmtH(c.heuresSup)}</b> à l'unité` : ` sur <b>${fmtH(c.inclus)}</b>`) : ''} <span class="muted">· ${fmtH(c.heuresFaites)} faites</span></div>
       <div class="cl-cases">${cases}</div>
       <div class="cl-legende"><span><i class="payee"></i>payées</span>${c.heuresNonPayees > 0.01 ? `<span><i class="nonpayee"></i>pas payées (${fmtH(c.heuresNonPayees)})</span>` : ''}${c.heuresPossibles > 0.01 ? `<span><i class="credit"></i>payées, à poser (${fmtH(c.heuresPossibles)})</span>` : ''}${cases.includes('"libre"') ? '<span><i class="libre"></i>restant au forfait</span>' : ''}${cases.includes('"hors"') ? '<span><i class="hors"></i>au-delà du forfait</span>' : ''}</div>
     </div>
@@ -195,7 +195,7 @@ function blocCompte(eid) {
     <div class="cl-chips">
       ${base ? chip('📦', esc(base.libelle || 'Forfait'), Number(base.prix) || 0) : chip('🏍️', `Leçons à l'heure (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
       ${f && f.ajouts ? f.ajouts.map((a) => chip('➕', esc(a.libelle), Number(a.prix) || 0, `<button class="cl-x" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">✕</button>`)).join('') : ''}
-      ${f && c.montantHeuresSup ? chip('⏱', `${fmtH(c.heuresSup)} en plus`, c.montantHeuresSup) : ''}
+      ${f && c.montantHeuresSup ? chip('⏱', `${fmtH(c.heuresSup)} à l'unité`, c.montantHeuresSup) : ''}
       ${c.evaluations ? chip('🧭', 'Évaluation', c.evaluations) : ''}
       ${c.examens - c.evaluations > 0.005 ? chip('🎓', 'Examens', round2(c.examens - c.evaluations)) : ''}
       ${c.autres ? chip('🧾', 'Frais', c.autres) : ''}
