@@ -1342,3 +1342,9 @@ main.pleine-largeur { max-width: none; }
 .agenda.groupes .ag-col:not(.debut-jour), .agenda.groupes .ag-colhead:not(.debut-jour) { border-left: 1px dotted #cbd5e1; }
 
 .lines-table select[data-k=mon] { min-width: 120px; }
+
+/* Élève à un examen : même case que les leçons, marquée examen (bord rouge, rayures légères) */
+.ag-carte.exam { border-left: 4px solid #dc2626 !important; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.0) 0 10px, rgba(220,38,38,.08) 10px 20px); }
+.ag-carte.exam .c-t { color: #b91c1c; font-weight: 800; }
+.ag-carte .c-lieu { font-size: 10.5px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-bloc.ag-cote.exam_plateau, .ag-bloc.ag-cote.exam_circulation { background: none !important; }

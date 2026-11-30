@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · import RdvPermis : moniteur par ligne, centre mieux nettoyé';
+const APP_VERSION = '2026-11-30 · examens : une case par élève, places = places réservées';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -25,6 +25,8 @@ const categorie = (type) => (isExam(type) ? 'exam' : isBlanc(type) ? 'blanc' : '
 // Capacité d'une séance : pour un examen, le nombre de places réservées sur RdvPermis s'il est renseigné ;
 // un examen blanc suit la même limite que la leçon (plateau 5, circulation 3)
 const capDe = (s) => (isExam(s.type) && Number(s.places) > 0 ? Number(s.places) : (DB.settings.capacite[s.type] ?? DB.settings.capacite[baseDe(s.type)]));
+// Places à afficher sur le planning : pour un examen, seulement les places réservées sur RdvPermis (sinon ses élèves)
+const placesAffichees = (s) => (isExam(s.type) ? (Number(s.places) > 0 ? Math.max(Number(s.places), s.eleves.length) : s.eleves.length) : capDe(s));
 const dureeDe = (type) => DB.settings.dureeDefaut[type] || DB.settings.dureeDefaut[baseDe(type)] || 120;
 const STATUTS_PRESENCE = { prevu: 'Prévu', present: 'Présent', absent: 'Absent (dû)', excuse: 'Excusé' };
 const STATUTS_EXAMEN = { prevu: 'Prévu', admis: 'Admis ✅', ajourne: 'Ajourné ❌', absent: 'Absent' };
@@ -936,7 +938,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(s.debut)) / 30) * ROW_H) - 2;
   const cap = capDe(s);
   const n = s.eleves.length;
-  if (coteACote && categorie(s.type) === 'lecon' && n) return blocCoteACote(s, top, height, cap, coteACote === 'etroit');
+  if (coteACote && (categorie(s.type) === 'lecon' || isExam(s.type)) && n) return blocCoteACote(s, top, height, placesAffichees(s), coteACote === 'etroit');
   const noms = s.eleves.map((p) => {
     const e = byId('eleves', p.eleveId);
     const a = agenceDe(e);
@@ -958,9 +960,9 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
   <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
-    <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, cap)}</div>
+    <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
-    ${isExam(s.type) && n < cap ? `<div class="ag-libre">${cap - n} place${cap - n > 1 ? 's' : ''} à attribuer</div>` : ''}
+    ${isExam(s.type) && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     ${blocSeance.ajout ? colonneAjout(s, n, n + 1).replace(/class="ag-ajout" style="[^"]*"/, 'class="ag-ajout a-droite"') : ''}
   </div>`;
@@ -978,9 +980,17 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const hz = horaireP(s, p);
     const m = modeP(s, p);
     const barre = p.statut === 'absent' || p.statut === 'excuse';
-    const res = ['valide'].includes(p.statut) ? ' ✅' : ['nonvalide'].includes(p.statut) ? ' ❌' : '';
+    const res = ['valide', 'admis'].includes(p.statut) ? ' ✅' : ['nonvalide', 'ajourne'].includes(p.statut) ? ' ❌' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
+    if (isExam(s.type)) {
+      return `<div class="ag-carte exam ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
+      <div class="c-h"><i>🎓</i>${s.debut}</div>
+      <div class="c-n">${esc(eleveCourt(e))}${res}</div>
+      <div class="c-t">Examen ${baseDe(s.type) === 'plateau' ? 'plateau' : 'circu'}</div>
+      ${s.lieu && !etroit ? `<div class="c-lieu">📍 ${esc(s.lieu)}</div>` : ''}
+    </div>`;
+    }
     return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}</div>
@@ -1747,7 +1757,8 @@ function validerImport() {
     // examen existant au même moment → on y ajoute l'élève ; sinon on crée le créneau
     let s = DB.seances.find((x) => x.type === r.type && x.date === r.date && x.debut === r.debut && (!r.mon || x.moniteurId === r.mon) && (!r.lieu || !x.lieu || norm(x.lieu) === norm(r.lieu)));
     const nouveau = !s;
-    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, eleves: [] };
+    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, places: rows.filter((y) => y.type === r.type && y.date === r.date && y.debut === r.debut && (y.mon || monId) === (r.mon || monId)).length, eleves: [] };
+    else if (Number(s.places) > 0 && s.eleves.length >= Number(s.places)) s.places = s.eleves.length + 1; // une place de plus prise sur RdvPermis
     const essai = { ...s, eleves: [...s.eleves, { eleveId: r.eleveId, statut: 'prevu' }] };
     const { errors } = seanceConflicts(essai);
     if (errors.length) { erreurs.push(`${eleveNom(byId('eleves', r.eleveId))} : ${errors[0]}`); continue; }
