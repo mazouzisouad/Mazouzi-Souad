@@ -23,21 +23,43 @@ function poidsEleve(id) {
 }
 const champsRemplis = (e) => Object.values(e).filter((v) => v !== '' && v != null).length;
 
+// Mots du nom (sans accents) ; « Mohamed Ali B. » → mohamed, ali, b
+const motsNom = (e) => String(`${e.nom || ''} ${e.prenom || ''}`).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').filter(Boolean);
+const telCourt = (e) => String(e.tel || '').replace(/\D/g, '').slice(-9);
+// « petit » est-il une forme courte de « grand » ? (tous ses mots y sont, une initiale compte pour le mot qui commence par elle)
+function nomInclus(petit, grand) {
+  if (petit.filter((m) => m.length > 1).length < 2) return false;
+  return petit.every((m) => grand.includes(m) || (m.length === 1 && grand.some((g) => g[0] === m)));
+}
+function memePersonne(a, b) {
+  const ma = motsNom(a), mb = motsNom(b);
+  if (cleDoublon(a) === cleDoublon(b)) return true;
+  if (ma.length <= mb.length ? nomInclus(ma, mb) : nomInclus(mb, ma)) return true;
+  const ta = telCourt(a);
+  return ta.length === 9 && ta === telCourt(b) && ma.some((m) => m.length > 1 && mb.includes(m));
+}
+const cleGroupe = (g) => g.map((e) => e.id).sort().join('|');
+
 function groupesDoublons() {
-  const parCle = new Map();
-  for (const e of DB.eleves) {
-    const k = cleDoublon(e); if (!k) continue;
-    if (!parCle.has(k)) parCle.set(k, []);
-    parCle.get(k).push(e);
+  const liste = DB.eleves.filter((e) => cleDoublon(e));
+  const parent = new Map(liste.map((e) => [e.id, e.id]));
+  const racine = (id) => { while (parent.get(id) !== id) id = parent.get(id); return id; };
+  for (let i = 0; i < liste.length; i++) for (let j = i + 1; j < liste.length; j++) {
+    if (memePersonne(liste[i], liste[j])) parent.set(racine(liste[j].id), racine(liste[i].id));
   }
+  const groupes = new Map();
+  for (const e of liste) { const r = racine(e.id); if (!groupes.has(r)) groupes.set(r, []); groupes.get(r).push(e); }
   // fiche proposée : la plus complète (infos AGX : NEPH, adresse…) et la plus utilisée (leçons, paiements)
   const score = (e) => poidsEleve(e.id).total + champsRemplis(e);
-  return [...parCle.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) =>
-    (score(b) - score(a)) || String(a.inscription || '').localeCompare(String(b.inscription || ''))))
-    .sort((a, b) => triNom(a[0], b[0]));
+  return [...groupes.values()].filter((g) => g.length > 1).map((g) => {
+    g.sort((a, b) => (score(b) - score(a)) || String(a.inscription || '').localeCompare(String(b.inscription || '')));
+    g.aVerifier = new Set(g.map(cleDoublon)).size > 1; // noms pas tout à fait identiques
+    return g;
+  }).sort((a, b) => triNom(a[0], b[0]));
 }
 // Deux numéros de téléphone différents : peut-être deux personnes qui ont le même nom (homonymes)
-const telsDifferents = (g) => new Set(g.map((e) => String(e.tel || '').replace(/\D/g, '').slice(-9)).filter(Boolean)).size > 1;
+const telsDifferents = (g) => new Set(g.map(telCourt).filter(Boolean)).size > 1;
+const sur = (g) => !g.aVerifier && !telsDifferents(g); // compris dans « Tout fusionner »
 const nbDoublons = () => groupesDoublons().reduce((n, g) => n + g.length - 1, 0);
 
 // Fusionne les fiches « autres » dans « garde »
@@ -73,15 +95,16 @@ function fusionnerEleves(gardeId, autresIds) {
 const CHOIX_DOUBLON = {}; // clé du groupe → id de la fiche à garder
 function contenuDoublons() {
   const groupes = groupesDoublons();
-  if (!groupes.length) return '<div class="card empty">✅ Aucun doublon : chaque élève n\'a qu\'une fiche.</div>';
+  if (!groupes.length) return '<div class="card empty">✅ Aucun doublon trouvé : aucun élève n\'a deux fiches au même nom (ni nom raccourci, ni même téléphone).</div>';
   return `<p class="small" style="margin-top:0"><strong>${groupes.length}</strong> élève${groupes.length > 1 ? 's' : ''} en double. Pour chacun, cochez la fiche à <strong>garder</strong> (proposée : celle qui a le plus de leçons et de paiements), puis <strong>Fusionner</strong> : tout ce qui est sur les autres fiches passe sur celle-ci.</p>
-    <div class="row" style="margin-bottom:10px"><button class="btn primary" data-action="fusionnerTout">🧹 Tout fusionner (${groupes.filter((g) => !telsDifferents(g)).length})</button></div>
+    <div class="row" style="margin-bottom:10px">${groupes.some(sur) ? `<button class="btn primary" data-action="fusionnerTout">🧹 Tout fusionner (${groupes.filter(sur).length} sûrs)</button>` : ''}</div>
     ${groupes.map((g) => {
-      const k = cleDoublon(g[0]);
+      const k = cleGroupe(g);
       const choix = g.some((e) => e.id === CHOIX_DOUBLON[k]) ? CHOIX_DOUBLON[k] : g[0].id;
       return `<div class="card doublon">
         <div class="row" style="justify-content:space-between;margin-bottom:6px"><strong>${esc(eleveNom(g[0]))}</strong> <span class="muted small">${g.length} fiches</span></div>
-        ${telsDifferents(g) ? '<div class="alert warn small" style="margin-bottom:6px">⚠️ Téléphones différents : vérifiez que c\'est bien la même personne (pas un homonyme). Non compris dans « Tout fusionner ».</div>' : ''}
+        ${telsDifferents(g) ? '<div class="alert warn small" style="margin-bottom:6px">⚠️ Téléphones différents : vérifiez que c\'est bien la même personne (pas un homonyme). Non compris dans « Tout fusionner ».</div>'
+          : g.aVerifier ? '<div class="alert warn small" style="margin-bottom:6px">🔎 Noms proches mais pas identiques (nom raccourci, 2e prénom…) : vérifiez avant de fusionner. Non compris dans « Tout fusionner ».</div>' : ''}
         ${g.map((e) => { const w = poidsEleve(e.id); const a = agenceDe(e);
           return `<label class="doublon-ligne ${e.id === choix ? 'garde' : ''}"><input type="radio" name="dbl-${esc(k)}" style="width:auto" data-on-change="choixDoublon" data-k="${esc(k)}" data-id="${e.id}" ${e.id === choix ? 'checked' : ''}>
             <span><b>${esc(eleveNom(e))}</b> ${agenceBadge(a)} ${e.statut !== 'en_cours' ? `<span class="badge">${esc(STATUTS_ELEVE[e.statut] || e.statut)}</span>` : ''}<br>
@@ -103,7 +126,7 @@ function openDoublons() {
 const rafraichirDoublons = () => { const c = $('#dbl-contenu'); if (c) c.innerHTML = contenuDoublons(); };
 
 function fusionnerGroupeCle(k) {
-  const g = groupesDoublons().find((x) => cleDoublon(x[0]) === k); if (!g) return 0;
+  const g = groupesDoublons().find((x) => cleGroupe(x) === k); if (!g) return 0;
   const garde = g.some((e) => e.id === CHOIX_DOUBLON[k]) ? CHOIX_DOUBLON[k] : g[0].id;
   fusionnerEleves(garde, g.map((e) => e.id));
   delete CHOIX_DOUBLON[k];
@@ -119,11 +142,11 @@ const DOUBLONS_ACTIONS = {
     save(); rafraichirDoublons(); toast(`✅ Fiches fusionnées (${n} doublon${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''})`);
   },
   fusionnerTout() {
-    const groupes = groupesDoublons().filter((g) => !telsDifferents(g));
-    if (!groupes.length) return toast('Il ne reste que des cas à vérifier (téléphones différents) : fusionnez-les un par un.', true);
+    const groupes = groupesDoublons().filter(sur);
+    if (!groupes.length) return toast('Il ne reste que des cas à vérifier : fusionnez-les un par un.', true);
     if (!confirm(`Fusionner les ${groupes.length} élèves en double ? Leurs leçons, paiements, factures et contrats sont regroupés sur la fiche gardée, puis les fiches en trop sont supprimées.`)) return;
     let n = 0;
-    for (const g of groupes) n += fusionnerGroupeCle(cleDoublon(g[0]));
+    for (const g of groupes) n += fusionnerGroupeCle(cleGroupe(g));
     save(); rafraichirDoublons(); toast(`✅ ${n} doublon${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''}, tout est regroupé`);
   },
   doublonsFin() { closeModal(); render(); },

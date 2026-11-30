@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · clic sur la case d’un élève : petite fiche (blanc validé, présence, moto/scooter…)';
+const APP_VERSION = '2026-11-30 · recherche d’élève instantanée, bouton Doublons toujours visible';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -217,6 +217,7 @@ function migrate(db) {
   return db;
 }
 function save() {
+  oublierIndexSeances();
   if (Cloud.deconnexion) return;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); }
   catch (e) { toast("Impossible d'enregistrer : " + e.message, true); }
@@ -271,10 +272,17 @@ function eleveFinances(eid) {
   const paye = round2(DB.paiements.filter((p) => p.eleveId === eid).reduce((s, p) => s + Number(p.montant || 0), 0));
   return { facture, paye, solde: round2(facture - paye) };
 }
+let INDEX_SEANCES = null;
+const oublierIndexSeances = () => { INDEX_SEANCES = null; };
 function eleveSeances(eid) {
-  return DB.seances
-    .filter((s) => s.eleves.some((p) => p.eleveId === eid))
-    .sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
+  if (!INDEX_SEANCES || INDEX_SEANCES.db !== DB || INDEX_SEANCES.n !== DB.seances.length) {
+    const m = new Map();
+    const triees = [...DB.seances].sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
+    for (const s of triees) for (const p of s.eleves) { if (!m.has(p.eleveId)) m.set(p.eleveId, []); const l = m.get(p.eleveId); if (l[l.length - 1] !== s) l.push(s); }
+    INDEX_SEANCES = { db: DB, n: DB.seances.length, m };
+    setTimeout(oublierIndexSeances, 0); // valable le temps d'un affichage : toute modification est vue ensuite
+  }
+  return (INDEX_SEANCES.m.get(eid) || []).slice();
 }
 function eleveHeures(eid) {
   const res = { plateau: 0, circulation: 0, aVenir: 0, aNoter: 0 };
@@ -498,6 +506,7 @@ function viewConnexion() {
 const estMoniteur = () => Cloud.moniteur;
 
 function render() {
+  oublierIndexSeances();
   const v = $('#view');
   const bloque = Cloud.enabled && !Cloud.actif;
   $('#tabs').hidden = bloque;
@@ -1891,8 +1900,8 @@ function viewEleves() {
   const list = DB.eleves
     .filter((e) => UI.voirAnciens || e.statut === 'en_cours')
     .filter((e) => !UI.filtreAgence || e.agenceId === UI.filtreAgence)
-    .filter((e) => !q || `${e.nom} ${e.prenom} ${e.prenom} ${e.nom} ${e.tel}`.toLowerCase().includes(q))
     .sort(triNom);
+  const texteRecherche = (e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom} ${e.tel || ''} ${String(e.tel || '').replace(/\D/g, '')}`);
 
   return `
   <div class="toolbar">
@@ -1900,7 +1909,7 @@ function viewEleves() {
     <div class="spacer"></div>
     <input type="search" placeholder="🔍 Rechercher" value="${esc(UI.rechercheEleve)}" data-on-input="rechercheEleve" style="max-width:220px" id="search-eleve">
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
-    ${(() => { const n = nbDoublons(); return n ? `<button class="btn warn-btn" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons <span class="count">${n}</span></button>` : ''; })()}
+    ${(() => { const n = nbDoublons(); return `<button class="btn ${n ? 'warn-btn' : ''}" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons${n ? ` <span class="count">${n}</span>` : ''}</button>`; })()}
     <button class="btn" data-action="importEleves" title="PDF « Statistiques élèves » d'AGX, Excel ou CSV">📥 Importer des élèves</button>
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
   </div>
@@ -1913,7 +1922,8 @@ function viewEleves() {
     ${list.map((e) => {
       const cpt = compteEleve(e.id);
       const next = rdvAVenir(e.id)[0];
-      return `<tr class="clickable" data-action="openFiche" data-id="${e.id}">
+      const t = texteRecherche(e);
+      return `<tr class="clickable" data-action="openFiche" data-id="${e.id}" data-q="${esc(t)}" ${q && !t.includes(nrmTxt(q)) ? 'hidden' : ''}>
         <td><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}${e.statut !== 'en_cours' ? ` <span class="badge">${esc(STATUTS_ELEVE[e.statut])}</span>` : ''}</td>
         <td>${agenceBadge(agenceDe(e))}</td>
         <td>${esc(e.tel || '')}</td>
@@ -1921,6 +1931,7 @@ function viewEleves() {
         <td class="num">${cpt.montantNonPaye > 0.005 ? `<span class="badge ${cpt.nonPayeFait > 0 ? 'bad' : 'warn'}" title="Heures posées non payées">⚠️ ${eur(cpt.montantNonPaye)} à encaisser</span>` : cpt.reste > 0.005 ? `<span class="txt-bad" title="Reste à payer sur le forfait">${eur(cpt.reste)}</span>` : '<span class="muted">—</span>'}${!cpt.forfait && e.statut === 'en_cours' ? ' <span class="badge" title="Aucun forfait choisi">sans forfait</span>' : ''}</td>
       </tr>`;
     }).join('')}
+    <tr class="rien-trouve" ${q && !list.some((e) => texteRecherche(e).includes(nrmTxt(q))) ? '' : 'hidden'}><td colspan="5" class="muted">Aucun élève ne correspond à « <span class="rq">${esc(UI.rechercheEleve)}</span> ».</td></tr>
     </tbody></table></div>` : `<div class="card empty">Aucun élève. <br><br><button class="btn primary" data-action="newEleve">+ Ajouter un élève</button> <button class="btn" data-action="importEleves">📥 Importer depuis AGX / Excel</button></div>`}
   <label class="row small muted" style="margin-top:10px;gap:6px"><input type="checkbox" style="width:auto" data-on-change="voirAnciens" ${UI.voirAnciens ? 'checked' : ''}> Afficher aussi les anciens élèves (inactifs, permis obtenu, abandon)</label>`}`;
 }
@@ -3091,10 +3102,13 @@ const ACTIONS = {
 
   /* Élèves */
   rechercheEleve(d, el) {
+    // instantané : on cache les lignes qui ne correspondent pas, sans recalculer toute la liste
     UI.rechercheEleve = el.value;
-    const pos = el.selectionStart;
-    render();
-    const inp = $('#search-eleve'); inp.focus(); inp.setSelectionRange(pos, pos);
+    const q = nrmTxt(el.value);
+    let n = 0;
+    $$('#view tr[data-q]').forEach((tr) => { const ok = !q || tr.dataset.q.includes(q); tr.hidden = !ok; if (ok) n++; });
+    const vide = $('#view tr.rien-trouve');
+    if (vide) { vide.hidden = n > 0; const rq = vide.querySelector('.rq'); if (rq) rq.textContent = el.value; }
   },
   filtreAgence(d, el) { UI.filtreAgence = el.value; render(); },
   voirAnciens(d, el) { UI.voirAnciens = el.checked; render(); },
