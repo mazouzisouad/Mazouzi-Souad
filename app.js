@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · Compiègne en bleu (différent de Familys)';
+const APP_VERSION = '2026-11-30 · ajouter un examen depuis « Examens à venir »';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2119,13 +2119,44 @@ function ongletsEleves() {
 const examensAVenir = () => DB.seances.filter((x) => isExam(x.type) && x.date >= todayISO()).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
 const placesLibres = () => examensAVenir().reduce((n, x) => n + Math.max(0, capDe(x) - x.eleves.length), 0);
 
+// Ajouter un examen directement depuis l'onglet « Examens à venir » (comme AGX) : il se met tout seul sur le planning
+function formNouvelExamen() {
+  const f = UI.nvExam || {};
+  const lieux = [...new Set(DB.seances.filter((x) => isExam(x.type) && x.lieu).map((x) => x.lieu.trim()))].sort();
+  const choixEl = (DB.eleves || []).filter((e) => e.statut === 'en_cours').sort(triNom);
+  return `<div class="card nv-exam">
+    <div class="nv-exam-titre">🎓 Ajouter un examen</div>
+    <div class="nv-exam-champs">
+      <label>Épreuve<select id="ne-type"><option value="exam_plateau" ${f.type === 'exam_plateau' ? 'selected' : ''}>Plateau</option><option value="exam_circulation" ${f.type !== 'exam_plateau' ? 'selected' : ''}>Circulation</option></select></label>
+      <label>Date<input id="ne-date" type="date" value="${esc(f.date || '')}"></label>
+      <label>Heure<input id="ne-heure" type="time" step="300" value="${esc(f.heure || '')}"></label>
+      <label>Centre d'examen<input id="ne-lieu" list="ne-lieux" value="${esc(f.lieu || '')}" placeholder="ex : TREMBLAY"><datalist id="ne-lieux">${lieux.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></label>
+      <label>Moniteur<select id="ne-mon">${DB.moniteurs.map((m) => `<option value="${m.id}" ${f.mon === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select></label>
+      <label>Places<input id="ne-places" type="number" min="1" max="20" value="${esc(f.places || '')}" placeholder="ex : 2"></label>
+      <label>Places RdvPermis de<select id="ne-agrdv"><option value="">—</option>${DB.agences.map((a) => `<option value="${a.id}" ${f.agrdv === a.id ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></label>
+    </div>
+    <div class="nv-exam-eleves">
+      <span class="lbl" style="margin:0">Élèves</span>
+      <span id="ne-choisis">${(f.eleves || []).map((id) => `<span class="nv-exam-el">${esc(eleveNom(byId('eleves', id)))} <button type="button" data-action="neRetirer" data-id="${id}">✕</button></span>`).join('')}</span>
+      <select id="ne-ajout" data-on-change="neAjouter"><option value="">+ Ajouter un élève…</option>${choixEl.map((e) => `<option value="${e.id}">${esc(e.nom.toUpperCase())} ${esc(e.prenom)}</option>`).join('')}</select>
+      <button class="btn primary" data-action="neValider">Mettre sur le planning</button>
+    </div>
+  </div>`;
+}
+const lireNvExam = () => {
+  if (!$('#ne-type')) return UI.nvExam || {};
+  UI.nvExam = Object.assign(UI.nvExam || {}, { type: $('#ne-type').value, date: $('#ne-date').value, heure: $('#ne-heure').value, lieu: $('#ne-lieu').value.trim(), mon: $('#ne-mon').value, places: $('#ne-places').value, agrdv: $('#ne-agrdv').value });
+  return UI.nvExam;
+};
+
 function viewExamens() {
   const list = examensAVenir();
-  if (!list.length) return '<div class="card empty">Aucun examen à venir. Placez-le dans le planning dès la réservation sur RdvPermis.</div>';
-  return `<div class="table-wrap"><table>
+  const form = estMoniteur() ? '' : formNouvelExamen();
+  if (!list.length) return form + '<div class="card empty">Aucun examen à venir.</div>';
+  return `${form}<div class="table-wrap"><table>
     <thead><tr><th>Date</th><th>Épreuve</th><th>Centre</th><th>Moniteur</th><th>Élèves</th><th>Places</th></tr></thead>
     <tbody>${list.map((x) => {
-      const cap = capDe(x);
+      const cap = placesAffichees(x);
       const libres = cap - x.eleves.length;
       return `<tr class="clickable" data-action="editSeance" data-id="${x.id}">
         <td><strong>${fmtDate(x.date)}</strong> ${x.debut}</td>
@@ -3225,6 +3256,25 @@ const ACTIONS = {
     if (!mon) return toast('Ajoutez d\'abord un moniteur (onglet Moniteurs).', true);
     const e = UI.eleveSel && byId('eleves', UI.eleveSel);
     openSeance({ type: 'exam_plateau', date: UI.date, debut: '08:00', fin: fromMin(toMin('08:00') + (DB.settings.dureeDefaut.exam_plateau || 180)), moniteurId: mon, lieu: '', places: '', eleves: e ? [{ eleveId: e.id, statut: 'prevu' }] : [] });
+  },
+  neAjouter(d, el) {
+    const f = lireNvExam(); if (!el.value) return;
+    f.eleves = [...new Set([...(f.eleves || []), el.value])];
+    render();
+  },
+  neRetirer(d) { const f = lireNvExam(); f.eleves = (f.eleves || []).filter((x) => x !== d.id); render(); },
+  neValider() {
+    const f = lireNvExam();
+    if (!f.date || !f.heure) return toast('Indiquez la date et l\'heure de l\'examen.', true);
+    const eleves = (f.eleves || []).map((id) => ({ eleveId: id, statut: 'prevu' }));
+    const places = Math.max(parseInt(f.places, 10) || 0, eleves.length) || 1;
+    const s = { id: uid(), type: f.type || 'exam_circulation', date: f.date, debut: f.heure, fin: fromMin(Math.min(toMin(f.heure) + (DB.settings.dureeDefaut[f.type] || 180), 23 * 60 + 59)), moniteurId: f.mon || DB.moniteurs[0]?.id, lieu: f.lieu || '', places, agenceRdv: f.agrdv || '', eleves };
+    const { errors } = seanceConflicts(s);
+    if (errors.length) return toast(errors[0], true);
+    DB.seances.push(s); save();
+    UI.nvExam = { type: s.type, mon: s.moniteurId, lieu: s.lieu, agrdv: s.agenceRdv }; // on garde l'épreuve, le moniteur et le centre pour le suivant
+    render();
+    toast(`✅ ${TYPES[s.type].label} du ${fmtDate(s.date)} à ${s.debut} mis sur le planning${eleves.length ? ` (${eleves.length} élève${eleves.length > 1 ? 's' : ''})` : ''}`);
   },
   calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
   calAller(d) { UI.date = d.date; UI.calMois = d.date.slice(0, 7); render(); },
