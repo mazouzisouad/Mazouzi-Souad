@@ -1022,3 +1022,18 @@ details.suggest summary { cursor: pointer; color: #b45309; font-weight: 600; pad
 #s-results:empty { display: none; }
 details.paie-resume summary { cursor: pointer; font-weight: 600; }
 details.paie-resume div { margin-top: 4px; font-size: 12px; }
+
+/* ---------- Cases des élèves aux couleurs de leur auto-école ---------- */
+.ag-carte.plateau, .ag-carte.circulation, .ag-carte.blanc, .ag-carte.evaluation, .ag-carte.lecon, .ag-carte.prepa {
+  background: color-mix(in srgb, var(--a) 32%, #fff); }
+.ag-carte { border: 1px solid color-mix(in srgb, var(--a) 55%, #fff); color: #0f172a; }
+.ag-carte::before { width: 5px; background: color-mix(in srgb, var(--a) 85%, #000); }
+.ag-carte .c-t { background: #fff; }
+/* Semaine : colonne d'un moniteur sans leçon ce jour-là, réduite */
+.agenda.groupes .ag-colhead.vide { padding: 4px 0; overflow: hidden; }
+.agenda.groupes .ag-colhead.vide strong.cap, .agenda.groupes .ag-colhead.vide .muted { display: none; }
+.agenda.groupes .ag-colhead.vide .ag-av.mini { margin: 0 auto; display: grid; }
+.agenda.groupes .ag-col.vide { background-image: repeating-linear-gradient(180deg, transparent 0 8px, rgba(148,163,184,.06) 8px 16px); }
+/* Semaine : cases plus lisibles quand elles ont de la place */
+.ag-bloc.ag-cote.etroit .ag-carte { font-size: 11px; }
+.ag-bloc.ag-cote.etroit .c-n { word-break: normal; overflow-wrap: anywhere; }

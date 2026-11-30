@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-28 · fenêtre de leçon simplifiée';
+const APP_VERSION = '2026-11-30 · semaine plus lisible, cases aux couleurs des auto-écoles';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -585,15 +585,24 @@ function agendaGrid(cols) {
   // écran assez large (iPad, ordinateur) : chaque élève a sa propre case, côte à côte (comme Google Agenda),
   // en vue jour comme en vue semaine (cases plus étroites, noms coupés sur plusieurs lignes)
   const coteACote = window.innerWidth >= 700 ? (groupes || cols.length > 3 ? 'etroit' : 'large') : '';
+  // vue semaine « tous les moniteurs » : un moniteur sans leçon ce jour-là garde une fine colonne,
+  // les autres se partagent la place selon le nombre d'élèves de leurs leçons
+  const poids = cols.map((c) => {
+    const ss = DB.seances.filter((x) => x.date === c.date && x.moniteurId === c.mon);
+    return ss.length ? Math.max(2, ...ss.map((x) => x.eleves.length + (x.eleves.length < capDe(x) ? 1 : 0))) : 0;
+  });
+  const jourVide = (c) => !cols.some((x, j) => x.date === c.date && poids[j]); // personne ne travaille ce jour-là
+  const gabarit = groupes && coteACote ? `grid-template-columns:44px ${poids.map((w, i) => (w ? `minmax(${Math.min(30 * w, 90)}px, ${w}fr)` : jourVide(cols[i]) ? '48px' : '26px')).join(' ')};` : '';
+  cols.forEach((c, i) => { c.vide = groupes && coteACote && !poids[i]; });
   return `
   <div class="agenda-wrap" id="agenda">
-    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''}" style="--cols:${cols.length}">
+    <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''}" style="--cols:${cols.length};${gabarit}">
       ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong></div>`).join('')}` : ''}
       <div class="ag-corner"></div>
       ${cols.map((c) => {
         const ss = DB.seances.filter((s) => s.date === c.date && s.moniteurId === c.mon);
         const h = ss.reduce((n, s) => n + durH(s), 0);
-        return `<div class="ag-colhead ${c.today ? 'today' : ''} ${c.debutJour ? 'debut-jour' : ''} ${c.jour ? 'mini' : ''}">
+        return `<div class="ag-colhead ${c.today ? 'today' : ''} ${c.debutJour ? 'debut-jour' : ''} ${c.jour ? 'mini' : ''} ${c.vide ? 'vide' : ''}" title="${esc(c.titre || '')}">
           ${c.couleur && !c.jour ? `<div class="ag-moni" style="--c:${esc(c.couleur)}" ${estMoniteur() ? '' : `data-action="absencesMoniteur" data-id="${c.mon}" title="Absences de ce moniteur"`}><span class="ag-av">${esc((String(c.titre).trim()[0] || '?').toUpperCase())}</span>
             <div><strong class="cap">${esc(c.titre)}</strong><div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : 'aucune leçon'}</div>
             <span class="ag-jauge"><i style="width:${Math.min(100, (h / 8) * 100)}%"></i></span></div></div>`
@@ -613,7 +622,7 @@ function agendaGrid(cols) {
           .map((s) => blocSeance(s, hMin, coteACote)).join('');
         const line = c.date === todayISO() && nowMin >= hMin && nowMin <= hMax
           ? `<div class="ag-now ${cols.findIndex((x) => x.date === c.date) === ci ? 'moto' : ''}" style="top:${((nowMin - hMin) / 30) * ROW_H}px"></div>` : '';
-        return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${line}</div>`;
+        return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''} ${c.vide ? 'vide' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${line}</div>`;
       }).join('')}
     </div>
   </div>`;
