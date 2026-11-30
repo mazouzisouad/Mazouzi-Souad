@@ -1172,3 +1172,8 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 @keyframes sel-palpite { 50% { box-shadow: 0 0 0 3px #f97316, 0 0 6px 1px rgba(249,115,22,.3); } }
 @media (prefers-reduced-motion: reduce) { .ag-carte.sel, .ag-el.sel { animation: none; } }
 .agenda .ag-el.sel, .agenda.lignes .ag-el.sel, .agenda.groupes .ag-el.sel, .agenda.serre .ag-el.sel { outline: none; }
+
+/* Leçon qui a encore de la place : une bande libre à droite pour planifier (clic / glisser), comme Google Agenda */
+.ag-bloc.a-place { right: 16%; }
+.agenda.groupes .ag-bloc.a-place, .agenda.serre .ag-bloc.a-place { right: 22%; }
+.ag-voie .ag-bloc.a-place { right: 18%; }

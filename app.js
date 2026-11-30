@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · l’élève choisi reste à gauche jusqu’au ✕ (même après rechargement)';
+const APP_VERSION = '2026-11-30 · plus de colonne en pointillés : bande libre à droite des leçons (comme Google Agenda)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -667,10 +667,21 @@ function placerDirect(o) {
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé
+// La leçon du moniteur à cette heure, si elle a encore de la place (bande libre à droite des élèves)
+function leconAvecPlace(date, mon, t) {
+  const l = DB.seances.find((x) => x.date === date && x.moniteurId === mon && toMin(x.debut) <= t && t < toMin(x.fin));
+  return l && categorie(l.type) === 'lecon' && l.eleves.length < capDe(l) ? l : null;
+}
 function selectionnerCreneau(d) {
   const debut = toMin(d.t);
   const duMon = DB.seances.filter((x) => x.date === d.date && x.moniteurId === d.mon);
   const pris = duMon.find((x) => toMin(x.debut) <= debut && debut < toMin(x.fin));
+  const l = leconAvecPlace(d.date, d.mon, debut);
+  if (l) {
+    if (l.eleves.some((q) => q.eleveId === UI.eleveSel)) return toast('Cet élève est déjà dans cette leçon.', true);
+    TRACE.selection = { date: d.date, mon: d.mon, a: debut, b: toMin(l.fin), lecon: l.id };
+    return render();
+  }
   if (pris) return toast(messageMoniteurPris(pris), true);
   const absent = absenceSur(d.mon, d.date, debut, debut + 30);
   if (absent) return toast(messageAbsence(d.mon, absent), true);
@@ -877,7 +888,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, cap)}</div>
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && n < cap ? `<div class="ag-libre">${cap - n} place${cap - n > 1 ? 's' : ''} à attribuer</div>` : ''}
@@ -889,7 +900,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
 // Une case par élève, côte à côte ; chaque case a la hauteur de SON horaire (ex. évaluation d'1 h dans un plateau de 2 h)
 function blocCoteACote(s, top, height, cap, etroit) {
   const n = s.eleves.length;
-  const libre = !etroit && !estMoniteur() && n < cap; // colonne « + » pour ajouter un élève sur un créneau
+  const libre = false; // plus de colonne « + » en pointillés : on planifie dans la bande libre à droite (comme Google Agenda)
   const lanes = n + (libre ? 1 : 0);
   const MOTS = { blanc: '📝 Ex. blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval' };
   const cartes = s.eleves.map((p, i) => {
@@ -908,7 +919,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     </div>`;
   }).join('');
   return `
-  <div class="ag-bloc ag-cote ${etroit ? 'etroit' : ''} ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}" title="${TYPES[s.type].label} ${s.debut}–${s.fin} · ${n}/${cap}">
+  <div class="ag-bloc ag-cote ${etroit ? 'etroit' : ''} ${n < cap && !estMoniteur() ? 'a-place' : ''} ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}" title="${TYPES[s.type].label} ${s.debut}–${s.fin} · ${n}/${cap}">
     ${cartes}${libre ? colonneAjout(s, n, lanes) : n < cap ? `<span class="c-places">+${cap - n}</span>` : ''}
   </div>`;
 }
@@ -2875,7 +2886,8 @@ const ACTIONS = {
   calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
   calAller(d) { UI.date = d.date; UI.calMois = d.date.slice(0, 7); render(); },
   slot(d, el, e) {
-    if (avecDoubleClic(e, () => selectionnerCreneau(d), () => placerDirect({ date: d.date, mon: d.mon, t: d.t }))) return;
+    const lp = leconAvecPlace(d.date, d.mon, toMin(d.t));
+    if (avecDoubleClic(e, () => selectionnerCreneau(d), () => (lp ? placerDirect({ lecon: lp, a: toMin(d.t), b: toMin(lp.fin) }) : placerDirect({ date: d.date, mon: d.mon, t: d.t })))) return;
     ACTIONS.slotSimple(d);
   },
   slotSimple(d) {
@@ -2885,6 +2897,13 @@ const ACTIONS = {
     const duMoniteur = DB.seances.filter((x) => x.date === d.date && x.moniteurId === d.mon);
     // le moniteur est déjà occupé à cette heure → on ne propose pas de créneau
     const pris = duMoniteur.find((x) => toMin(x.debut) <= debut && debut < toMin(x.fin));
+    const lp = leconAvecPlace(d.date, d.mon, debut);
+    if (lp) { // bande libre d'une leçon : on l'ouvre pour y ajouter un élève (à partir de cette heure)
+      const dec = debut - toMin(lp.debut);
+      openSeance(lp);
+      if (dec > 0) { draft.nouveau = { dec, dur: Math.min(60, toMin(lp.fin) - debut) }; refreshDraft(); }
+      return setTimeout(() => $('#s-search')?.focus(), 50);
+    }
     if (pris) return toast(messageMoniteurPris(pris), true);
     const absent = absenceSur(d.mon, d.date, debut, debut + 30);
     if (absent) return toast(messageAbsence(d.mon, absent), true);
@@ -2900,7 +2919,10 @@ const ACTIONS = {
   editSeance(d, el, e) {
     const s = byId('seances', d.id); if (!s) return;
     const ouvrir = () => (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s));
-    if (avecDoubleClic(e, ouvrir, () => placerDirect({ lecon: s }))) return;
+    // élève choisi + leçon qui a de la place (et où il n'est pas) : 1 clic = cadre bleu sur la leçon, 2 clics = il est ajouté
+    const peutRejoindre = UI.eleveSel && categorie(s.type) === 'lecon' && s.eleves.length < capDe(s) && !s.eleves.some((q) => q.eleveId === UI.eleveSel);
+    const simple = peutRejoindre ? () => { TRACE.selection = { date: s.date, mon: s.moniteurId, a: toMin(s.debut), b: toMin(s.fin), lecon: s.id }; render(); } : ouvrir;
+    if (avecDoubleClic(e, simple, () => placerDirect({ lecon: s }))) return;
     ouvrir();
   },
   suiviDepuisSeance(d) {
