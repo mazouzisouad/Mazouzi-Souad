@@ -83,7 +83,8 @@ function compteEleve(eid, ajout) {
     const dans = Math.min(resteForfait, h); resteForfait -= dans;
     const enPlus = h - dans;
     const tarif = DB.settings.tarifHeure[baseDe(s.type)] || 0;
-    if (enPlus > 0 && fait) { res.heuresSup += enPlus; res.montantHeuresSup += enPlus * tarif; }
+    // heures au-delà du forfait : comptées dès qu'elles sont posées (le total et « à encaisser » restent d'accord)
+    if (enPlus > 0) { res.heuresSup += enPlus; res.montantHeuresSup += enPlus * tarif; }
     lecons.push({ h, fait, valeur: dans * (tauxF || tarif) + enPlus * tarif });
   }
   res.heuresPosees = res.heuresFaites + res.heuresPrevues;
@@ -155,61 +156,64 @@ function postesAEncaisser(eid) {
   return postes.filter((p) => p.m > 0.005);
 }
 
-/* ---------- Affichage dans la fiche (onglet Compte) ---------- */
+/* ---------- Affichage dans la fiche (onglet Compte) : simple et visuel ---------- */
 function blocCompte(eid) {
   const c = compteEleve(eid);
   const f = c.forfait;
-  const tarifs = DB.settings.tarifHeure;
+  const e = byId('eleves', eid);
   const etat = c.nonPayeFait > 0 ? 'en-retard' : c.montantNonPaye > 0 ? 'du' : 'ok';
-  // barre : heures payées / posées
-  const ref = Math.max(c.inclus || 0, c.heuresPosees, c.heuresPayees + c.heuresPossibles, 1);
-  const pct = (h) => Math.max(0, Math.min(100, (h / ref) * 100));
-  const ligne = (lib, m, cls = '') => `<div class="cpt-l ${cls}"><span>${lib}</span><strong>${eur(m)}</strong></div>`;
+  const statut = c.montantNonPaye > 0.005
+    ? `<div class="cl-statut ${etat}"><span>⚠️</span><div><b>${eur(c.montantNonPaye)} à encaisser</b><small>${c.nonPayeFait > 0 ? `dont ${eur(c.nonPayeFait)} déjà fait` : 'pour les leçons à venir'}</small></div></div>`
+    : `<div class="cl-statut ok"><span>✅</span><div><b>À jour</b><small>${c.heuresPossibles > 0.01 ? `encore ${fmtH(c.heuresPossibles)} payées à poser` : 'tout ce qui est posé est payé'}</small></div></div>`;
+  // jauge d'heures : un petit carré par heure
+  const inclus = Math.round(c.inclus || 0);
+  const posees = c.heuresPosees, payeesPosees = Math.min(c.heuresPayees, posees);
+  const n = Math.max(inclus, Math.ceil(posees), Math.ceil(payeesPosees + c.heuresPossibles), 1);
+  const cases = Array.from({ length: Math.min(n, 60) }, (_, k) => {
+    const cls = k < Math.round(payeesPosees) ? 'payee' : k < Math.round(posees) ? 'nonpayee' : k < Math.round(payeesPosees + c.heuresPossibles) ? 'credit' : k < inclus ? 'libre' : 'hors';
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  const chip = (ico, lib, m, extra = '') => `<span class="cl-chip"><span>${ico}</span>${lib}<b>${eur(m)}</b>${extra}</span>`;
+  const base = f && f.ajouts ? f.base : f;
   return `
-  <div class="cpt ${etat}">
-    <div class="cpt-tete">
-      ${f ? `<div><div class="cpt-titre">📦 ${esc(f.libelle || 'Forfait')} · ${eur(f.prix)}</div>
-            <div class="small muted">${f.heures ? `${fmtH(heuresDuForfait(f))} de conduite incluses · soit ${eur(c.tauxForfait)} l'heure · ` : ''}paiement libre, en plusieurs fois</div></div>`
-          : `<div><div class="cpt-titre">⚠️ Aucun forfait choisi</div><div class="small muted">Les heures sont comptées au tarif horaire (${eur(tarifs.plateau)} plateau, ${eur(tarifs.circulation)} circulation).</div></div>`}
-      <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
-        <button class="btn ${f ? '' : 'primary'}" data-action="choisirForfait" data-id="${eid}">${forfaitBase(byId('eleves', eid)) ? '✏️ Modifier le forfait' : '📦 Choisir un forfait'}</button>
-        <button class="btn" data-action="ajouterHeures" data-id="${eid}" title="Un forfait en plus, ou des heures à l'unité">➕ Ajouter des heures</button>
+  <div class="cl ${etat}">
+    <div class="cl-haut">
+      ${statut}
+      <div class="cl-tuiles">
+        <div><span>Total</span><b>${eur(c.total)}</b></div>
+        <div class="paye"><span>Payé</span><b>${eur(c.paye)}</b></div>
+        <div class="${c.reste > 0.005 ? 'reste' : 'zero'}"><span>${c.reste >= 0 ? 'Reste' : 'Trop-perçu'}</span><b>${eur(Math.abs(c.reste))}</b></div>
       </div>
     </div>
 
-    <div class="cpt-heures">
-      <div class="cpt-barre" title="Heures payées / posées">
-        <span class="payee" style="width:${pct(Math.min(c.heuresPayees, c.heuresPosees))}%"></span>
-        <span class="nonpayee" style="width:${pct(c.heuresNonPayees)}%"></span>
-        <span class="credit" style="width:${pct(c.heuresPossibles)}%"></span>
-      </div>
-      <div class="cpt-legende small">
-        <span><i class="payee"></i>Payées et posées : <strong>${fmtH(Math.min(c.heuresPayees, c.heuresPosees))}</strong></span>
-        ${c.heuresNonPayees > 0.01 ? `<span><i class="nonpayee"></i>Posées non payées : <strong>${fmtH(c.heuresNonPayees)}</strong></span>` : ''}
-        ${c.heuresPossibles > 0.01 ? `<span><i class="credit"></i>Payées, encore à poser : <strong>${fmtH(c.heuresPossibles)}</strong></span>` : ''}
-        ${f && c.inclus ? `<span class="muted">Forfait : ${fmtH(c.heuresPosees)} posées sur ${fmtH(c.inclus)} (${fmtH(c.heuresFaites)} faites)</span>` : `<span class="muted">${fmtH(c.heuresFaites)} faites · ${fmtH(c.heuresPrevues)} à venir</span>`}
-      </div>
+    <div class="cl-heures">
+      <div class="cl-h-tete"><b>${fmtH(posees)}</b> posées${inclus ? ` sur <b>${fmtH(c.inclus)}</b>` : ''} <span class="muted">· ${fmtH(c.heuresFaites)} faites</span></div>
+      <div class="cl-cases">${cases}</div>
+      <div class="cl-legende"><span><i class="payee"></i>payées</span>${c.heuresNonPayees > 0.01 ? `<span><i class="nonpayee"></i>pas payées (${fmtH(c.heuresNonPayees)})</span>` : ''}${c.heuresPossibles > 0.01 ? `<span><i class="credit"></i>payées, à poser (${fmtH(c.heuresPossibles)})</span>` : ''}${cases.includes('"libre"') ? '<span><i class="libre"></i>restant au forfait</span>' : ''}${cases.includes('"hors"') ? '<span><i class="hors"></i>au-delà du forfait</span>' : ''}</div>
     </div>
 
-    ${c.montantNonPaye > 0.005
-      ? `<div class="alert ${c.nonPayeFait > 0 ? 'bad' : 'warn'}" style="margin:10px 0 0">⚠️ ${c.heuresNonPayees > 0.01 ? `<strong>${fmtH(c.heuresNonPayees)}</strong> posée${c.heuresNonPayees > 1 ? 's' : ''} pas encore payée${c.heuresNonPayees > 1 ? 's' : ''}${c.fraisNonPayes ? ' + ' : ''}` : ''}${c.fraisNonPayes ? `${c.evaluations ? 'évaluation / ' : ''}frais non payés` : ''} : <strong>${eur(c.montantNonPaye)}</strong> à encaisser${c.nonPayeFait > 0 ? ` (dont ${eur(c.nonPayeFait)} pour ce qui est déjà fait)` : ' avant ces leçons'}.</div>`
-      : c.heuresPosees > 0 || c.paye > 0 ? `<div class="alert ok-msg" style="margin:10px 0 0">✅ Toutes les heures posées sont payées${c.heuresPossibles > 0.01 ? ` · il peut encore poser <strong>${fmtH(c.heuresPossibles)}</strong> avec ce qu'il a réglé` : ''}.</div>` : ''}
-
-    <div class="cpt-recap">
-      ${f ? (f.ajouts ? (f.base ? ligne('📦 ' + esc(f.base.libelle || 'Forfait'), Number(f.base.prix) || 0) : '') + f.ajouts.map((a) => `<div class="cpt-l"><span>➕ ${esc(a.libelle)}${a.date ? ` <span class="muted small">· ${fmtDate(a.date)}</span>` : ''} <button class="btn small ghost" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">🗑️</button></span><strong>${eur(Number(a.prix) || 0)}</strong></div>`).join('')
-        : ligne(esc(f.libelle || 'Forfait'), Number(f.prix) || 0)) : ligne(`Leçons faites (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
-      ${f && c.montantHeuresSup ? ligne(`Heures en plus du forfait (${fmtH(c.heuresSup)})`, c.montantHeuresSup) : ''}
-      ${c.evaluations ? ligne('Évaluation de départ', c.evaluations) : ''}
-      ${c.examens - c.evaluations > 0.005 ? ligne('Examens (accompagnement / repassage)', round2(c.examens - c.evaluations)) : ''}
-      ${c.autres ? ligne('Autres (ajoutés sur les factures)', c.autres) : ''}
-      ${ligne('Déjà payé', c.paye, 'paye')}
-      ${f ? ligne('Reste à payer sur le forfait', c.resteForfait, c.resteForfait > 0.005 ? 'reste' : 'solde') : ''}
-      ${ligne(c.reste >= 0 ? 'Reste à payer au total' : 'Trop-perçu (à reporter ou rembourser)', Math.abs(c.reste), c.reste > 0.005 ? 'total reste' : 'solde')}
+    <div class="cl-chips">
+      ${base ? chip('📦', esc(base.libelle || 'Forfait'), Number(base.prix) || 0) : chip('🏍️', `Leçons à l'heure (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
+      ${f && f.ajouts ? f.ajouts.map((a) => chip('➕', esc(a.libelle), Number(a.prix) || 0, `<button class="cl-x" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">✕</button>`)).join('') : ''}
+      ${f && c.montantHeuresSup ? chip('⏱', `${fmtH(c.heuresSup)} en plus`, c.montantHeuresSup) : ''}
+      ${c.evaluations ? chip('🧭', 'Évaluation', c.evaluations) : ''}
+      ${c.examens - c.evaluations > 0.005 ? chip('🎓', 'Examens', round2(c.examens - c.evaluations)) : ''}
+      ${c.autres ? chip('🧾', 'Frais', c.autres) : ''}
     </div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser un règlement${c.montantNonPaye > 0.005 ? ` (${eur(c.montantNonPaye)} dû à ce jour)` : ''}</button>
+
+    <div class="cl-actions">
+      <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser</button>
+      <button class="btn" data-action="ajouterHeures" data-id="${eid}">➕ Ajouter des heures</button>
+      <button class="btn" data-action="choisirForfait" data-id="${eid}">${forfaitBase(e) ? '✏️ Forfait' : '📦 Choisir un forfait'}</button>
     </div>
   </div>`;
+}
+
+// Paiements de l'élève : de petites cartes, le plus récent en haut
+function paiementsCartes(list) {
+  return `<div class="cl-paiements">${list.map((p) => `<button class="cl-pay" data-action="editPaiement" data-id="${p.id}">
+    <span class="cl-pay-d">${fmtDate(p.date)}</span><span class="cl-pay-m">${esc(p.mode || '')}</span>
+    <span class="cl-pay-pour">${esc(p.pour || p.reference || '')}</span><b>${eur(p.montant)}</b></button>`).join('')}</div>`;
 }
 
 // Avertissement dans la fenêtre d'une leçon : élèves dont les heures posées dépassent ce qu'ils ont payé

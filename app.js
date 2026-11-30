@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · même moniteur, même heure : autorisé si tout en plateau ou tout en circulation';
+const APP_VERSION = '2026-11-30 · compte de l’élève plus simple et visuel';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2061,12 +2061,14 @@ function viewFiche(id) {
     const paiements = DB.paiements.filter((p) => p.eleveId === id).sort((x, y) => y.date.localeCompare(x.date));
     contenu = `
       ${blocCompte(id)}
-      <div class="row" style="margin:14px 0 10px">
-        <button class="btn" data-action="newFacture" data-eleve="${id}">🧾 Faire une facture</button>
-        <button class="btn" data-action="newPaiement" data-eleve="${id}">💶 Encaisser un autre montant</button>
-      </div>
-      <h3>Factures</h3>${factures.length ? facturesTable(factures, false) : '<p class="muted">Aucune facture.</p>'}
-      <h3 style="margin-top:14px">Paiements</h3>${paiements.length ? paiementsTable(paiements, false) : '<p class="muted">Aucun paiement.</p>'}`;
+      <div class="cl-bas">
+        <div><div class="cl-titre">💶 Paiements <span class="muted">${paiements.length ? eur(paiements.reduce((t, p) => t + Number(p.montant || 0), 0)) : ''}</span></div>
+          ${paiements.length ? paiementsCartes(paiements) : '<p class="muted small">Aucun paiement pour l\'instant.</p>'}
+          <button class="btn small ghost" data-action="newPaiement" data-eleve="${id}">+ Autre montant</button></div>
+        <div><div class="cl-titre">🧾 Factures</div>
+          ${factures.length ? facturesTable(factures, false) : '<p class="muted small">Aucune facture.</p>'}
+          <button class="btn small ghost" data-action="newFacture" data-eleve="${id}">+ Faire une facture</button></div>
+      </div>`;
   } else if (o === 'suivi') {
     contenu = viewSuiviEleve(id);
   } else if (o === 'contrats') {

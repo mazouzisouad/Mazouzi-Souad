@@ -1282,3 +1282,43 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .pa-mode button.on.evaluation { background: #0e7490; border-color: #0e7490; }
 .pa-mode button.on.blanc { background: #b45309; border-color: #b45309; }
 .pa-mode button.on.prepa { background: #be123c; border-color: #be123c; }
+
+/* ---------- Compte de l'élève, version visuelle ---------- */
+.cl { border-radius: 18px; padding: 14px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 10px 28px -18px rgba(15,23,42,.35); display: grid; gap: 14px; }
+.cl-haut { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 12px; align-items: stretch; }
+@media (max-width: 760px) { .cl-haut { grid-template-columns: 1fr; } }
+.cl-statut { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; }
+.cl-statut > span { font-size: 30px; }
+.cl-statut b { display: block; font-size: 20px; } .cl-statut small { color: inherit; opacity: .8; font-size: 12.5px; }
+.cl-statut.ok { background: #dcfce7; color: #14532d; }
+.cl-statut.du { background: #fef3c7; color: #78350f; }
+.cl-statut.en-retard { background: #fee2e2; color: #7f1d1d; }
+.cl-tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cl-tuiles div { background: #f8fafc; border-radius: 14px; padding: 10px; display: grid; align-content: center; text-align: center; }
+.cl-tuiles span { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.cl-tuiles b { font-size: 20px; }
+.cl-tuiles .paye b { color: #15803d; } .cl-tuiles .reste b { color: #b91c1c; } .cl-tuiles .zero b { color: #15803d; }
+.cl-h-tete { font-size: 15px; margin-bottom: 6px; }
+.cl-cases { display: flex; flex-wrap: wrap; gap: 4px; }
+.cl-cases i, .cl-legende i { width: 20px; height: 20px; border-radius: 6px; display: inline-block; background: #e2e8f0; }
+.cl-cases i.payee, .cl-legende i.payee { background: #22c55e; }
+.cl-cases i.nonpayee, .cl-legende i.nonpayee { background: #ef4444; }
+.cl-cases i.credit, .cl-legende i.credit { background: repeating-linear-gradient(135deg, #86efac 0 4px, #dcfce7 4px 8px); }
+.cl-cases i.libre, .cl-legende i.libre { background: #e2e8f0; }
+.cl-cases i.hors { background: #fca5a5; outline: 2px dashed #ef4444; outline-offset: -2px; }
+.cl-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.cl-legende i { width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.cl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-chip { display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9; border-radius: 999px; padding: 5px 6px 5px 10px; font-size: 13px; }
+.cl-chip b { background: #fff; border-radius: 999px; padding: 2px 8px; }
+.cl-x { border: 0; background: none; cursor: pointer; color: #94a3b8; font-size: 12px; padding: 0 4px; }
+.cl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-actions .btn.primary { font-size: 15px; padding: 9px 18px; }
+.cl-bas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+@media (max-width: 760px) { .cl-bas { grid-template-columns: 1fr; } }
+.cl-titre { font-weight: 800; margin-bottom: 6px; }
+.cl-paiements { display: grid; gap: 6px; margin-bottom: 6px; }
+.cl-pay { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line, #e2e8f0); background: #fff; border-radius: 12px; padding: 8px 10px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.cl-pay-d { font-weight: 700; } .cl-pay-m { background: #f1f5f9; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; }
+.cl-pay-pour { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-pay b { color: #15803d; }
