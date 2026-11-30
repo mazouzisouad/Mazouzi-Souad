@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · lecture des photos RdvPermis améliorée (centre, épreuve, noms, dates, heures)';
+const APP_VERSION = '2026-11-30 · lignes des heures plus visibles sur le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

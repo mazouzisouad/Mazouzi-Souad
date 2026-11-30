@@ -1333,3 +1333,10 @@ main.pleine-largeur { max-width: none; }
 @media (min-width: 1500px) { .pl-avec-eleve { grid-template-columns: 270px minmax(0, 1fr); } }
 
 .imp-inconnu { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px dashed #cbd5e1; border-radius: 10px; margin-top: 4px; font-size: 13.5px; }
+
+/* ---------- Lignes du planning plus visibles (comme AGX) ---------- */
+.ag-slot, .agenda .ag-slot { border-top: 1.5px solid #cbd5e1; }
+.ag-slot.half, .agenda .ag-slot.half { border-top: 1px dashed #e2e8f0; }
+.ag-col, .ag-colhead { border-left: 1px solid #cbd5e1; }
+.agenda.groupes .ag-col.debut-jour, .agenda.groupes .ag-colhead.debut-jour { border-left: 2px solid #94a3b8; }
+.agenda.groupes .ag-col:not(.debut-jour), .agenda.groupes .ag-colhead:not(.debut-jour) { border-left: 1px dotted #cbd5e1; }
