@@ -2474,13 +2474,14 @@ function openPaiement(p, avecPostes) {
         const due = premiereDue(eid);
         if (due) { $('#pay-facture').value = due.id; fillReste(); }
       };
-      const recalculer = () => {
+      const recalculer = (forcer) => {
         const cases = $$('#pay-postes input[type=checkbox]');
         if (!cases.length) return;
         const choisis = cases.filter((x) => x.checked);
+        if (!choisis.length && !forcer) return; // rien de coché : on garde le montant (facture, saisie…)
         $('#pay-montant').value = choisis.length ? round2(choisis.reduce((t, x) => t + Number(x.dataset.m), 0)) : '';
       };
-      m.addEventListener('change', (ev) => { if (ev.target.closest('#pay-postes')) recalculer(); });
+      m.addEventListener('change', (ev) => { if (ev.target.closest('#pay-postes')) recalculer(true); });
       $('#pay-eleve', m).addEventListener('change', (ev) => { const b = $('#pay-postes'); if (b) b.innerHTML = postesHtml(ev.target.value); preselect(ev.target.value); recalculer(); });
       $('#pay-facture', m).addEventListener('change', fillReste);
       if (isNew && p.eleveId) { preselect(p.eleveId); recalculer(); }
