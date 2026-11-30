@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · plus de colonne en pointillés : bande libre à droite des leçons (comme Google Agenda)';
+const APP_VERSION = '2026-11-30 · Paiements depuis le planning : ouvre le compte de l’élève choisi';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -457,7 +457,12 @@ function go(view, opts = {}) {
 }
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-view]');
-  if (b) go(b.dataset.view, b.dataset.view === 'eleves' ? { eleveOuvert: null } : {});
+  if (!b) return;
+  // depuis le planning, avec un élève choisi à gauche : « Paiements » ouvre directement son compte
+  if (b.dataset.view === 'paiements' && UI.view === 'planning' && !estMoniteur() && UI.eleveSel && byId('eleves', UI.eleveSel)) {
+    return go('eleves', { eleveOuvert: UI.eleveSel, ongletFiche: 'compte', retourPlanning: true });
+  }
+  go(b.dataset.view, b.dataset.view === 'eleves' ? { eleveOuvert: null } : {});
 });
 
 function majMenu() {
