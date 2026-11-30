@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · photo RdvPermis : noms en majuscules, centre dans le titre, CIR./CIRCU';
+const APP_VERSION = '2026-11-30 · photo RdvPermis : centre mieux lu, et « centre pour toutes les lignes »';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1557,8 +1557,18 @@ function analyserImport(texte) {
     const brut = lignes[i].split(/\s{2,}|\t|\|/).map((c) => c.trim()).find((c) => norm(c).includes(t.split(' ')[0]));
     return (brut && norm(brut).length <= t.length + 4 ? brut : t.toUpperCase()).trim();
   };
-  const TITRE = /^\s*([A-ZÀ-Ý][A-ZÀ-Ý'’ -]*?[A-ZÀ-Ý])\s+(?:A|A1|A2|AM|B|BE|C|CE)\s+(CIRCU\w*|CIRC\w*|CIR|HC|HORS\w*|PLAT\w*)\b/;
-  const titreAuDessus = (i) => { for (let j = i; j >= 0 && j >= i - 40; j--) { const m = lignes[j].match(TITRE); if (m) return { lieu: m[1].trim(), type: trouverEpreuve(m[2]) }; } return null; };
+  // titre de tableau RdvPermis : « TREMBLAY A CIRCU 32 », même mal lu (« | Tremblay À CIRCU 32 », « TREMBLAY 4 CIRCU »…)
+  const BRUIT = /^(mes|examens?|programmes?|groupe|de|permis|date|a|b|ce|le|la|les|centre|d|du)$/;
+  const lireTitre = (ligne) => {
+    const n = norm(ligne).replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
+    const m = n.match(/([a-z][a-z' -]*?[a-z])\s+(?:a|a1|a2|am|4|b|be|c|ce)\s+(circu\w*|circ\w*|cir|hc|hors\w*|plat\w*)\b/)
+      || n.match(/([a-z][a-z' -]*?[a-z])\s+(?:a2?|am)?(circu\w*|hors\s+circ\w*|plat\w*)\s*\d{1,3}\b/);
+    if (!m) return null;
+    const mots = m[1].split(' ').filter((w) => w && !BRUIT.test(w));
+    if (!mots.length || /inspecteur|candidat|dossier/.test(m[1])) return null;
+    return { lieu: mots.slice(-4).join(' ').toUpperCase(), type: trouverEpreuve(m[2]) };
+  };
+  const titreAuDessus = (i) => { for (let j = i; j >= 0 && j >= i - 40; j--) { const t = lireTitre(lignes[j]); if (t) return t; } return null; };
   const rows = [];
   for (const e of DB.eleves.filter((x) => x.statut !== 'abandon')) {
     const nom = norm(e.nom).replace(/[-‐–]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1697,6 +1707,7 @@ function openImportApercu() {
       ${importRows.length ? `<p class="small muted">${importRows.length} élève(s) trouvé(s). Corrigez si besoin, puis validez.</p>`
         : '<div class="alert warn">Aucun élève reconnu dans le texte. Vérifiez que les élèves existent dans l\'appli, ou ajoutez les lignes à la main.</div>'}
       <div class="row" style="margin-bottom:10px">
+        <label class="small" style="display:flex;align-items:center;gap:6px"><strong>Centre d'examen pour toutes les lignes :</strong><input id="imp-centre-tous" placeholder="ex : TREMBLAY" style="width:180px" value="${esc(importRows.length && importRows.every((r) => r.lieu === importRows[0].lieu) ? importRows[0].lieu || '' : '')}"><button type="button" class="btn small" data-action="impCentreTous">Appliquer</button></label>
         <span class="small"><strong>Moniteur accompagnateur :</strong></span>
         <select id="imp-mon" style="width:auto">${DB.moniteurs.map((m) => `<option value="${m.id}" ${UI.importMon === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select>
       </div>
@@ -3435,6 +3446,13 @@ const ACTIONS = {
   },
   importRetour() { openImport(); },
   impEdit(d, el) { importRows[+d.i][d.k] = el.value; },
+  impCentreTous() {
+    const v = ($('#imp-centre-tous').value || '').trim(); if (!v) return;
+    $$('.modal [data-on-change=impEdit]').forEach((el) => { const r = importRows[+el.dataset.i]; if (r) r[el.dataset.k] = el.value; });
+    UI.importMon = $('#imp-mon').value;
+    importRows.forEach((r) => { r.lieu = v; }); importInconnus.forEach((x) => { x.lieu = v; });
+    openImportApercu(); toast(`Centre « ${v} » mis sur toutes les lignes`);
+  },
   impDel(d) { UI.importMon = $('#imp-mon').value; importRows.splice(+d.i, 1); openImportApercu(); },
   impAdd() {
     UI.importMon = $('#imp-mon').value;
