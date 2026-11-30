@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · colonne de gauche toujours affichée (élèves à planifier)';
+const APP_VERSION = '2026-11-30 · vue jour : une case par élève, côte à côte';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -658,9 +658,10 @@ function agendaGrid(cols) {
   // en vue jour comme en vue semaine (cases plus étroites, noms coupés sur plusieurs lignes)
   // vue jour sur un écran assez large : une case par élève, côte à côte ;
   // vue semaine : une ligne par élève dans la leçon (comme AGX), plus lisible quand les colonnes sont étroites
-  const coteACote = ''; // une ligne par élève dans la leçon, en vue jour comme en vue semaine (comme AGX)
-  const lignes = window.innerWidth >= 700; // grand écran : lignes aux couleurs des auto-écoles
-  const ajoutADroite = lignes && !groupes && cols.length <= 3; // vue jour : colonne « + » à droite pour ajouter un élève sur un créneau
+  // vue jour (grand écran) : une case par élève, côte à côte ; vue semaine : une ligne par élève
+  const coteACote = window.innerWidth >= 700 && !groupes && cols.length <= 3 ? 'large' : '';
+  const lignes = window.innerWidth >= 700 && !coteACote;
+  const ajoutADroite = false; // la colonne « + » est déjà dans les cases côte à côte
   // vue semaine « tous les moniteurs » : un moniteur sans leçon ce jour-là garde une fine colonne,
   // les autres se partagent la place selon le nombre d'élèves de leurs leçons
   const poids = cols.map((c) => {
