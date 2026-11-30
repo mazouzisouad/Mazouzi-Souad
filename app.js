@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · bouton « 🎓 Nouvel examen » en haut du planning';
+const APP_VERSION = '2026-11-30 · importer des examens depuis une photo RdvPermis';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1520,6 +1520,24 @@ function analyserImport(texte) {
 let importRows = [];
 let importTexte = '';
 
+// Lire le texte d'une photo (OCR, sur l'appareil : l'image n'est envoyée nulle part)
+function chargerScript(src) {
+  return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('chargement impossible')); document.head.appendChild(sc); });
+}
+async function lireTexteImage(fichier, progression) {
+  if (!window.Tesseract) await chargerScript('vendor/tesseract/tesseract.min.js');
+  const base = new URL('vendor/tesseract/', location.href).href;
+  const worker = await Tesseract.createWorker('fra', 1, {
+    workerPath: base + 'worker.min.js', corePath: base, langPath: base, gzip: true,
+    logger: (m) => { if (m.status === 'recognizing text' && progression) progression(Math.round((m.progress || 0) * 100)); },
+  });
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '1' }); // tableaux : une ligne = un élève
+    const { data } = await worker.recognize(fichier);
+    return data.text || '';
+  } finally { await worker.terminate(); }
+}
+
 function openImport() {
   openModal({
     title: '📥 Importer des dates d\'examen',
@@ -1530,10 +1548,33 @@ function openImport() {
         L'appli retrouve les élèves de vos agences, la date, l'heure, l'épreuve (plateau / circulation) et le centre d'examen.
         Vous pourrez tout vérifier avant l'ajout au planning.
       </div>
-      <textarea id="imp-texte" style="min-height:220px" placeholder="Collez ici le texte de l'e-mail ou de la liste…">${esc(importTexte)}</textarea>`,
+      <div class="imp-photo">
+        <label class="btn primary">📷 Photo ou capture d'écran RdvPermis<input type="file" accept="image/*" id="imp-photo" multiple hidden></label>
+        <span class="small muted">L'appli lit les noms, dates et heures sur l'image (sur votre appareil, rien n'est envoyé).</span>
+      </div>
+      <div id="imp-ocr" class="small" hidden></div>
+      <textarea id="imp-texte" style="min-height:200px" placeholder="… ou collez ici le texte de l'e-mail ou de la liste">${esc(importTexte)}</textarea>`,
     foot: `<button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" data-action="importAnalyser">Analyser</button>`,
-    onMount: () => setTimeout(() => $('#imp-texte')?.focus(), 50),
+    onMount: (m) => {
+      $('#imp-photo', m).addEventListener('change', async (ev) => {
+        const fichiers = [...ev.target.files]; if (!fichiers.length) return;
+        const etat = $('#imp-ocr'); etat.hidden = false;
+        try {
+          for (const [i, f] of fichiers.entries()) {
+            const texte = await lireTexteImage(f, (pct) => { etat.innerHTML = `⏳ Lecture de l'image ${fichiers.length > 1 ? `${i + 1}/${fichiers.length} ` : ''}… ${pct}%`; });
+            const zone = $('#imp-texte'); if (!zone) return;
+            zone.value = (zone.value.trim() ? zone.value.trim() + '\n\n' : '') + texte.trim();
+          }
+          etat.innerHTML = '✅ Image lue. Vérifiez ensuite la liste des élèves trouvés.';
+          ACTIONS.importAnalyser();
+        } catch (err) {
+          etat.innerHTML = `⚠️ Lecture impossible (${esc(err.message || err)}). Vous pouvez copier le texte de la photo (appui long sur la photo sur iPhone) et le coller ici.`;
+        }
+        ev.target.value = '';
+      });
+      setTimeout(() => $('#imp-texte')?.focus(), 50);
+    },
   });
 }
 

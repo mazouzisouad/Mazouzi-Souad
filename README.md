@@ -225,3 +225,6 @@ En changeant un prix, l'appli propose de mettre à jour les élèves qui ont dé
 **✅ Tout payé** (un appui). Sinon, taper ce qu'il a déjà payé (total dans AGX) puis **Entrée** : on passe tout seul
 à l'élève suivant. Chaque élève a au plus un paiement « Reprise AGX » : retaper un montant le remplace, 0 l'efface.
 Conseil : importer d'abord l'historique des leçons (Google Agenda), pour que « Doit à ce jour » soit complet.
+
+### Lecture des photos (examens RdvPermis)
+Le bouton « 📷 Photo ou capture d'écran RdvPermis » lit le texte de l'image directement dans le navigateur (OCR avec [Tesseract.js](https://github.com/naptha/tesseract.js), Apache-2.0, fichiers dans `vendor/tesseract/`). Aucune image n'est envoyée sur Internet.

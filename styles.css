@@ -1324,3 +1324,6 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .cl-pay b { color: #15803d; }
 
 .cl-sep { width: 3px; height: 22px; border-radius: 2px; background: #0f172a; margin: -1px 3px; align-self: center; }
+
+.imp-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+#imp-ocr { margin-bottom: 8px; padding: 6px 10px; background: #f1f5f9; border-radius: 10px; }
