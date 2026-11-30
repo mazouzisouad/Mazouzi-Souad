@@ -192,6 +192,7 @@ function blocCompte(eid) {
       <div class="cl-legende"><span><i class="payee"></i>payées</span>${c.heuresNonPayees > 0.01 ? `<span><i class="nonpayee"></i>pas payées (${fmtH(c.heuresNonPayees)})</span>` : ''}${c.heuresPossibles > 0.01 ? `<span><i class="credit"></i>payées, à poser (${fmtH(c.heuresPossibles)})</span>` : ''}${cases.includes('"libre"') ? '<span><i class="libre"></i>restant au forfait</span>' : ''}${cases.includes('"hors"') ? '<span><i class="hors"></i>au-delà du forfait</span>' : ''}</div>
     </div>
 
+    ${!forfaitBase(e) ? `<button type="button" class="cl-sans-forfait" data-action="choisirForfait" data-id="${eid}">📦 <b>Aucun forfait</b> : ses heures sont comptées à l'heure. <u>Choisir son forfait</u> (ex. Forfait A2 20h)</button>` : ''}
     <div class="cl-chips">
       ${base ? chip('📦', esc(base.libelle || 'Forfait'), Number(base.prix) || 0) : chip('🏍️', `Leçons à l'heure (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
       ${f && f.ajouts ? f.ajouts.map((a) => chip('➕', esc(a.libelle), Number(a.prix) || 0, `<button class="cl-x" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">✕</button>`)).join('') : ''}
@@ -204,7 +205,7 @@ function blocCompte(eid) {
     <div class="cl-actions">
       <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser</button>
       <button class="btn" data-action="ajouterHeures" data-id="${eid}">➕ Ajouter des heures</button>
-      <button class="btn" data-action="choisirForfait" data-id="${eid}">${forfaitBase(e) ? '✏️ Forfait' : '📦 Choisir un forfait'}</button>
+      <button class="btn ${forfaitBase(e) ? '' : 'cl-forfait-manque'}" data-action="choisirForfait" data-id="${eid}">${forfaitBase(e) ? '✏️ Forfait' : '📦 Choisir son forfait'}</button>
     </div>
   </div>`;
 }

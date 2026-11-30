@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · « Exam circulation » écrit en entier quand il y a la place';
+const APP_VERSION = '2026-11-30 · compte : « Choisir son forfait » bien visible';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

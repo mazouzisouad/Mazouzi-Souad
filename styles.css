@@ -1365,3 +1365,6 @@ main.pleine-largeur { max-width: none; }
 .agenda:not(.groupes) .ag-type { white-space: normal; overflow: visible; flex-wrap: wrap; }
 .agenda:not(.groupes) .ag-type > span:not(.resume-mode) { overflow: visible; text-overflow: clip; white-space: normal; }
 .agenda:not(.groupes) .ag-type .ag-nomtype { display: inline; white-space: nowrap; }
+
+.cl-sans-forfait { display: block; width: 100%; text-align: left; border: 2px dashed #f59e0b; background: #fffbeb; color: #78350f; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.cl-forfait-manque { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; font-weight: 700; }
