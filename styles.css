@@ -1113,3 +1113,10 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .agenda.lignes:not(.groupes):not(.serre) .ag-el { font-size: 12px; line-height: 1.25; padding: 1px 6px; }
 .agenda.lignes .ag-els { gap: 1px; margin-top: 3px; }
 .agenda.lignes .ag-bloc { padding-top: 4px; padding-bottom: 3px; }
+
+/* Colonne de gauche toujours là sur grand écran : la recherche de la barre n'est plus utile */
+@media (min-width: 900px) { .pl-eleve-barre { display: none; } }
+.pa-recherche input { width: 100%; border-radius: 999px; }
+.pa-recherche .pl-res { width: 100%; }
+.pa-lecon .pa-date .dot { margin-right: 5px; }
+.txt-ok { color: var(--ok); font-weight: 600; }

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · une ligne par élève aussi en vue jour (comme AGX)';
+const APP_VERSION = '2026-11-30 · colonne de gauche toujours affichée (élèves à planifier)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -551,7 +551,7 @@ function viewPlanning() {
       <input type="date" value="${UI.date}" data-on-change="navPick" aria-label="Date">
       <button class="btn" data-action="navNext" aria-label="Suivant">▶</button></div>
     <button class="btn" data-action="navToday">Aujourd'hui</button>
-    ${moni ? '' : `<div class="pl-eleve"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
+    ${moni ? '' : `<div class="pl-eleve pl-eleve-barre"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
     <div class="spacer"></div>
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
@@ -567,7 +567,11 @@ function viewPlanning() {
   ${(() => {
     const grille = cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`;
     const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
-    if (!e) { UI.eleveSel = null; return grille; }
+    if (!e) {
+      UI.eleveSel = null;
+      if (moni || window.innerWidth < 900) return grille; // téléphone : la colonne seulement quand un élève est choisi
+      return `<div class="pl-avec-eleve"><aside class="pl-aside">${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
+    }
     return `<div class="pl-avec-eleve"><aside class="pl-aside">${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
   })()}
   <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
@@ -602,6 +606,25 @@ function panneauEleve(e, du, nbJours) {
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
     <div class="row" style="margin-top:10px;gap:6px"><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
+}
+
+// Colonne de gauche sans élève choisi : recherche + élèves à planifier
+function panneauSansEleve() {
+  const auj = todayISO();
+  const aVenir = new Set();
+  for (const x of DB.seances) if (x.date >= auj) x.eleves.forEach((q) => aVenir.add(q.eleveId));
+  const aPlanifier = DB.eleves.filter((e) => e.statut === 'en_cours' && !aVenir.has(e.id))
+    .map((e) => ({ e, h: compteEleve(e.id).heuresPossibles || 0 }))
+    .sort((a, b) => (b.h - a.h) || triNom(a.e, b.e)).slice(0, 12);
+  return `
+    <div class="lbl" style="margin:0">👤 Choisir un élève</div>
+    <div class="pl-eleve pa-recherche"><input placeholder="Tapez son nom…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>
+    <div class="pa-conseil">Choisissez un élève : ses leçons ressortent dans le planning, et une case vide lui place une leçon.</div>
+    <div class="lbl" style="margin:10px 0 4px">À planifier <span class="muted small" style="text-transform:none;letter-spacing:0">(aucune leçon prévue)</span></div>
+    ${aPlanifier.length ? aPlanifier.map(({ e, h }) => `<button class="pa-lecon" data-action="plChoisirEleve" data-id="${e.id}">
+        <span class="pa-date"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span>${esc(eleveNom(e))}</span>
+        <span class="small ${h > 0.01 ? 'txt-ok' : 'muted'}">${h > 0.01 ? `${fmtH(h)} payée${h > 1 ? 's' : ''} à poser` : esc(agenceDe(e)?.nom || '')}</span></button>`).join('')
+      : '<p class="small muted" style="margin:0">Tous les élèves en cours ont une leçon prévue 👍</p>'}`;
 }
 
 // (ancien bandeau, gardé pour compatibilité)
@@ -2623,7 +2646,7 @@ const ACTIONS = {
   searchEleve() { renderResults(); },
   plChercheEleve(d, el) {
     const q = nrmTxt(el.value);
-    const box = $('#pl-res'); if (!box) return;
+    const box = el.parentElement.querySelector('.pl-res'); if (!box) return;
     if (!q) { box.innerHTML = ''; return; }
     const liste = DB.eleves.filter((e) => nrmTxt(`${e.nom} ${e.prenom} ${e.prenom} ${e.nom}`).includes(q)).sort(triNom).slice(0, 8);
     box.innerHTML = liste.map((e) => `<button class="result" data-action="plChoisirEleve" data-id="${e.id}"><span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)} <span class="muted small">${esc(agenceDe(e)?.nom || '')}</span></button>`).join('') || '<div class="muted small" style="padding:6px">Aucun élève</div>';
