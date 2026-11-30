@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · bouton « Nouvel examen » retiré';
+const APP_VERSION = '2026-11-30 · lecture des photos RdvPermis améliorée (centre, épreuve, noms, dates, heures)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1436,6 +1436,15 @@ document.addEventListener('click', (e) => { if (GLISSE.ignorerClic && e.target.c
    --------------------------------------------------------------------- */
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const MOIS = { janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12 };
+const MOIS_COURT = { janv: 1, jan: 1, fevr: 2, fev: 2, mars: 3, mar: 3, avr: 4, mai: 5, juin: 6, juil: 7, aout: 8, sept: 9, sep: 9, oct: 10, nov: 11, dec: 12 };
+// Texte lu sur une photo : corrige les confusions classiques (O/0, l/1…) dans les nombres
+function nettoyerOcr(t) {
+  return String(t || '')
+    .replace(/(?<=\d)[oO](?=\d|h|\b)/g, '0').replace(/(?<=\b|h)[oO](?=\d)/g, '0')
+    .replace(/(?<=\d)[lI|](?=\d)/g, '1')
+    .replace(/(\d)\s*[hH]\s*(\d{2})\b/g, '$1h$2')
+    .replace(/[‘’`´]/g, "'");
+}
 
 function trouverDate(t) {
   const n = norm(t);
@@ -1445,7 +1454,17 @@ function trouverDate(t) {
   if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
   m = n.match(/\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(\d{4})\b/);
   if (m) return `${m[3]}-${pad(MOIS[m[2]])}-${pad(m[1])}`;
+  // « 15 déc. 2026 », « lun. 15 dec »
+  m = n.match(/\b(\d{1,2})(?:er)?\s+(janv|jan|fevr|fev|mars|mar|avr|mai|juin|juil|aout|sept|sep|oct|nov|dec)\.?\s*(\d{4})?\b/);
+  if (m) return `${m[3] || anneeProche(MOIS_COURT[m[2]], +m[1])}-${pad(MOIS_COURT[m[2]])}-${pad(m[1])}`;
+  // « 15/12 » sans l'année : la prochaine fois que ce jour arrive
+  m = n.match(/\b(\d{1,2})[\/.](\d{1,2})\b(?![\/.]\d)/);
+  if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return `${anneeProche(+m[2], +m[1])}-${pad(m[2])}-${pad(m[1])}`;
   return null;
+}
+function anneeProche(mois, jour) {
+  const auj = todayISO(), a = +auj.slice(0, 4);
+  return `${a}-${pad(mois)}-${pad(jour)}` >= addDays(auj, -30) ? a : a + 1;
 }
 function trouverHeure(t) {
   const m = norm(t).match(/\b([01]?\d|2[0-3])\s*(?:h|:)\s*([0-5]\d)?(?!\s*(?:min|mn))/);
@@ -1453,8 +1472,8 @@ function trouverHeure(t) {
 }
 function trouverEpreuve(t) {
   const n = norm(t);
-  if (/hors[\s-]+circulation|plateau|\bhc\b/.test(n)) return 'exam_plateau';
-  if (/circulation|\bcirc\b/.test(n)) return 'exam_circulation';
+  if (/hors[\s-]+circ|plateau|\bhc\b|\bpl\b|maniabilite/.test(n)) return 'exam_plateau';
+  if (/circulation|\bcirc\b|\bcir\b|en circ/.test(n)) return 'exam_circulation';
   return null;
 }
 function trouverCentre(t) {
@@ -1462,8 +1481,15 @@ function trouverCentre(t) {
     const m = ligne.match(/(?:centre(?:\s+d['’]examen)?|site(?:\s+d['’]examen)?|lieu(?:\s+d['’]examen)?)\s*:\s*(.+)/i);
     if (m && m[1].trim()) return m[1].trim();
   }
-  for (const ligne of String(t).split('\n')) if (/centre d['’]examen/i.test(ligne)) return ligne.trim();
-  return null;
+  for (const ligne of String(t).split('\n')) {
+    if (!/centre d['’]examen/i.test(ligne) || /epreuve|prenom|\bnom\b|heure/i.test(norm(ligne))) continue;
+    const reste = ligne.replace(/.*centre d['’]examen\s*(de|d'|du)?\s*/i, '').trim();
+    if (reste.length > 2) return reste;
+  }
+  // un centre déjà connu (examens passés) écrit quelque part
+  const n = norm(t);
+  const connus = [...new Set(DB.seances.filter((x) => isExam(x.type) && x.lieu).map((x) => x.lieu.trim()))];
+  return connus.find((c) => c.length > 3 && n.includes(norm(c))) || null;
 }
 // Cherche une valeur dans la ligne de l'élève, puis de plus en plus loin autour.
 function chercherAutour(lignes, i, fn, rayon = 8) {
@@ -1479,6 +1505,24 @@ function chercherAutour(lignes, i, fn, rayon = 8) {
   return null;
 }
 function analyserImport(texte) {
+  if (texte.includes(OCR_SEP.trim())) { // photo lue deux fois : la 1re lecture d'abord, la 2e ne fait que compléter
+    const parts = texte.split(OCR_SEP.trim());
+    let rows = [], inconnus = [];
+    parts.forEach((t, k) => {
+      const r = analyserImport(t);
+      for (const x of r) {
+        const deja = rows.find((y) => y.eleveId === x.eleveId);
+        if (!deja) rows.push(x);
+        else for (const c of ['lieu', 'date']) if (!deja[c] && x[c]) deja[c] = x[c]; // une autre lecture complète ce qui manque
+      }
+      for (const x of importInconnus) if (!inconnus.some((y) => y.cle === x.cle)) inconnus.push(x);
+    });
+    // même date, même heure, même épreuve : c'est le même examen, donc le même centre
+    for (const r of rows) if (!r.lieu) r.lieu = rows.find((y) => y.lieu && y.date === r.date && y.debut === r.debut && y.type === r.type)?.lieu || '';
+    importInconnus = inconnus.filter((x) => !rows.some((r) => norm(eleveNom(byId('eleves', r.eleveId))).split(' ').every((m) => x.cle.includes(m))));
+    return rows;
+  }
+  texte = nettoyerOcr(texte);
   const lignes = texte.split(/\r?\n/);
   const lignesN = lignes.map(norm);
   const global = { date: trouverDate(texte), heure: trouverHeure(texte), type: trouverEpreuve(texte), lieu: trouverCentre(texte) };
@@ -1496,7 +1540,23 @@ function analyserImport(texte) {
     const cells = lignes[i].split(SEP).map((c) => c.trim());
     return cells.length > colCentre && cells[colCentre] ? cells[colCentre] : null;
   };
-  const mot = (txt, w) => w && new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(txt);
+  const motExact = (txt, w) => w && new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(txt);
+  // tolère 1 lettre fausse (2 pour les noms longs) : la photo peut lire « BERNAPD » pour « BERNARD »
+  const distance = (a, b) => { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const mots = (txt) => txt.split(/[^a-z]+/).filter((x) => x.length > 1);
+  const mot = (txt, w) => { if (!w) return false; if (motExact(txt, w)) return true; if (w.length < 5) return false; const tol = w.length >= 8 ? 2 : 1; return w.split(/\s+/).every((p) => p.length < 3 || mots(txt).some((x) => distance(x, p) <= (p.length >= 8 ? tol : 1))); };
+  const centreLigne = (i, nomsAEnlever) => {
+    let t = ' ' + norm(lignes[i]) + ' ';
+    t = t.replace(/\b\d{1,4}[\/.-]\d{1,2}([\/.-]\d{2,4})?\b/g, ' ').replace(/\b\d{1,2}\s*(h|:)\s*\d{0,2}\b/g, ' ')
+      .replace(/hors[\s-]+circulation|circulation|plateau|\bhc\b|\bcirc\b|\bcategorie\b|\ba2\b|\ba1\b|\bam\b|\b\d{6,}\b/g, ' ');
+    for (const w of nomsAEnlever) if (w) t = t.replace(new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), ' ');
+    t = t.replace(/[|;,()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length < 3 || /^(date|heure|nom|prenom|epreuve|centre)/.test(t)) return null;
+    // on reprend l'écriture d'origine (majuscules, accents)
+    const brut = lignes[i].split(/\s{2,}|\t|\|/).map((c) => c.trim()).find((c) => norm(c).includes(t.split(' ')[0]));
+    return (brut && norm(brut).length <= t.length + 4 ? brut : t.toUpperCase()).trim();
+  };
   const rows = [];
   for (const e of DB.eleves.filter((x) => x.statut !== 'abandon')) {
     const nom = norm(e.nom).trim();
@@ -1506,25 +1566,59 @@ function analyserImport(texte) {
       const ok = (mot(ln, nom) && mot(ln, prenom)) || (mot(ln, nom) && mot(lignesN[i + 1] || '', prenom));
       if (!ok) return;
       rows.push({
+        ligne: i,
         eleveId: e.id,
         type: chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau',
         date: chercherAutour(lignes, i, trouverDate) || global.date || '',
         debut: chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00',
-        lieu: centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '',
+        lieu: centreLigne(i, [nom, prenom]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '',
       });
     });
   }
   // dédoublonne (même élève, même épreuve, même date)
   const vus = new Set();
-  return rows.filter((r) => { const k = `${r.eleveId}|${r.type}|${r.date}`; if (vus.has(k)) return false; vus.add(k); return true; });
+  const out = rows.filter((r) => { const k = `${r.eleveId}|${r.type}|${r.date}`; if (vus.has(k)) return false; vus.add(k); return true; });
+  // lignes qui ressemblent à « NOM Prénom » mais qui ne sont pas des élèves de l'appli : proposées à la création
+  const reconnues = new Set(rows.map((r) => r.ligne));
+  const exclus = /^(nom|prenom|date|heure|centre|epreuve|categorie|candidat|rdvpermis|reservation|numero|neph|lieu|site|total|permis|examen|circulation|plateau|hors|les|des)$/;
+  importInconnus = [];
+  lignes.forEach((l, i) => {
+    if (reconnues.has(i)) return;
+    // « NOM Prénom » : un mot en majuscules suivi d'un mot avec une majuscule (on saute « VILLEMOMBLE Hors… »)
+    const m = [...l.matchAll(/\b([A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,}(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,})*)\s+([A-ZÀ-Ý][a-zà-ÿ'’-]{1,}(?:[\s-]+[A-ZÀ-Ý][a-zà-ÿ'’-]{1,})*)/g)]
+      .map((x) => { const nomMots = x[1].trim().split(/\s+/); return [x[0], nomMots[nomMots.length - 1], x[2]]; }) // « VILLEMOMBLE DUPUIS Karima » → DUPUIS
+      .find((x) => !exclus.test(norm(x[1]).split(' ')[0]) && !exclus.test(norm(x[2]).split(' ')[0]) && !/^(hors|circulation|plateau|categorie|epreuve)$/.test(norm(x[2]).split(/[\s-]/)[0]));
+    if (!m) return;
+    const cle = norm(m[1] + ' ' + m[2]);
+    if (importInconnus.some((x) => x.cle === cle)) return;
+    importInconnus.push({ cle, nom: m[1].trim(), prenom: m[2].trim(), type: chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau', date: chercherAutour(lignes, i, trouverDate) || global.date || '', debut: chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00', lieu: centreLigne(i, [norm(m[1]), norm(m[2])]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '' });
+  });
+  return out;
 }
 
 let importRows = [];
+let importInconnus = [];
 let importTexte = '';
 
 // Lire le texte d'une photo (OCR, sur l'appareil : l'image n'est envoyée nulle part)
 function chargerScript(src) {
   return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => ko(new Error('chargement impossible')); document.head.appendChild(sc); });
+}
+// Photo agrandie, en gris, plus contrastée : beaucoup plus facile à lire
+const OCR_SEP = '\n——— 2e lecture ———\n';
+async function preparerImage(fichier) {
+  try {
+    const bmp = await createImageBitmap(fichier);
+    const k = Math.min(3, Math.max(1, 2400 / Math.max(bmp.width, bmp.height)));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    let somme = 0; for (let i = 0; i < d.length; i += 4) somme += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const moy = somme / (d.length / 4);
+    for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; const v = Math.max(0, Math.min(255, (y - moy) * 1.3 + 165)); d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(img, 0, 0);
+    return c;
+  } catch (e) { return fichier; }
 }
 async function lireTexteImage(fichier, progression) {
   if (!window.Tesseract) await chargerScript('vendor/tesseract/tesseract.min.js');
@@ -1534,9 +1628,14 @@ async function lireTexteImage(fichier, progression) {
     logger: (m) => { if (m.status === 'recognizing text' && progression) progression(Math.round((m.progress || 0) * 100)); },
   });
   try {
-    await worker.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '1' }); // tableaux : une ligne = un élève
-    const { data } = await worker.recognize(fichier);
-    return data.text || '';
+    // plusieurs lectures (photo telle quelle, photo nettoyée, autre découpage) : la 1re compte, les autres complètent
+    const nette = await preparerImage(fichier);
+    const textes = [];
+    for (const [img, psm] of [[fichier, '4'], [nette, '4'], [nette, '3'], [fichier, '3']]) {
+      await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' });
+      textes.push((await worker.recognize(img)).data.text || '');
+    }
+    return textes.join(OCR_SEP);
   } finally { await worker.terminate(); }
 }
 
@@ -1605,7 +1704,8 @@ function openImportApercu() {
           <td><button class="btn small ghost" data-action="impDel" data-i="${i}">✕</button></td>
         </tr>`).join('')}</tbody>
       </table></div>
-      <button class="btn small" style="margin-top:8px" data-action="impAdd">+ Ajouter une ligne</button>`,
+      <button class="btn small" style="margin-top:8px" data-action="impAdd">+ Ajouter une ligne</button>
+      ${importInconnus.length ? `<div class="imp-inconnus"><div class="lbl" style="margin:12px 0 4px">Noms lus, pas encore dans l'appli</div>${importInconnus.map((x, i) => `<div class="imp-inconnu"><span><b>${esc(x.nom)}</b> ${esc(x.prenom)} <span class="muted small">${x.type === 'exam_circulation' ? 'circulation' : 'plateau'}${x.date ? ' · ' + fmtDate(x.date) : ''} ${esc(x.debut || '')}</span></span><button class="btn small" data-action="impCreer" data-i="${i}">+ Créer l'élève et l'ajouter</button></div>`).join('')}</div>` : ''}`,
     foot: `<div class="left"><button class="btn" data-action="importRetour">◀ Modifier le texte</button></div>
       <button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" data-action="importValider">Ajouter au planning</button>`,
@@ -3308,6 +3408,16 @@ const ACTIONS = {
   },
   ongletEleves(d) { UI.ongletEleves = d.o; render(); },
   importExamens() { if (!DB.moniteurs.length) return toast('Ajoutez d\'abord un moniteur', true); openImport(); },
+  impCreer(d) {
+    const x = importInconnus[+d.i]; if (!x) return;
+    $$('.modal [data-on-change=impEdit]').forEach((el) => { const r = importRows[+el.dataset.i]; if (r) r[el.dataset.k] = el.value; });
+    const cap = (t) => t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+    const e = { id: uid(), nom: cap(x.nom), prenom: cap(x.prenom), agenceId: DB.agences[0]?.id, formation: 'A2', statut: 'en_cours', inscription: todayISO() };
+    DB.eleves.push(e); save();
+    importRows.push({ eleveId: e.id, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
+    importInconnus.splice(+d.i, 1);
+    openImportApercu(); toast(`${eleveNom(e)} créé (auto-école : ${agenceDe(e)?.nom || '—'}, à corriger sur sa fiche si besoin)`);
+  },
   importAnalyser() {
     importTexte = $('#imp-texte').value;
     if (!importTexte.trim()) return toast('Collez d\'abord le texte', true);
