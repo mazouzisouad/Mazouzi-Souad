@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · choix du forfait : la formation passerelle apparaît aussi';
+const APP_VERSION = '2026-11-30 · encaisser : on coche ce que l’élève paie (évaluation, heures, frais…)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2196,7 +2196,7 @@ function paiementsTable(list, withEleve = true) {
       <tr class="clickable" data-action="editPaiement" data-id="${p.id}">
         <td>${fmtDate(p.date)}</td>
         ${withEleve ? `<td>${esc(eleveNom(byId('eleves', p.eleveId)))}</td>` : ''}
-        <td>${esc(p.mode)}${p.reference ? ` <span class="muted small">${esc(p.reference)}</span>` : ''}</td>
+        <td>${esc(p.mode)}${p.reference ? ` <span class="muted small">${esc(p.reference)}</span>` : ''}${p.pour ? `<div class="small muted">pour : ${esc(p.pour)}</div>` : ''}</td>
         <td class="num"><strong>${eur(p.montant)}</strong></td>
       </tr>`).join('')}</tbody></table></div>`;
 }
@@ -2425,8 +2425,15 @@ async function saveFacture() {
 /* ---------------------------------------------------------------------
    Paiements
    --------------------------------------------------------------------- */
-function openPaiement(p) {
+function openPaiement(p, avecPostes) {
   const isNew = !p.id;
+  // choisir ce que l'élève paie (évaluation, heures, frais…) : le montant se calcule tout seul
+  const postesHtml = (eid) => {
+    const postes = eid ? postesAEncaisser(eid) : [];
+    if (!postes.length) return '';
+    const coches = avecPostes ? new Set(postes.filter((x) => x.k !== 'forfait').map((x) => x.k)) : new Set();
+    return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${postes.map((x) => `<label class="pay-poste"><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="${x.m}" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}" ${coches.has(x.k) ? 'checked' : ''}><span>${esc(x.lib)}</span><b>${eur(x.m)}</b></label>`).join('')}</div>`;
+  };
   const facturesDe = (eid) => DB.factures.filter((f) => f.eleveId === eid);
   const premiereDue = (eid) => facturesDe(eid).filter((f) => factureStatut(f).key !== 'ok').sort((a, b) => a.date.localeCompare(b.date))[0];
   const optsFactures = (eid, sel) => `<option value="">— Aucune (acompte) —</option>` + facturesDe(eid).map((f) => {
@@ -2438,6 +2445,7 @@ function openPaiement(p) {
     title: isNew ? 'Encaisser un paiement' : 'Paiement',
     body: `
     <form id="paiement-form" class="form-grid" onsubmit="return false">
+      ${isNew ? `<div class="field full" id="pay-postes">${postesHtml(p.eleveId)}</div>` : ''}
       <label class="field full"><span>Élève *</span>
         <select name="eleveId" id="pay-eleve" required>
           <option value="">— Choisir —</option>
@@ -2450,6 +2458,7 @@ function openPaiement(p) {
       <label class="field"><span>Pour la facture</span>
         <select name="factureId" id="pay-facture">${optsFactures(p.eleveId, p.factureId)}</select></label>
       <label class="field full"><span>Référence (n° de chèque…)</span><input name="reference" value="${esc(p.reference || '')}"></label>
+      ${p.pour ? `<div class="field full small muted">Pour : ${esc(p.pour)}</div>` : ''}
     </form>`,
     foot: `
       ${!isNew ? `<div class="left"><button class="btn danger" data-action="deletePaiement" data-id="${p.id}">Supprimer</button></div>` : ''}
@@ -2465,14 +2474,23 @@ function openPaiement(p) {
         const due = premiereDue(eid);
         if (due) { $('#pay-facture').value = due.id; fillReste(); }
       };
-      $('#pay-eleve', m).addEventListener('change', (ev) => preselect(ev.target.value));
+      const recalculer = () => {
+        const cases = $$('#pay-postes input[type=checkbox]');
+        if (!cases.length) return;
+        const choisis = cases.filter((x) => x.checked);
+        $('#pay-montant').value = choisis.length ? round2(choisis.reduce((t, x) => t + Number(x.dataset.m), 0)) : '';
+      };
+      m.addEventListener('change', (ev) => { if (ev.target.closest('#pay-postes')) recalculer(); });
+      $('#pay-eleve', m).addEventListener('change', (ev) => { const b = $('#pay-postes'); if (b) b.innerHTML = postesHtml(ev.target.value); preselect(ev.target.value); recalculer(); });
       $('#pay-facture', m).addEventListener('change', fillReste);
-      if (isNew && p.eleveId) preselect(p.eleveId);
+      if (isNew && p.eleveId) { preselect(p.eleveId); recalculer(); }
       $('#save-paiement', m).addEventListener('click', () => {
         const form = $('#paiement-form');
         if (!form.reportValidity()) return;
         const data = formData(form);
         data.montant = round2(data.montant);
+        const pour = $$('#pay-postes input[type=checkbox]:checked').map((x) => x.dataset.lib);
+        if (pour.length) data.pour = pour.join(', ');
         if (isNew) DB.paiements.push({ id: uid(), ...data });
         else Object.assign(byId('paiements', p.id), data);
         save();

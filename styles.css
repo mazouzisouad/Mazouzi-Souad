@@ -1255,3 +1255,9 @@ tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-t
 .pa-recherche .pl-res .result { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; text-align: left; padding: 6px 8px; }
 .pa-recherche .pl-res .result .dot { grid-row: span 2; }
 .pa-recherche .pl-res .result .muted { grid-column: 2; font-size: 11.5px; }
+
+/* Encaisser : ce que l'élève paie */
+.pay-postes { background: #f8fafc; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 8px 10px; }
+.pay-poste { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; font-size: 14px; border-bottom: 1px dashed #e2e8f0; }
+.pay-poste:last-child { border-bottom: 0; }
+.pay-poste span { flex: 1; } .pay-poste b { white-space: nowrap; }

@@ -118,6 +118,30 @@ function compteEleve(eid, ajout) {
   return res;
 }
 
+// Ce que l'élève doit encore, poste par poste (les paiements couvrent d'abord l'évaluation, puis les examens, les frais, puis les heures)
+function postesAEncaisser(eid) {
+  const c = compteEleve(eid);
+  let paye = c.paye;
+  const prendre = (m) => { const couvert = Math.min(paye, m); paye -= couvert; return round2(m - couvert); };
+  const evaluation = prendre(c.evaluations);
+  const examens = prendre(round2(c.examens - c.evaluations));
+  const autres = prendre(c.autres);
+  const faites = round2(Math.max(0, c.nonPayeFait - c.fraisNonPayes));
+  const prevues = c.nonPayePrevu;
+  const postes = [
+    { k: 'evaluation', lib: '🧭 Évaluation de départ', m: evaluation },
+    { k: 'examens', lib: "🎓 Frais d'examen", m: examens },
+    { k: 'autres', lib: '🧾 Frais (dossier, code…)', m: autres },
+    { k: 'faites', lib: '🏍️ Heures déjà faites, non payées', m: faites },
+    { k: 'prevues', lib: '📅 Heures déjà posées, à venir', m: prevues },
+  ];
+  if (c.forfait) {
+    const reste = round2(Math.max(0, c.reste - postes.reduce((t, p) => t + p.m, 0)));
+    postes.push({ k: 'forfait', lib: `📦 Reste du forfait (heures pas encore posées)`, m: reste });
+  }
+  return postes.filter((p) => p.m > 0.005);
+}
+
 /* ---------- Affichage dans la fiche (onglet Compte) ---------- */
 function blocCompte(eid) {
   const c = compteEleve(eid);
@@ -166,7 +190,7 @@ function blocCompte(eid) {
       ${ligne(c.reste >= 0 ? 'Reste à payer au total' : 'Trop-perçu (à reporter ou rembourser)', Math.abs(c.reste), c.reste > 0.005 ? 'total reste' : 'solde')}
     </div>
     <div class="row" style="margin-top:12px">
-      <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser un règlement${c.montantNonPaye > 0.005 ? ` (${eur(c.montantNonPaye)} pour les heures posées)` : ''}</button>
+      <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser un règlement${c.montantNonPaye > 0.005 ? ` (${eur(c.montantNonPaye)} dû à ce jour)` : ''}</button>
     </div>
   </div>`;
 }
@@ -228,5 +252,5 @@ const COMPTE_ACTIONS = {
     if (!confirm("Retirer le forfait de cet élève ? Les heures seront comptées au tarif horaire.")) return;
     delete byId('eleves', d.id).forfait; save(); closeModal(); render();
   },
-  encaisserCompte(d) { openPaiement({ eleveId: d.id, mode: 'CB', montant: Number(d.montant) > 0 ? round2(d.montant) : '' }); },
+  encaisserCompte(d) { openPaiement({ eleveId: d.id, mode: 'CB', montant: Number(d.montant) > 0 ? round2(d.montant) : '' }, true); },
 };
