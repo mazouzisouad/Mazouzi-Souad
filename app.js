@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · examens : un seul bloc (pas une case par élève)';
+const APP_VERSION = '2026-11-30 · examens en rouge vif sur le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

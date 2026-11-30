@@ -1348,3 +1348,12 @@ main.pleine-largeur { max-width: none; }
 .ag-carte.exam .c-t { color: #b91c1c; font-weight: 800; }
 .ag-carte .c-lieu { font-size: 10.5px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-bloc.ag-cote.exam_plateau, .ag-bloc.ag-cote.exam_circulation { background: none !important; }
+
+/* ---------- Examens : fond rouge vif ---------- */
+.agenda .ag-bloc.exam_plateau, .agenda .ag-bloc.exam_circulation { background: #dc2626 !important; background-image: none !important; color: #fff; border-color: #b91c1c; }
+.agenda .ag-bloc.exam_plateau *, .agenda .ag-bloc.exam_circulation * { color: #fff; }
+.agenda .ag-bloc.exam_plateau .ag-el, .agenda .ag-bloc.exam_circulation .ag-el { background: rgba(255,255,255,.18) !important; color: #fff; }
+.agenda .ag-bloc.exam_plateau .ag-el .ini, .agenda .ag-bloc.exam_circulation .ag-el .ini { background: #fff !important; color: #b91c1c !important; }
+.agenda .ag-bloc.exam_plateau .ag-places span, .agenda .ag-bloc.exam_circulation .ag-places span { background: #fff; }
+.agenda .ag-bloc.exam_plateau .ag-places span.vide, .agenda .ag-bloc.exam_circulation .ag-places span.vide { background: rgba(255,255,255,.35); }
+.agenda .ag-bloc.exam_plateau .fill, .agenda .ag-bloc.exam_circulation .fill { background: rgba(255,255,255,.25); color: #fff; }
