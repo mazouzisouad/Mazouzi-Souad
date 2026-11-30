@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · recherche d’élève à gauche : résultats en entier';
+const APP_VERSION = '2026-11-30 · évaluation comptée à part (hors forfait) dans les heures de l’élève';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -285,11 +285,13 @@ function eleveSeances(eid) {
   return (INDEX_SEANCES.m.get(eid) || []).slice();
 }
 function eleveHeures(eid) {
-  const res = { plateau: 0, circulation: 0, aVenir: 0, aNoter: 0 };
+  const res = { plateau: 0, circulation: 0, aVenir: 0, aNoter: 0, evaluation: 0 };
   const now = todayISO();
   for (const s of eleveSeances(eid)) {
     const p = s.eleves.find((x) => x.eleveId === eid);
     const h = durP(s, p);
+    // l'évaluation de départ n'est pas comprise dans le forfait : comptée à part
+    if (!isExam(s.type) && modeDe(s, eid) === 'evaluation') { if (!['absent', 'excuse'].includes(p.statut)) res.evaluation += h; continue; }
     if (['present', 'valide', 'nonvalide'].includes(p.statut) && !isExam(s.type)) res[baseDe(s.type)] += h;
     else if (p.statut === 'prevu' && s.date >= now) res.aVenir += h;
     else if (p.statut === 'prevu' && !isExam(s.type)) { res[baseDe(s.type)] += h; res.aNoter += h; }
@@ -2015,6 +2017,7 @@ function viewFiche(id) {
     for (const s of eleveSeances(id)) {
       const p = s.eleves.find((x) => x.eleveId === id);
       if (isExam(s.type) || p.statut === 'excuse') continue;
+      if (modeDe(s, id) === 'evaluation') { cumul.set(s.id, { eval: true, h: durP(s, p) }); continue; } // hors forfait : à part
       const h = durP(s, p); total += h; nb += 1;
       cumul.set(s.id, { h, total, nb });
     }
@@ -2024,12 +2027,13 @@ function viewFiche(id) {
         const p = s.eleves.find((x) => x.eleveId === id);
         const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
         return `<tr class="clickable ${p.statut === 'excuse' ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
-          <td>${fmtDate(s.date)}</td><td>${s.debut}–${s.fin}</td>
+          <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
           <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
           <td><span class="badge ${cls}">${statutLabelEleve(s, p)}</span></td>
-          <td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b>` : '<span class="muted">—</span>'}</td>
-          <td class="num">${cumul.has(s.id) ? cumul.get(s.id).nb : '<span class="muted">—</span>'}</td></tr>`;
+          ${cumul.get(s.id)?.eval ? `<td class="num" colspan="2"><span class="muted small" title="Hors forfait : pas comptée dans les heures">hors forfait (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
+            : `<td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b>` : '<span class="muted">—</span>'}</td>
+          <td class="num">${cumul.has(s.id) ? cumul.get(s.id).nb : '<span class="muted">—</span>'}</td></tr>`}`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Aucune leçon. Placez-la depuis le planning.</div>';
   } else if (o === 'compte') {
     const factures = DB.factures.filter((f) => f.eleveId === id).sort((x, y) => y.date.localeCompare(x.date));
@@ -2084,6 +2088,7 @@ function viewFiche(id) {
       <div><span>Plateau</span><strong>${fmtH(h.plateau)}</strong></div>
       <div><span>Circulation</span><strong>${fmtH(h.circulation)}</strong></div>
       <div><span>À venir</span><strong>${fmtH(h.aVenir)}</strong></div>
+      ${h.evaluation ? `<div title="Hors forfait, comptée à part"><span>🧭 Évaluation</span><strong>${fmtH(h.evaluation)}</strong></div>` : ''}
       ${h.aNoter ? `<div title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites"><span>⚠️ Présence à noter</span><strong style="color:var(--warn)">${fmtH(h.aNoter)}</strong></div>` : ''}
       <div><span>Examen plateau</span><strong class="exam-res ${ex.exam_plateau.cls}">${ex.exam_plateau.txt}</strong></div>
       <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
