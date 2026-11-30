@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · colonne de gauche allégée : recherche + élèves avec des heures à poser';
+const APP_VERSION = '2026-11-30 · fiche élève : total des heures et des leçons (comme AGX)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2010,27 +2010,26 @@ function viewFiche(id) {
   if (o === 'lecons') {
     const ss = eleveSeances(id).slice().reverse();
     // heures faites au total après chaque leçon (comme dans AGX), comptées comme dans le compte de l'élève
-    const cumul = new Map(); let total = 0;
+    // comme AGX : total des heures et nombre de leçons, à venir compris ; une leçon annulée (excusé) ne compte pas
+    const cumul = new Map(); let total = 0, nb = 0;
     for (const s of eleveSeances(id)) {
       const p = s.eleves.find((x) => x.eleveId === id);
-      if (isExam(s.type)) continue;
-      // mêmes règles que les heures en haut de la fiche (plateau + circulation) : l'absent ne compte pas
-      const fait = ['present', 'valide', 'nonvalide'].includes(p.statut) || (p.statut === 'prevu' && s.date < todayISO());
-      if (!fait) continue;
-      const h = durP(s, p); total += h;
-      cumul.set(s.id, { h, total });
+      if (isExam(s.type) || p.statut === 'excuse') continue;
+      const h = durP(s, p); total += h; nb += 1;
+      cumul.set(s.id, { h, total, nb });
     }
     contenu = ss.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>Date</th><th>Heure</th><th>Type</th><th>Moniteur</th><th>Présence / résultat</th><th class="num">Heures faites</th></tr></thead>
+      <thead><tr><th>Date</th><th>Heure</th><th>Type</th><th>Moniteur</th><th>Présence / résultat</th><th class="num">Heures</th><th class="num">Leçons</th></tr></thead>
       <tbody>${ss.map((s) => {
         const p = s.eleves.find((x) => x.eleveId === id);
         const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
-        return `<tr class="clickable" data-action="editSeance" data-id="${s.id}">
+        return `<tr class="clickable ${p.statut === 'excuse' ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${s.debut}–${s.fin}</td>
           <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
           <td><span class="badge ${cls}">${statutLabelEleve(s, p)}</span></td>
-          <td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b> <span class="muted small">+${fmtH(cumul.get(s.id).h)}</span>` : '<span class="muted">—</span>'}</td></tr>`;
+          <td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b>` : '<span class="muted">—</span>'}</td>
+          <td class="num">${cumul.has(s.id) ? cumul.get(s.id).nb : '<span class="muted">—</span>'}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Aucune leçon. Placez-la depuis le planning.</div>';
   } else if (o === 'compte') {
     const factures = DB.factures.filter((f) => f.eleveId === id).sort((x, y) => y.date.localeCompare(x.date));

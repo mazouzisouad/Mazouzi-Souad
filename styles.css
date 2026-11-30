@@ -1248,3 +1248,5 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pa-idee .dot { flex: none; }
 .pa-idee-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pa-idee b { color: var(--ok, #16a34a); font-size: 12.5px; }
+
+tr.annulee td:not(:last-child):not(:nth-last-child(2)) { text-decoration: line-through; color: #94a3b8; }
