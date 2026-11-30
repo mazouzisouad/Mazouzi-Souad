@@ -1351,7 +1351,8 @@ function etiqueterTableaux(racine) {
   for (const t of racine.querySelectorAll('.table-wrap table')) {
     const titres = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
     if (!titres.length) continue;
-    for (const tr of t.querySelectorAll('tbody tr')) {
+    for (const tr of t.querySelectorAll('tbody tr:not([data-lbl])')) {
+      tr.setAttribute('data-lbl', '');
       [...tr.children].forEach((td, i) => { if (!td.hasAttribute('data-label')) td.setAttribute('data-label', titres[i] || ''); });
     }
   }
