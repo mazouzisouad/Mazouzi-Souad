@@ -15,7 +15,7 @@ const cleDoublon = (e) => String(`${e.nom || ''} ${e.prenom || ''}`)
 
 // Ce qui est rattaché à un élève (pour choisir la fiche à garder et l'afficher)
 function poidsEleve(id) {
-  const lecons = DB.seances.filter((s) => s.eleves.some((p) => p.eleveId === id)).length;
+  const lecons = eleveSeances(id).length;
   const paiements = DB.paiements.filter((p) => p.eleveId === id).length;
   const factures = DB.factures.filter((f) => f.eleveId === id).length;
   const contrats = (DB.contrats || []).filter((c) => c.eleveId === id).length;
@@ -40,27 +40,51 @@ function memePersonne(a, b) {
 }
 const cleGroupe = (g) => g.map((e) => e.id).sort().join('|');
 
+// Rapide même avec beaucoup d'élèves : on ne compare que les élèves qui ont au moins un mot du nom en commun
 function groupesDoublons() {
-  const liste = DB.eleves.filter((e) => cleDoublon(e));
-  const parent = new Map(liste.map((e) => [e.id, e.id]));
-  const racine = (id) => { while (parent.get(id) !== id) id = parent.get(id); return id; };
-  for (let i = 0; i < liste.length; i++) for (let j = i + 1; j < liste.length; j++) {
-    if (memePersonne(liste[i], liste[j])) parent.set(racine(liste[j].id), racine(liste[i].id));
+  const liste = DB.eleves.map((e) => ({ e, mots: motsNom(e), tel: telCourt(e) })).filter((x) => x.mots.length);
+  for (const x of liste) x.cle = [...x.mots].sort().join(' ');
+  const parent = liste.map((_, i) => i);
+  const racine = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const parMot = new Map();
+  liste.forEach((x, i) => { for (const m of new Set(x.mots)) if (m.length > 1) { if (!parMot.has(m)) parMot.set(m, []); parMot.get(m).push(i); } });
+  const vus = new Set();
+  const meme = (a, b) => a.cle === b.cle
+    || (a.mots.length <= b.mots.length ? nomInclus(a.mots, b.mots) : nomInclus(b.mots, a.mots))
+    || (a.tel.length === 9 && a.tel === b.tel);
+  for (const idx of parMot.values()) {
+    if (idx.length < 2) continue;
+    for (let u = 0; u < idx.length; u++) for (let v = u + 1; v < idx.length; v++) {
+      const i = idx[u], k = idx[v], cle = i < k ? i * 100000 + k : k * 100000 + i;
+      if (vus.has(cle)) continue; vus.add(cle);
+      if (racine(i) !== racine(k) && meme(liste[i], liste[k])) parent[racine(k)] = racine(i);
+    }
   }
   const groupes = new Map();
-  for (const e of liste) { const r = racine(e.id); if (!groupes.has(r)) groupes.set(r, []); groupes.get(r).push(e); }
+  liste.forEach((x, i) => { const r = racine(i); if (!groupes.has(r)) groupes.set(r, []); groupes.get(r).push(x.e); });
+  const multiples = [...groupes.values()].filter((g) => g.length > 1);
+  if (!multiples.length) return [];
   // fiche proposée : la plus complète (infos AGX : NEPH, adresse…) et la plus utilisée (leçons, paiements)
   const score = (e) => poidsEleve(e.id).total + champsRemplis(e);
-  return [...groupes.values()].filter((g) => g.length > 1).map((g) => {
-    g.sort((a, b) => (score(b) - score(a)) || String(a.inscription || '').localeCompare(String(b.inscription || '')));
+  return multiples.map((g) => {
+    const sc = new Map(g.map((e) => [e.id, score(e)]));
+    g.sort((a, b) => (sc.get(b.id) - sc.get(a.id)) || String(a.inscription || '').localeCompare(String(b.inscription || '')));
     g.aVerifier = new Set(g.map(cleDoublon)).size > 1; // noms pas tout à fait identiques
     return g;
   }).sort((a, b) => triNom(a[0], b[0]));
 }
+// Nombre de doublons pour le bouton (le calcul complet n'est fait qu'à l'ouverture de la fenêtre)
+let MEMO_DOUBLONS = null;
+function nbDoublons() {
+  const sig = DB.eleves.length + '|' + DB.eleves.reduce((t, e) => t + (e.nom || '').length * 7 + (e.prenom || '').length + (e.tel || '').length, 0);
+  if (MEMO_DOUBLONS && MEMO_DOUBLONS.db === DB && MEMO_DOUBLONS.sig === sig) return MEMO_DOUBLONS.n;
+  const n = groupesDoublons().reduce((t, g) => t + g.length - 1, 0);
+  MEMO_DOUBLONS = { db: DB, sig, n };
+  return n;
+}
 // Deux numéros de téléphone différents : peut-être deux personnes qui ont le même nom (homonymes)
 const telsDifferents = (g) => new Set(g.map(telCourt).filter(Boolean)).size > 1;
 const sur = (g) => !g.aVerifier && !telsDifferents(g); // compris dans « Tout fusionner »
-const nbDoublons = () => groupesDoublons().reduce((n, g) => n + g.length - 1, 0);
 
 // Fusionne les fiches « autres » dans « garde »
 function fusionnerEleves(gardeId, autresIds) {

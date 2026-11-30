@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · évaluation comptée à part (hors forfait) dans les heures de l’élève';
+const APP_VERSION = '2026-11-30 · plus rapide : liste des élèves et doublons (beaucoup d’élèves)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
