@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · planning plus grand (toute la largeur, cases plus hautes)';
+const APP_VERSION = '2026-11-30 · bouton « Nouvel examen » retiré';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -591,7 +591,6 @@ function viewPlanning() {
     ${moni ? '' : `<div class="pl-eleve pl-eleve-barre"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
     <div class="spacer"></div>
-    ${moni ? '' : `<button class="btn primary" data-action="nouvelExamen" title="Placer un examen (plateau ou circulation) sur le planning">🎓 Nouvel examen</button>`}
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
