@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · on déplace la case d’un élève, jamais tout le créneau';
+const APP_VERSION = '2026-11-30 · rester connecté quand on recharge la page';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

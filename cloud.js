@@ -143,18 +143,25 @@ const Cloud = {
   },
 
   // Connexion. Si Safari bloque son stockage (la connexion ne répond pas), on réessaie
-  // sans mémoriser la session sur l'appareil : il faudra se reconnecter à la prochaine ouverture.
+  // en gardant la session au moins le temps de l'onglet : recharger la page ne déconnecte pas.
   async login(email, password) {
     const essai = (ms) => Promise.race([
       this.auth.signInWithEmailAndPassword(email.trim(), password),
       new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('délai dépassé'), { code: 'delai' })), ms)),
     ]);
+    const P = firebase.auth.Auth.Persistence;
+    const persistance = (p, ms) => Promise.race([this.auth.setPersistence(p), new Promise((r) => setTimeout(r, ms))]).catch(() => {});
     try { return await essai(8000); }
     catch (e) {
       if (e.code !== 'delai') throw e;
-      try { await Promise.race([this.auth.setPersistence(firebase.auth.Auth.Persistence.NONE), new Promise((r) => setTimeout(r, 2000))]); } catch (err) { /* */ }
+      // Safari bloque parfois son stockage : on se connecte quand même, en gardant la session
+      // le temps de l'onglet (elle tient quand on recharge la page)…
+      await persistance(P.SESSION, 2000);
       this.sansMemoire = true;
-      return essai(12000);
+      const r = await essai(12000);
+      // … puis on essaie, sans bloquer, de la garder aussi sur l'appareil (rester connecté)
+      persistance(P.LOCAL, 4000).then(() => { this.sansMemoire = false; });
+      return r;
     }
   },
   // Déconnexion : on efface aussi les données gardées sur l'appareil (confidentialité)
