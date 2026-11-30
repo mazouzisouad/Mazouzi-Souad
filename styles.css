@@ -1368,3 +1368,6 @@ main.pleine-largeur { max-width: none; }
 
 .cl-sans-forfait { display: block; width: 100%; text-align: left; border: 2px dashed #f59e0b; background: #fffbeb; color: #78350f; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; cursor: pointer; }
 .cl-forfait-manque { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; font-weight: 700; }
+
+.ag-rdv { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; background: #fff; color: #0f172a !important; border-left: 4px solid var(--a); border-radius: 6px; padding: 1px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda .ag-bloc.exam_plateau .ag-rdv, .agenda .ag-bloc.exam_circulation .ag-rdv { color: #0f172a !important; }

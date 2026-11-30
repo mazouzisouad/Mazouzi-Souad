@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · mise à jour automatique forcée (examens en rouge)';
+const APP_VERSION = '2026-11-30 · examens : de quel compte RdvPermis (auto-école) viennent les places';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -964,6 +964,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
+    ${isExam(s.type) && byId('agences', s.agenceRdv) ? `<div class="ag-rdv" style="--a:${esc(byId('agences', s.agenceRdv).couleur || '#94a3b8')}" title="Places réservées sur le compte RdvPermis de cette auto-école">🎫 RdvPermis ${esc(byId('agences', s.agenceRdv).nom)}</div>` : ''}
     ${blocSeance.ajout ? colonneAjout(s, n, n + 1).replace(/class="ag-ajout" style="[^"]*"/, 'class="ag-ajout a-droite"') : ''}
   </div>`;
 }
@@ -1720,6 +1721,7 @@ function openImportApercu() {
         : '<div class="alert warn">Aucun élève reconnu dans le texte. Vérifiez que les élèves existent dans l\'appli, ou ajoutez les lignes à la main.</div>'}
       <div class="row" style="margin-bottom:10px">
         <label class="small" style="display:flex;align-items:center;gap:6px"><strong>Centre d'examen pour toutes les lignes :</strong><input id="imp-centre-tous" placeholder="ex : TREMBLAY" style="width:180px" value="${esc(importRows.length && importRows.every((r) => r.lieu === importRows[0].lieu) ? importRows[0].lieu || '' : '')}"><button type="button" class="btn small" data-action="impCentreTous">Appliquer</button></label>
+        <label class="small" style="display:flex;align-items:center;gap:6px"><strong>Places RdvPermis de :</strong><select id="imp-agrdv" style="width:auto" data-on-change="impAgRdv"><option value="">— Auto-école —</option>${DB.agences.map((a) => `<option value="${a.id}" ${(UI.importAgRdv ?? agenceProbableImport()) === a.id ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></label>
         <span class="small"><strong>Moniteur accompagnateur :</strong></span>
         <select id="imp-mon" style="width:auto" data-on-change="impMonTous" title="Change le moniteur de toutes les lignes">${DB.moniteurs.map((m) => `<option value="${m.id}" ${UI.importMon === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select>
       </div>
@@ -1745,7 +1747,15 @@ function openImportApercu() {
   });
 }
 
+// L'auto-école du compte RdvPermis : celle de la plupart des élèves de la liste
+function agenceProbableImport() {
+  const n = {};
+  for (const r of importRows) { const a = byId('eleves', r.eleveId)?.agenceId; if (a) n[a] = (n[a] || 0) + 1; }
+  return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+}
 function validerImport() {
+  const agRdv = $('#imp-agrdv') ? $('#imp-agrdv').value : '';
+  UI.importAgRdv = agRdv;
   const monId = $('#imp-mon').value;
   UI.importMon = monId;
   const rows = importRows.filter((r) => r.eleveId && r.date && r.debut);
@@ -1764,6 +1774,7 @@ function validerImport() {
     if (errors.length) { erreurs.push(`${eleveNom(byId('eleves', r.eleveId))} : ${errors[0]}`); continue; }
     s.eleves = essai.eleves;
     if (!s.lieu && r.lieu) s.lieu = r.lieu;
+    if (agRdv && !s.agenceRdv) s.agenceRdv = agRdv;
     if (nouveau) DB.seances.push(s);
     ajoutes++;
   }
@@ -1874,6 +1885,8 @@ function openSeance(seance) {
             <input id="s-places" type="number" min="1" max="${DB.settings.capacite.exam_plateau}" value="${esc(draft.places || '')}" placeholder="ex : 3"></div>
           <div style="flex:1;min-width:200px"><div class="lbl">Centre d'examen</div>
             <input id="s-lieu" value="${esc(draft.lieu || '')}" placeholder="Ex : centre d'examen de …" list="lieux-exam"></div>
+          <div style="flex:1;min-width:200px"><div class="lbl">Places RdvPermis de</div>
+            <select id="s-agrdv"><option value="">— Auto-école —</option>${DB.agences.map((a) => `<option value="${a.id}" ${draft.agenceRdv === a.id ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></div>
         </div>
         <p class="muted small" style="margin:4px 0 0">Mettez le nombre de places réservées sur RdvPermis : les noms des élèves pourront être ajoutés plus tard.</p>
         <div class="row" style="align-items:flex-end;gap:12px">
@@ -1917,6 +1930,7 @@ function readDraft() {
     draft.places = parseInt($('#s-places').value, 10) || 0;
     draft.rdvHeure = $('#s-rdvh').value || '';
     draft.rdvLieu = $('#s-rdvl').value.trim();
+    if ($('#s-agrdv')) draft.agenceRdv = $('#s-agrdv').value || '';
   }
 }
 
@@ -3456,11 +3470,13 @@ const ACTIONS = {
     importTexte = $('#imp-texte').value;
     if (!importTexte.trim()) return toast('Collez d\'abord le texte', true);
     importRows = analyserImport(importTexte);
+    UI.importAgRdv = undefined;
     openImportApercu();
   },
   importRetour() { openImport(); },
   impEdit(d, el) { importRows[+d.i][d.k] = el.value; },
   impMonTous(d, el) { UI.importMon = el.value; importRows.forEach((r) => { r.mon = el.value; }); $$('.modal select[data-k=mon]').forEach((x) => { x.value = el.value; }); },
+  impAgRdv(d, el) { UI.importAgRdv = el.value; },
   impCentreTous() {
     const v = ($('#imp-centre-tous').value || '').trim(); if (!v) return;
     $$('.modal [data-on-change=impEdit]').forEach((el) => { const r = importRows[+el.dataset.i]; if (r) r[el.dataset.k] = el.value; });
