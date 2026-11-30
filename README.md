@@ -218,3 +218,10 @@ un rappel « 💾 Sauvegarde de la semaine » pour la télécharger. Le fichier 
 **un prix par auto-école** (ex. forfait 20 h : 790 € à Paris et à Épinay, 690 € à Tremblay). Ce prix est repris tout seul
 quand on choisit le forfait d'un élève (selon son auto-école), sur les factures et dans le contrat (`{{prix_forfait}}`).
 En changeant un prix, l'appli propose de mettre à jour les élèves qui ont déjà ce forfait.
+
+## Reprise des paiements (avant Go Moto)
+
+**Paiements → 🧾 Reprise des paiements** : une page par auto-école avec tous les élèves. Pour un élève à jour :
+**✅ Tout payé** (un appui). Sinon, taper ce qu'il a déjà payé (total dans AGX) puis **Entrée** : on passe tout seul
+à l'élève suivant. Chaque élève a au plus un paiement « Reprise AGX » : retaper un montant le remplace, 0 l'efface.
+Conseil : importer d'abord l'historique des leçons (Google Agenda), pour que « Doit à ce jour » soit complet.

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · élève choisi : ses leçons ressortent dans le planning';
+const APP_VERSION = '2026-11-30 · reprise des paiements (avant Go Moto)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1787,6 +1787,7 @@ function viewPaiements() {
     <h1>Paiements</h1>
     <div class="spacer"></div>
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
+    <button class="btn" data-action="openReprise" title="Saisir ce que les élèves ont déjà payé avant Go Moto">🧾 Reprise des paiements</button>
     <button class="btn" data-action="exportComptable">⬇️ Export comptable</button>
     <button class="btn" data-action="newFacture">🧾 Facture</button>
     <button class="btn primary" data-action="newPaiement">💶 Encaisser</button>
@@ -3030,7 +3031,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS);
+Object.assign(ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne

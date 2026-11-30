@@ -1049,3 +1049,10 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .ag-carte.sel { z-index: 4; box-shadow: 0 0 0 3px #0f172a, 0 6px 16px -6px rgba(15,23,42,.5); transform: scale(1.03); }
 .ag-el.sel { outline: 2px solid #0f172a; border-radius: 999px; font-weight: 800; }
 .agenda.avec-sel .ag-bloc.contient-sel:not(.ag-cote) { box-shadow: 0 0 0 3px #0f172a; }
+
+/* ---------- Reprise des paiements ---------- */
+.reprise-table input.rp-montant { width: 110px; text-align: right; }
+.reprise-table tr.reprise-ok td { background: #f0fdf4; }
+.reprise-table .rp-etat { color: #166534; font-weight: 700; white-space: nowrap; }
+@keyframes rpFlash { from { background: #bbf7d0; } to { background: transparent; } }
+.reprise-table tr.rp-flash td { animation: rpFlash 1s ease-out; }
