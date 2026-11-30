@@ -1184,3 +1184,23 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .doublon-ligne.garde { background: #f0fdf4; border-color: #86efac; }
 .doublon-ligne > span:nth-child(2) { flex: 1; }
 .btn.warn-btn { background: #fff7ed; border-color: #fdba74; color: #9a3412; font-weight: 700; }
+
+/* Petite fiche d'un élève dans une leçon (clic sur sa case) */
+.pop-eleve { position: fixed; z-index: 60; background: var(--card, #fff); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(15,23,42,.45), 0 0 0 1px rgba(15,23,42,.08); padding: 10px 12px 12px; display: grid; gap: 6px; font-size: 13px; }
+.pe-tete { display: flex; align-items: center; gap: 8px; }
+.pe-av { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--a); flex: none; }
+.pe-nom { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pe-nom strong { font-size: 15px; }
+.pe-x { border: 0; background: #f1f5f9; border-radius: 8px; width: 26px; height: 26px; cursor: pointer; flex: none; }
+.pe-quand { color: var(--muted); font-size: 12px; }
+.pe-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 4px; }
+.pe-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.pe-seg button { border: 1px solid var(--line, #e2e8f0); background: #fff; border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.pe-seg button.on { background: #0f172a; color: #fff; border-color: #0f172a; font-weight: 700; }
+.pe-seg button.on.valide, .pe-seg button.on.admis, .pe-seg button.on.present { background: #16a34a; border-color: #16a34a; }
+.pe-seg button.on.nonvalide, .pe-seg button.on.ajourne, .pe-seg button.on.absent { background: #dc2626; border-color: #dc2626; }
+.pe-seg button.on.excuse { background: #64748b; border-color: #64748b; }
+.pe-seg button.on.scooter { background: #0891b2; border-color: #0891b2; }
+.pe-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pe-actions .pe-suppr { margin-left: auto; }
+.ag-carte, .ag-el { cursor: pointer; }

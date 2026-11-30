@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · élèves en double : repérer et fusionner';
+const APP_VERSION = '2026-11-30 · clic sur la case d’un élève : petite fiche (blanc validé, présence, moto/scooter…)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -448,6 +448,7 @@ const UI = {
 };
 
 function go(view, opts = {}) {
+  if (typeof fermerPopEleve === 'function') fermerPopEleve();
   if (!('retourPlanning' in opts)) UI.retourPlanning = false;
   UI.view = view;
   Object.assign(UI, opts);
@@ -885,7 +886,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -917,7 +918,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const res = ['valide'].includes(p.statut) ? ' ✅' : ['nonvalide'].includes(p.statut) ? ' ❌' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
+    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
@@ -3454,7 +3455,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
+Object.assign(ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
