@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · Paiements depuis le planning : ouvre le compte de l’élève choisi';
+const APP_VERSION = '2026-11-30 · élèves en double : repérer et fusionner';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1899,6 +1899,7 @@ function viewEleves() {
     <div class="spacer"></div>
     <input type="search" placeholder="🔍 Rechercher" value="${esc(UI.rechercheEleve)}" data-on-input="rechercheEleve" style="max-width:220px" id="search-eleve">
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
+    ${(() => { const n = nbDoublons(); return n ? `<button class="btn warn-btn" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons <span class="count">${n}</span></button>` : ''; })()}
     <button class="btn" data-action="importEleves" title="PDF « Statistiques élèves » d'AGX, Excel ou CSV">📥 Importer des élèves</button>
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
   </div>
@@ -3453,7 +3454,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
+Object.assign(ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne

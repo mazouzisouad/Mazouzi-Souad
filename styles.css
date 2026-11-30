@@ -1177,3 +1177,10 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .ag-bloc.a-place { right: 16%; }
 .agenda.groupes .ag-bloc.a-place, .agenda.serre .ag-bloc.a-place { right: 22%; }
 .ag-voie .ag-bloc.a-place { right: 18%; }
+
+/* Élèves en double */
+.doublon { margin-bottom: 10px; padding: 10px 12px; }
+.doublon-ligne { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.doublon-ligne.garde { background: #f0fdf4; border-color: #86efac; }
+.doublon-ligne > span:nth-child(2) { flex: 1; }
+.btn.warn-btn { background: #fff7ed; border-color: #fdba74; color: #9a3412; font-weight: 700; }
