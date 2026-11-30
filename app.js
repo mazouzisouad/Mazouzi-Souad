@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · élève choisi : double-clic sur un examen pour l’y inscrire';
+const APP_VERSION = '2026-11-30 · bouton « 🎓 Nouvel examen » en haut du planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -590,6 +590,7 @@ function viewPlanning() {
     ${moni ? '' : `<div class="pl-eleve pl-eleve-barre"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
     <div class="spacer"></div>
+    ${moni ? '' : `<button class="btn primary" data-action="nouvelExamen" title="Placer un examen (plateau ou circulation) sur le planning">🎓 Nouvel examen</button>`}
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
@@ -3027,6 +3028,13 @@ const ACTIONS = {
     else placerDirect({ date: z.date, mon: z.mon, t: fromMin(z.a), fin: fromMin(z.b) });
   },
   selAnnuler() { TRACE.selection = null; render(); },
+  // examen placé depuis la barre du planning : le jour affiché, le 1er moniteur, l'élève choisi à gauche déjà inscrit
+  nouvelExamen() {
+    const mon = (UI.mode === 'semaine' && UI.moniteurSemaine) || DB.moniteurs[0]?.id;
+    if (!mon) return toast('Ajoutez d\'abord un moniteur (onglet Moniteurs).', true);
+    const e = UI.eleveSel && byId('eleves', UI.eleveSel);
+    openSeance({ type: 'exam_plateau', date: UI.date, debut: '08:00', fin: fromMin(toMin('08:00') + (DB.settings.dureeDefaut.exam_plateau || 180)), moniteurId: mon, lieu: '', places: '', eleves: e ? [{ eleveId: e.id, statut: 'prevu' }] : [] });
+  },
   calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
   calAller(d) { UI.date = d.date; UI.calMois = d.date.slice(0, 7); render(); },
   slot(d, el, e) {
