@@ -1120,3 +1120,5 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pa-recherche .pl-res { width: 100%; }
 .pa-lecon .pa-date .dot { margin-right: 5px; }
 .txt-ok { color: var(--ok); font-weight: 600; }
+
+.ag-trace em.ok { color: #15803d; }

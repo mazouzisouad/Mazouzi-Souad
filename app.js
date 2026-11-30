@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · vue jour : une case par élève, côte à côte';
+const APP_VERSION = '2026-11-30 · tracer sur une leçon pas complète ajoute l’élève dedans';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -880,6 +880,19 @@ function toastAnnuler(msg) {
   toast._t = setTimeout(() => { t.hidden = true; }, 6000);
 }
 
+// Tracé sur une leçon qui a de la place : on ouvre cette leçon et on y ajoute l'élève choisi
+// (seulement sur le temps tracé si c'est une partie de la leçon, ex. 1h d'évaluation)
+function rejoindreLecon(l, a, b) {
+  const d0 = toMin(l.debut), tot = toMin(l.fin) - d0;
+  const dec = Math.max(0, a - d0), dur = Math.min(tot - dec, b - Math.max(a, d0));
+  const partiel = !(dec === 0 && dur >= tot);
+  openSeance(l);
+  if (UI.eleveSel && byId('eleves', UI.eleveSel)) {
+    draft.eleves.push(partiel ? { eleveId: UI.eleveSel, statut: 'prevu', dec, dur } : { eleveId: UI.eleveSel, statut: 'prevu' });
+  } else if (partiel) draft.nouveau = { dec, dur };
+  refreshDraft();
+  if (!UI.eleveSel) setTimeout(() => $('#s-search')?.focus(), 50);
+}
 document.addEventListener('pointerdown', (e) => {
   if (estMoniteur() || UI.view !== 'planning' || e.button > 0) return;
   const el = e.target.closest('.ag-bloc'); if (!el) return;
@@ -940,13 +953,19 @@ function bougerTrace(y) {
   const t = heureSous(g.col, y);
   if (t !== g.t0) g.bouge = true;
   const a = Math.min(g.t0, t), b = Math.max(g.t0, t) + 30;
-  const pris = DB.seances.find((x) => x.date === g.col.dataset.date && x.moniteurId === g.col.dataset.mon && toMin(x.debut) < b && a < toMin(x.fin));
+  const touches = DB.seances.filter((x) => x.date === g.col.dataset.date && x.moniteurId === g.col.dataset.mon && toMin(x.debut) < b && a < toMin(x.fin));
+  // une seule leçon sous le tracé, avec de la place : on y ajoute l'élève (refus seulement si elle est complète)
+  const l = touches.length === 1 && categorie(touches[0].type) === 'lecon' ? touches[0] : null;
+  const rejoindre = l && l.eleves.length < capDe(l) && !(UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel)) ? l : null;
+  const pris = rejoindre ? null : touches[0];
   const absent = absenceSur(g.col.dataset.mon, g.col.dataset.date, a, b);
-  g.creneau = { debut: a, fin: b, pris, absent };
+  g.creneau = { debut: a, fin: b, pris, absent, rejoindre };
   g.fantome.style.top = (((a - hMin) / 30) * ROW_H + 1) + 'px';
   g.fantome.style.height = (((b - a) / 30) * ROW_H - 2) + 'px';
   g.fantome.classList.toggle('refus', !!(pris || absent));
-  g.fantome.innerHTML = `<b>${fromMin(a)} – ${fromMin(b)}</b><span>${fmtH((b - a) / 60)}</span>${pris ? `<em>⛔ ${esc(messageMoniteurPris(pris))}</em>` : absent ? `<em>⛔ ${esc(libelleAbsence(absent.a))}</em>` : ''}`;
+  const raison = !pris ? '' : l && l.eleves.length >= capDe(l) ? `Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`
+    : l && UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'Cet élève est déjà dans cette leçon.' : messageMoniteurPris(pris);
+  g.fantome.innerHTML = `<b>${fromMin(a)} – ${fromMin(b)}</b><span>${fmtH((b - a) / 60)}</span>${pris ? `<em>⛔ ${esc(raison)}</em>` : absent ? `<em>⛔ ${esc(libelleAbsence(absent.a))}</em>` : rejoindre ? `<em class="ok">＋ Ajouter dans la leçon de ${esc(TYPES[l.type].label.toLowerCase())} (${heureCourte(l.debut)}-${heureCourte(l.fin)})</em>` : ''}`;
 }
 function finirTrace(annule) {
   const g = TRACE.actif; TRACE.actif = null; TRACE.pret = null;
@@ -957,8 +976,12 @@ function finirTrace(annule) {
   if (annule || !g.creneau) return;
   // appui sans glisser : comme un simple clic (durée habituelle)
   if (!g.bouge) return ACTIONS.slot({ date: g.col.dataset.date, mon: g.col.dataset.mon, t: fromMin(g.t0) });
-  if (g.creneau.pris) return toast(messageMoniteurPris(g.creneau.pris), true);
   if (g.creneau.absent) return toast(messageAbsence(g.col.dataset.mon, g.creneau.absent), true);
+  if (g.creneau.rejoindre) return rejoindreLecon(g.creneau.rejoindre, g.creneau.debut, g.creneau.fin);
+  if (g.creneau.pris) {
+    const l = g.creneau.pris;
+    return toast(categorie(l.type) === 'lecon' && l.eleves.length >= capDe(l) ? `Cette leçon est complète (${l.eleves.length}/${capDe(l)}).` : messageMoniteurPris(l), true);
+  }
   openSeance({ type: 'circulation', date: g.col.dataset.date, debut: fromMin(g.creneau.debut), fin: fromMin(g.creneau.fin), moniteurId: g.col.dataset.mon, lieu: '', eleves: UI.eleveSel && byId('eleves', UI.eleveSel) ? [{ eleveId: UI.eleveSel, statut: 'prevu' }] : [] });
 }
 document.addEventListener('pointerdown', (e) => {
