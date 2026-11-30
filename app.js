@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · compte : « Choisir son forfait » bien visible';
+const APP_VERSION = '2026-11-30 · mise à jour automatique forcée (examens en rouge)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3846,6 +3846,24 @@ Cloud.start();
 render();
 if (!Cloud.enabled) setTimeout(sauvegardeAuto, 4000);
 if (!Cloud.enabled) save(); // enregistre aussi les données converties depuis une ancienne version
+// Mise à jour forcée : si la version en ligne est plus récente que celle gardée sur l'appareil, on vide et on recharge (une fois)
+async function verifierMiseAJour() {
+  try {
+    if (!('caches' in window) || !location.protocol.startsWith('http')) return;
+    const ici = (await caches.keys()).filter((k) => k.startsWith('moto-planning-')); // avant le fetch (qui peut remplir le cache)
+    const t = await (await fetch('sw.js?verif=' + Date.now(), { cache: 'no-store' })).text();
+    const enLigne = (t.match(/moto-planning-v\d+/) || [])[0];
+    if (!enLigne || !ici.length || ici.includes(enLigne)) return;
+    if (sessionStorage.getItem('maj-forcee') === enLigne) return; // déjà essayé dans cet onglet
+    sessionStorage.setItem('maj-forcee', enLigne);
+    const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : [];
+    await Promise.all(regs.map((r) => r.unregister()));
+    await Promise.all(ici.map((k) => caches.delete(k)));
+    location.reload();
+  } catch (e) { /* hors ligne : on garde la version actuelle */ }
+}
+setTimeout(verifierMiseAJour, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierMiseAJour(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
     .then((r) => r.update())
