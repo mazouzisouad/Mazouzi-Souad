@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · élève sélectionné dans un panneau à gauche du planning';
+const APP_VERSION = '2026-11-30 · semaine : une ligne par élève, aux couleurs des auto-écoles';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -633,7 +633,9 @@ function agendaGrid(cols) {
   const groupes = cols.some((c) => c.jour);
   // écran assez large (iPad, ordinateur) : chaque élève a sa propre case, côte à côte (comme Google Agenda),
   // en vue jour comme en vue semaine (cases plus étroites, noms coupés sur plusieurs lignes)
-  const coteACote = window.innerWidth >= 700 ? (groupes || cols.length > 3 ? 'etroit' : 'large') : '';
+  // vue jour sur un écran assez large : une case par élève, côte à côte ;
+  // vue semaine : une ligne par élève dans la leçon (comme AGX), plus lisible quand les colonnes sont étroites
+  const coteACote = window.innerWidth >= 700 && !groupes && cols.length <= 3 ? 'large' : '';
   // vue semaine « tous les moniteurs » : un moniteur sans leçon ce jour-là garde une fine colonne,
   // les autres se partagent la place selon le nombre d'élèves de leurs leçons
   const poids = cols.map((c) => {
@@ -641,8 +643,8 @@ function agendaGrid(cols) {
     return ss.length ? Math.max(2, ...ss.map((x) => x.eleves.length + (x.eleves.length < capDe(x) ? 1 : 0))) : 0;
   });
   const jourVide = (c) => !cols.some((x, j) => x.date === c.date && poids[j]); // personne ne travaille ce jour-là
-  const gabarit = groupes && coteACote ? `grid-template-columns:44px ${poids.map((w, i) => (w ? `minmax(${Math.min(30 * w, 90)}px, ${w}fr)` : jourVide(cols[i]) ? '48px' : '26px')).join(' ')};` : '';
-  cols.forEach((c, i) => { c.vide = groupes && coteACote && !poids[i]; });
+  const gabarit = groupes && window.innerWidth >= 700 ? `grid-template-columns:44px ${poids.map((w, i) => (w ? `minmax(${Math.min(30 * w, 90)}px, ${w}fr)` : jourVide(cols[i]) ? '48px' : '26px')).join(' ')};` : '';
+  cols.forEach((c, i) => { c.vide = groupes && window.innerWidth >= 700 && !poids[i]; });
   return `
   <div class="agenda-wrap" id="agenda">
     <div class="agenda ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
