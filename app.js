@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · heures arrondies à la minute (plus de « 1h60 »)';
+const APP_VERSION = '2026-11-30 · même moniteur, même heure : autorisé si tout en plateau ou tout en circulation';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1862,7 +1862,7 @@ function renderResults() {
 
 // Un moniteur ne peut faire qu'une chose à la fois : soit du plateau, soit de la circulation (ou un examen)
 function messageMoniteurPris(o) {
-  return `${moniteurNom(byId('moniteurs', o.moniteurId))} a déjà ${isExam(o.type) || isBlanc(o.type) ? 'un ' : 'une leçon de '}${TYPES[o.type].label.toLowerCase()} de ${o.debut} à ${o.fin} : un moniteur ne peut faire qu'une chose à la fois (pour mélanger leçons, examens blancs et prépa, ajoutez les élèves dans cette leçon).`;
+  return `${moniteurNom(byId('moniteurs', o.moniteurId))} a déjà ${isExam(o.type) || isBlanc(o.type) ? 'un ' : 'une leçon de '}${TYPES[o.type].label.toLowerCase()} de ${o.debut} à ${o.fin} : en même temps, il peut faire tout en ${baseDe(o.type)}, mais pas du plateau et de la circulation à la fois.`;
 }
 function seanceConflicts(s) {
   const errors = [];
@@ -1875,7 +1875,9 @@ function seanceConflicts(s) {
   const absent = !memeCreneau && s.moniteurId && s.date ? absenceSur(s.moniteurId, s.date, toMin(s.debut), toMin(s.fin)) : null;
   if (absent) errors.push(messageAbsence(s.moniteurId, absent));
   for (const o of DB.seances.filter((x) => x.id !== s.id && overlaps(x, s))) {
-    if (o.moniteurId === s.moniteurId) errors.push(messageMoniteurPris(o));
+    // un moniteur peut avoir plusieurs rendez-vous en même temps (leçon, prépa, examen blanc, examen…)
+    // tant que c'est tout en plateau ou tout en circulation ; jamais plateau et circulation en même temps
+    if (o.moniteurId === s.moniteurId && baseDe(o.type) !== baseDe(s.type)) errors.push(messageMoniteurPris(o));
     for (const p of s.eleves) {
       const x = o.eleves.find((y) => y.eleveId === p.eleveId); if (!x) continue;
       const ho = horaireP(o, x), hs = horaireP(s, p);
