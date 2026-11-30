@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · plus rapide : liste des élèves et doublons (beaucoup d’élèves)';
+const APP_VERSION = '2026-11-30 · choix du forfait : la formation passerelle apparaît aussi';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

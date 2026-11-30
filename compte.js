@@ -187,7 +187,9 @@ function alertesPaiementSeance(draft) {
 function openForfait(eid) {
   const e = byId('eleves', eid);
   const f = e.forfait || {};
-  const forfaits = DB.prestations.filter((p) => heuresDuForfait(p) > 0 || /forfait/i.test(p.libelle));
+  // forfaits et formations (ex. passerelle A2 → A) : tout ce qui a des heures, ou dont le nom le dit
+  const heuresLib = (p) => heuresDuForfait(p) || Number((String(p.libelle).match(/(\d+(?:[.,]\d+)?)\s*h\b/i) || [])[1]?.replace(',', '.') || 0);
+  const forfaits = DB.prestations.filter((p) => heuresLib(p) > 0 || /forfait|formation|passerelle|pack/i.test(p.libelle));
   openModal({
     title: `📦 Forfait de ${esc(e.prenom)} ${esc(e.nom.toUpperCase())}`,
     body: `
@@ -195,7 +197,7 @@ function openForfait(eid) {
         <label class="field full"><span>Forfait choisi</span>
           <select id="ff-choix" data-on-change="forfaitChoix">
             <option value="">— Personnalisé —</option>
-            ${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixPour(p, e.agenceId)}" data-h="${heuresDuForfait(p)}" ${f.prestationId === p.id ? 'selected' : ''}>${esc(p.libelle)} — ${eur(prixPour(p, e.agenceId))}${heuresDuForfait(p) ? ` · ${fmtH(heuresDuForfait(p))}` : ''}</option>`).join('')}
+            ${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixPour(p, e.agenceId)}" data-h="${heuresLib(p) || ''}" ${f.prestationId === p.id ? 'selected' : ''}>${esc(p.libelle)} — ${eur(prixPour(p, e.agenceId))}${heuresLib(p) && !/\d\s*h\b/i.test(p.libelle) ? ` · ${fmtH(heuresLib(p))}` : ''}</option>`).join('')}
           </select></label>
         <label class="field full"><span>Libellé</span><input name="libelle" id="ff-lib" value="${esc(f.libelle || '')}" required placeholder="ex : Forfait 20h A2"></label>
         <label class="field"><span>Prix total (€)</span><input name="prix" id="ff-prix" type="number" step="0.01" min="0" value="${esc(f.prix ?? '')}" required></label>
