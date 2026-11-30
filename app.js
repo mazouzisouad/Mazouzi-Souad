@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · examens : de quel compte RdvPermis (auto-école) viennent les places';
+const APP_VERSION = '2026-11-30 · Compiègne en bleu (différent de Familys)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3845,9 +3845,24 @@ function renderPlusTard() {
     render();
   }, 250);
 }
+// Demande de la direction (une seule fois) : Compiègne en bleu, d'un autre bleu que Familys
+function couleurCompiegne() {
+  if (estMoniteur() || !DB.agences) return;
+  const a = DB.agences.find((x) => /compi[eè]gne/i.test(x.nom || ''));
+  if (!a || a.couleurAuto === 'bleu-1') return;
+  const fam = DB.agences.find((x) => /famil/i.test(x.nom || ''));
+  const rgb = (h) => { const m = String(h || '').match(/^#?([0-9a-f]{6})$/i); const v = m ? parseInt(m[1], 16) : 0; return [v >> 16, (v >> 8) & 255, v & 255]; };
+  const dist = (x, y) => { const p = rgb(x), q = rgb(y); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  const bleus = ['#1e3a8a', '#0ea5e9', '#4f46e5', '#06b6d4'];
+  const autres = DB.agences.filter((x) => x !== a).map((x) => x.couleur);
+  a.couleur = bleus.sort((x, y) => Math.min(...autres.map((c) => dist(y, c)), 999) - Math.min(...autres.map((c) => dist(x, c)), 999))[0];
+  a.couleurAuto = 'bleu-1';
+  save();
+}
 Cloud.onChange = (db) => {
   if (Cloud.deconnexion) return;
   DB = migrate(db);
+  setTimeout(couleurCompiegne, 500);
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(DB)); } catch (e) { /* plein */ }
   renderPlusTard();
   setTimeout(appliquerSignaturesDistance, 0); // contrats signés à distance en attente
@@ -3861,6 +3876,7 @@ Cloud.onState = () => render();
 Cloud.start();
 render();
 if (!Cloud.enabled) setTimeout(sauvegardeAuto, 4000);
+if (!Cloud.enabled) setTimeout(couleurCompiegne, 500);
 if (!Cloud.enabled) save(); // enregistre aussi les données converties depuis une ancienne version
 // Mise à jour forcée : si la version en ligne est plus récente que celle gardée sur l'appareil, on vide et on recharge (une fois)
 async function verifierMiseAJour() {
