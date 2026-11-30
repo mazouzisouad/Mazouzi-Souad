@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · reprise des paiements (avant Go Moto)';
+const APP_VERSION = '2026-11-30 · élève sélectionné dans un panneau à gauche du planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -557,7 +557,6 @@ function viewPlanning() {
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
-  ${moni ? '' : bandeauEleveSel(semaine ? lundi : UI.date, semaine ? 6 : 1)}
   ${moni ? '' : bandeauRappels()}
   ${moni ? '' : bandeauSauvegarde()}
   ${semaine && !moni ? `<div class="seg" style="margin-bottom:10px">
@@ -565,12 +564,47 @@ function viewPlanning() {
       ${DB.moniteurs.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
     </div>` : ''}
   ${semaine && DB.seances.some((x) => x.date === addDays(lundi, 6) && (!moni || x.moniteurId === Cloud.monId)) ? `<div class="alert warn" style="margin-bottom:8px">⚠️ Il y a des leçons le dimanche ${esc(fmtDayHead(addDays(lundi, 6)))} : <button class="btn small" data-action="voirDimanche" data-d="${addDays(lundi, 6)}">Voir en vue Jour</button></div>` : ''}
-  ${cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`}
+  ${(() => {
+    const grille = cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`;
+    const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
+    if (!e) { UI.eleveSel = null; return grille; }
+    return `<div class="pl-avec-eleve"><aside class="pl-aside">${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
+  })()}
   <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
   &nbsp; ${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;
 }
 
-// Élève choisi dans le planning : ses leçons ressortent, les autres pâlissent (comme dans AGX)
+// Panneau à gauche : l'élève choisi (comme dans AGX) — ses infos, ses leçons, et on clique pour lui en placer
+function panneauEleve(e, du, nbJours) {
+  const a = agenceDe(e);
+  const c = compteEleve(e.id);
+  const auj = todayISO();
+  const au = addDays(du, nbJours - 1);
+  const toutes = DB.seances.filter((x) => x.eleves.some((q) => q.eleveId === e.id)).sort((x, y) => (x.date + x.debut).localeCompare(y.date + y.debut));
+  const aVenir = toutes.filter((x) => x.date >= auj).slice(0, 8);
+  const ligne = (x) => { const h = horaireDe(x, e.id); const m = modeDe(x, e.id); const ici = x.date >= du && x.date <= au;
+    return `<button class="pa-lecon ${ici ? 'ici' : ''}" data-action="plAllerLecon" data-date="${x.date}" data-id="${x.id}">
+      <span class="pa-date">${fmtDayHead(x.date)}</span><span>${heureCourte(h.debut)}-${heureCourte(h.fin)} · ${TYPES[x.type].short}${m !== 'lecon' && MODES_ELEVE[m] ? ' · ' + MODES_ELEVE[m] : ''}</span></button>`; };
+  return `
+    <div class="pa-tete" style="--a:${esc(a?.couleur || '#94a3b8')}">
+      <div class="pa-av">${esc((e.prenom || e.nom || '?').trim()[0].toUpperCase())}</div>
+      <div><strong>${esc(eleveNom(e))}</strong>${agenceBadge(a)}${e.tel ? `<div class="small"><a href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a></div>` : ''}</div>
+      <button class="btn small ghost pa-x" data-action="plSansEleve" aria-label="Fermer">✕</button>
+    </div>
+    <div class="pa-chiffres">
+      <div><b>${fmtH(c.heuresFaites)}</b><span>faites</span></div>
+      <div><b>${fmtH(c.heuresPrevues)}</b><span>prévues</span></div>
+      <div><b class="${c.heuresPossibles > 0.01 ? 'ok' : ''}">${fmtH(c.heuresPossibles || 0)}</b><span>payées à poser</span></div>
+    </div>
+    ${c.forfait ? `<div class="small muted">📦 ${esc(c.forfait.libelle || 'Forfait')} · ${eur(c.forfait.prix)}</div>` : ''}
+    ${c.montantNonPaye > 0.005 ? `<div class="small txt-bad">⚠️ ${eur(c.montantNonPaye)} à encaisser</div>` : c.reste > 0.005 ? `<div class="small txt-bad">Reste à payer : ${eur(c.reste)}</div>` : ''}
+    <div class="pa-conseil">👆 Touchez une case vide du planning pour lui placer une leçon</div>
+    <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
+    ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
+    <div class="row" style="margin-top:10px;gap:6px"><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
+}
+
+// (ancien bandeau, gardé pour compatibilité)
 function bandeauEleveSel(du, nbJours) {
   const e = UI.eleveSel && byId('eleves', UI.eleveSel);
   if (!e) { UI.eleveSel = null; return ''; }
@@ -1625,6 +1659,7 @@ function viewFiche(id) {
           ${e.tel ? `<a class="muted" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a>` : ''}</div>
       </div>
       <div class="row">
+        <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
@@ -2589,6 +2624,8 @@ const ACTIONS = {
   },
   plChoisirEleve(d) { UI.eleveSel = d.id; render(); },
   plSansEleve() { UI.eleveSel = null; render(); },
+  plAllerLecon(d) { UI.date = d.date; render(); setTimeout(() => document.querySelector(`.ag-bloc[data-id="${d.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); },
+  planifierEleve(d) { go('planning', { eleveSel: d.id, mode: UI.mode || 'semaine' }); },
   ajoutCreneau(d) {
     if (GLISSE.ignorerClic) return;
     const s = byId('seances', d.id); if (!s) return;
