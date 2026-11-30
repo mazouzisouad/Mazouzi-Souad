@@ -1,5 +1,5 @@
 // Service worker : permet d'utiliser l'appli hors connexion (installée sur le téléphone).
-const CACHE = 'moto-planning-v125';
+const CACHE = 'moto-planning-v126';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'icon.svg', 'manifest.webmanifest', 'vendor/jspdf.umd.min.js',
   'config.js', 'cloud.js', 'contrats.js', 'rappels.js', 'suivi.js', 'email.js', 'motos.js', 'compte.js', 'eleves-import.js', 'agenda-import.js', 'recap.js', 'absences.js', 'sauvegarde.js', 'reprise.js', 'doublons.js', 'caseeleve.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'pdfdesign.js', 'vendor/fonts/Poppins-Regular.ttf', 'vendor/fonts/Poppins-SemiBold.ttf', 'vendor/fonts/Poppins-Bold.ttf', 'vendor/firebase/firebase-app-compat.js', 'vendor/firebase/firebase-auth-compat.js', 'vendor/firebase/firebase-firestore-compat.js'];
 
@@ -23,6 +23,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(frais)
       .then((res) => {
+        // GitHub en panne (page d'erreur 5xx…) : on garde la dernière bonne version enregistrée
+        if (!res.ok) return caches.match(e.request).then((ancien) => ancien || res);
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
         return res;
