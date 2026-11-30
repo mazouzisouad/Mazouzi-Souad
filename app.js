@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · petit calendrier à gauche, double-clic pour poser le rendez-vous, sélection moins floue';
+const APP_VERSION = '2026-11-30 · on déplace la case d’un élève, jamais tout le créneau';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1100,7 +1100,7 @@ document.addEventListener('pointerdown', (e) => {
   const tactile = e.pointerType !== 'mouse';
   // on attrape un élève (son nom) : seul cet élève bouge ; par l'heure en haut : toute la leçon
   const caseEl = e.target.closest('[data-eid]');
-  const parHeure = e.target.closest('.c-h, .ag-bloc-top');
+  const parHeure = e.target.closest('.ag-bloc-top'); // en-tête d'une leçon en lignes (vue semaine) : toute la leçon ; une case d'élève : lui seul
   const s0 = byId('seances', el.dataset.id);
   const eid = caseEl && !parHeure && s0 && s0.eleves.length > 1 ? caseEl.dataset.eid : null;
   GLISSE.pret = { id: el.dataset.id, el, eid, x0: e.clientX, y0: e.clientY, tactile, pid: e.pointerId };

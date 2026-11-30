@@ -1138,7 +1138,7 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .aj-case.on span { opacity: 1; color: #166534; }
 
 /* Déplacer : l'heure en haut d'une case attrape toute la leçon */
-.ag-carte .c-h, .ag-bloc-top { cursor: grab; }
+.ag-carte, .ag-el, .ag-bloc-top { cursor: grab; }
 .ag-carte.glisse-origine, .ag-el.glisse-origine { opacity: .35; }
 .ag-fantome em.ok { color: #15803d; }
 
