@@ -1396,3 +1396,11 @@ main.pleine-largeur { max-width: none; }
 /* bandeaux du haut plus fins, pour laisser la place au planning */
 main.pleine-largeur .alert, main.pleine-largeur .bandeau { padding-top: 6px; padding-bottom: 6px; }
 .agenda.compact .ag-bloc:not(.ag-cote) .ag-els { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+
+/* Bandeaux du planning (rappels, sauvegarde) : une seule petite ligne, côte à côte */
+.bandeaux-fins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bandeaux-fins:empty { display: none; }
+.bandeaux-fins .alert { flex: 1 1 320px; margin: 0 !important; padding: 4px 6px 4px 10px !important; font-size: 12.5px; min-height: 0; gap: 8px; align-items: center; border-radius: 10px; }
+.bandeaux-fins .alert > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bandeaux-fins .alert .btn { padding: 3px 10px; font-size: 12px; min-height: 0; flex: none; }
+@media (max-width: 640px) { .bandeaux-fins .alert > span { white-space: normal; } }

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-11-30 · toute la journée visible sans descendre (grand écran)';
+const APP_VERSION = '2026-12-01 · bandeaux du planning réduits à une petite ligne';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -607,8 +607,7 @@ function viewPlanning() {
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
-  ${moni ? '' : bandeauRappels()}
-  ${moni ? '' : bandeauSauvegarde()}
+  ${moni ? '' : `<div class="bandeaux-fins">${bandeauRappels()}${bandeauSauvegarde()}</div>`}
   ${semaine && !moni ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
       ${DB.moniteurs.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
