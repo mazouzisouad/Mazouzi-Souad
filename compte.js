@@ -75,7 +75,7 @@ function compteEleve(eid, ajout) {
     if (aNoter) res.aNoter = (res.aNoter || 0) + durP(s, p);
     const fait = STATUTS_FAITS.includes(p.statut) || aNoter;
     // évaluation de départ : hors forfait, prix fixe
-    if (modeDe(s, eid) === 'evaluation') { if (fait) { res.evaluations += DB.settings.tarifEvaluation ?? 50; } continue; }
+    if (modeDe(s, eid) === 'evaluation') { if (fait) { res.evaluations += prixEvaluation(eid); } continue; }
     const prevu = p.statut === 'prevu' && (s.date >= auj || s.id === ajout?.id);
     if (!fait && !prevu) continue;
     const h = durP(s, p);

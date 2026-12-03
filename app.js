@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-03 · cartes de rendez-vous à envoyer depuis la colonne de gauche';
+const APP_VERSION = '2026-12-03 · prix de l’évaluation par auto-école (offerte possible)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2550,7 +2550,7 @@ function ligneSeance(s, eleveId) {
   }
   if (modeDe(s, eleveId) === 'evaluation') {
     const hz = horaireP(s, p);
-    return { libelle: `Évaluation de départ du ${fmtDate(s.date)} ${hz.debut}-${hz.fin}${p?.statut === 'absent' ? ' (absence non excusée)' : ''}`, qte: 1, pu: DB.settings.tarifEvaluation ?? 50, seanceId: s.id };
+    return { libelle: `Évaluation de départ du ${fmtDate(s.date)} ${hz.debut}-${hz.fin}${p?.statut === 'absent' ? ' (absence non excusée)' : ''}`, qte: 1, pu: prixEvaluation(eleveId), seanceId: s.id };
   }
   const hz = horaireP(s, p);
   return {
@@ -2936,6 +2936,11 @@ function openCartesRdv() {
   });
 }
 
+// Prix de l'évaluation de départ : celui de l'auto-école de l'élève s'il est réglé (0 = offerte), sinon le prix normal
+function prixEvaluation(eleveId) {
+  const a = agenceDe(byId('eleves', eleveId));
+  return a && a.prixEvaluation != null && a.prixEvaluation !== '' ? Number(a.prixEvaluation) || 0 : (DB.settings.tarifEvaluation ?? 50);
+}
 function sendCarteRdv(eleveId) {
   const e = byId('eleves', eleveId);
   const seances = rdvAVenir(eleveId);
@@ -3730,11 +3735,14 @@ const ACTIONS = {
         { name: 'garantie', label: "Garantie financière (organisme et montant) — vide s'il n'y en a pas", full: true },
         { name: 'mediateur', label: 'Médiateur de la consommation (nom, site internet)', full: true },
         { name: 'couleur', label: 'Couleur dans le planning', type: 'color' },
+        { name: 'prixEvaluation', label: "Prix de l'évaluation de départ (€) — 0 = offerte, vide = prix normal", type: 'number', step: '0.01' },
         { name: 'prefixeFacture', label: 'Début des n° de facture (ex : TRE)' },
         { name: 'dernierNumero', label: 'Dernier n° de facture utilisé (cette année)', type: 'number' },
       ],
       onSave: (data) => {
         const dernier = data.dernierNumero; delete data.dernierNumero;
+        if (data.prixEvaluation === '' || data.prixEvaluation == null) delete data.prixEvaluation; else data.prixEvaluation = Number(data.prixEvaluation) || 0;
+        if (a && !('prixEvaluation' in data)) delete a.prixEvaluation;
         data.prefixeFacture = String(data.prefixeFacture || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         let cible = a;
         if (a) Object.assign(a, data); else { cible = { id: uid(), ...data }; DB.agences.push(cible); }

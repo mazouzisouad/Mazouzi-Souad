@@ -314,7 +314,7 @@ function variablesContrat(e) {
     forfait: e.forfait ? e.forfait.libelle || 'Forfait' : '',
     prix_forfait: e.forfait ? eur(Number(e.forfait.prix) || 0) : '',
     heures_forfait: e.forfait && Number(e.forfait.heures) ? fmtH(Number(e.forfait.heures)) : '',
-    prix_evaluation: eur(s.tarifEvaluation ?? 50),
+    prix_evaluation: (() => { const v = prixEvaluation(e.id); return v ? eur(v) : 'offerte'; })(),
     prix_heure_plateau: eur(s.tarifHeure.plateau),
     prix_heure_circulation: eur(s.tarifHeure.circulation),
     prix_examen_plateau: s.tarifExamen.exam_plateau ? eur(s.tarifExamen.exam_plateau) : 'offert',
