@@ -1404,3 +1404,9 @@ main.pleine-largeur .alert, main.pleine-largeur .bandeau { padding-top: 6px; pad
 .bandeaux-fins .alert > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bandeaux-fins .alert .btn { padding: 3px 10px; font-size: 12px; min-height: 0; flex: none; }
 @media (max-width: 640px) { .bandeaux-fins .alert > span { white-space: normal; } }
+
+/* Cartes de RDV à envoyer */
+.cartes-liste { display: grid; gap: 6px; }
+.carte-ligne { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 8px 10px; }
+.carte-ligne.faite { background: #f0fdf4; }
+.carte-nom { flex: 1; display: grid; } .carte-nom small { color: var(--muted); font-size: 12px; }

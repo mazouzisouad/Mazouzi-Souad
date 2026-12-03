@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-01 · bandeaux du planning réduits à une petite ligne';
+const APP_VERSION = '2026-12-03 · cartes de rendez-vous à envoyer depuis la colonne de gauche';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -655,7 +655,7 @@ function panneauEleve(e, du, nbJours) {
     <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)].replace(/^\S+\s/, '').toLowerCase() : ''}</b>.</div>
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
-    <div class="row" style="margin-top:10px;gap:6px"><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
+    <div class="row" style="margin-top:10px;gap:6px"><button class="btn small primary" data-action="carteRdv" data-id="${e.id}">📇 Envoyer sa carte de RDV</button><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
 }
 
 // Colonne de gauche sans élève choisi : recherche + élèves à planifier
@@ -786,6 +786,7 @@ function panneauSansEleve() {
     .filter((x) => x.h > 0.01)
     .sort((a, b) => (b.h - a.h) || triNom(a.e, b.e)).slice(0, 15);
   return `
+    <button type="button" class="btn small pa-abs-btn" data-action="cartesRdvListe">📇 Cartes de RDV à envoyer</button>
     <div class="pl-eleve pa-recherche"><input placeholder="🔍 Chercher un élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>
     ${idees.length ? `<div class="lbl" style="margin:10px 0 4px">💡 Heures payées à poser</div>
     ${idees.map(({ e, h }) => `<button class="pa-idee" data-action="plChoisirEleve" data-id="${e.id}" title="${esc(agenceDe(e)?.nom || '')}">
@@ -2910,6 +2911,31 @@ function sendFacture(id) {
   });
 }
 
+// Liste des élèves qui ont des rendez-vous à venir : envoyer leur carte (comme dans AGX)
+function openCartesRdv() {
+  const auj = todayISO(), fin = addDays(auj, 14);
+  const parEleve = new Map();
+  for (const s of DB.seances) {
+    if (s.date < auj || s.date > fin) continue;
+    for (const p of s.eleves) if (p.statut === 'prevu') { if (!parEleve.has(p.eleveId)) parEleve.set(p.eleveId, []); parEleve.get(p.eleveId).push(s); }
+  }
+  const lignes = [...parEleve.entries()].map(([id, ss]) => ({ e: byId('eleves', id), ss: ss.sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut)) }))
+    .filter((x) => x.e).sort((a, b) => (a.ss[0].date + a.ss[0].debut).localeCompare(b.ss[0].date + b.ss[0].debut));
+  const envoyees = UI.cartesEnvoyees || (UI.cartesEnvoyees = new Set());
+  openModal({
+    title: '📇 Cartes de rendez-vous à envoyer',
+    wide: true,
+    body: lignes.length ? `<p class="small muted" style="margin-top:0">Élèves qui ont des rendez-vous dans les 15 prochains jours. Cliquez sur « Envoyer » : la carte (PDF) part par e-mail, SMS ou WhatsApp.</p>
+      <div class="cartes-liste">${lignes.map(({ e, ss }) => `<div class="carte-ligne ${envoyees.has(e.id) ? 'faite' : ''}">
+        <span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span>
+        <span class="carte-nom"><b>${esc(eleveNom(e))}</b><small>${ss.length} RDV · prochain ${esc(fmtDayHead(ss[0].date))} ${ss[0].debut}${e.tel ? '' : ' · <span class="txt-bad">pas de téléphone</span>'}</small></span>
+        ${envoyees.has(e.id) ? '<span class="badge ok">envoyée</span>' : ''}
+        <button class="btn small ${envoyees.has(e.id) ? '' : 'primary'}" data-action="carteRdvDepuisListe" data-id="${e.id}">📇 Envoyer</button></div>`).join('')}</div>`
+      : '<div class="card empty">Aucun élève n\'a de rendez-vous dans les 15 prochains jours.</div>',
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+  });
+}
+
 function sendCarteRdv(eleveId) {
   const e = byId('eleves', eleveId);
   const seances = rdvAVenir(eleveId);
@@ -3585,6 +3611,8 @@ const ACTIONS = {
     save(); closeModal(); render(); toast('Élève supprimé');
   },
   carteRdv(d) { sendCarteRdv(d.id); },
+  cartesRdvListe() { openCartesRdv(); },
+  carteRdvDepuisListe(d) { (UI.cartesEnvoyees || (UI.cartesEnvoyees = new Set())).add(d.id); sendCarteRdv(d.id); },
 
   /* Factures */
   newFacture(d) {
