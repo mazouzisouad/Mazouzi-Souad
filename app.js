@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-03 · prix de l’évaluation par auto-école (offerte possible)';
+const APP_VERSION = '2026-12-04 · nom de famille en entier quand il y a la place';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -510,7 +510,20 @@ function viewConnexion() {
 const estMoniteur = () => Cloud.moniteur;
 
 // Toute la journée (heure de début → heure de fin) visible d'un coup sur grand écran
+// Nom d'un élève dans le planning : « Prénom N. », remplacé par le nom complet s'il y a la place
+const nomCase = (e) => `<span class="nm" data-long="${esc(e ? `${e.prenom || ''} ${e.nom || ''}`.trim() : '')}">${esc(eleveCourt(e))}</span>`;
+function nomsComplets() {
+  for (const el of document.querySelectorAll('.agenda .nm[data-long]')) {
+    const court = el.textContent, long = el.dataset.long;
+    if (!long || long === court) continue;
+    const boite = el.parentElement;
+    const h = boite.getBoundingClientRect().height;
+    el.textContent = long;
+    if (boite.scrollWidth > boite.clientWidth + 1 || boite.getBoundingClientRect().height > h + 1) el.textContent = court;
+  }
+}
 function ajusterHauteurPlanning() {
+  nomsComplets();
   if (UI.view !== 'planning' || window.innerWidth < 900) return;
   const col = document.querySelector('.ag-col'); if (!col) return;
   const nb = Math.max(1, (toMin(DB.settings.heureMax) - toMin(DB.settings.heureMin)) / 30);
@@ -964,7 +977,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -1000,14 +1013,14 @@ function blocCoteACote(s, top, height, cap, etroit) {
     if (isExam(s.type)) {
       return `<div class="ag-carte exam ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
       <div class="c-h"><i>🎓</i>${s.debut}</div>
-      <div class="c-n">${esc(eleveCourt(e))}${res}</div>
+      <div class="c-n">${nomCase(e)}${res}</div>
       <div class="c-t">Examen ${baseDe(s.type) === 'plateau' ? 'plateau' : 'circu'}</div>
       ${s.lieu && !etroit ? `<div class="c-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     </div>`;
     }
     return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
-      <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${esc(eleveCourt(e))}${res}</div>
+      <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
     </div>`;
   }).join('');
