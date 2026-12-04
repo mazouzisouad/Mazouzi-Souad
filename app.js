@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-04 · encaisser : repassage, examen, prépa… à ajouter à la main';
+const APP_VERSION = '2026-12-04 · encaisser : « préparation d’examen » retirée des options';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2712,12 +2712,11 @@ function openPaiement(p, avecPostes) {
       { k: 'm_rep_c', lib: '🔁 Repassage examen circulation', m: fr.exam_circulation || 0 },
       { k: 'm_ex_p', lib: '🎓 Examen plateau', m: DB.settings.tarifExamen?.exam_plateau || 0 },
       { k: 'm_ex_c', lib: '🎓 Examen circulation', m: DB.settings.tarifExamen?.exam_circulation || 0 },
-      { k: 'm_prepa', lib: "🎯 Préparation d'examen", m: '' },
       ...(dossier ? [{ k: 'm_dossier', lib: `🧾 ${dossier.libelle}`, m: prixPour(dossier, e?.agenceId) }] : []),
       { k: 'm_autre', lib: '✏️ Autre', m: '', libre: true },
     ];
   };
-  const fraisHtml = (eid) => `<details class="pay-main"><summary>➕ Ajouter à la main (repassage, examen, prépa…)</summary>${fraisMain(eid).map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="0" data-main="1" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}"><span>${x.libre ? `<input class="pay-libre" data-k="${x.k}" placeholder="Autre : précisez" style="width:170px">` : esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" value="${x.m}" data-k="${x.k}" placeholder="montant"> €</span></div>`).join('')}</details>`;
+  const fraisHtml = (eid) => `<details class="pay-main"><summary>➕ Ajouter à la main (repassage, examen…)</summary>${fraisMain(eid).map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="0" data-main="1" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}"><span>${x.libre ? `<input class="pay-libre" data-k="${x.k}" placeholder="Autre : précisez" style="width:170px">` : esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" value="${x.m}" data-k="${x.k}" placeholder="montant"> €</span></div>`).join('')}</details>`;
   const postesHtml = (eid) => {
     const postes = eid ? postesAEncaisser(eid) : [];
     if (!eid) return '';
