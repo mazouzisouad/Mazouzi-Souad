@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-04 · nom de famille en entier quand il y a la place';
+const APP_VERSION = '2026-12-04 · encaisser : repassage, examen, prépa… à ajouter à la main';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2703,11 +2703,27 @@ async function saveFacture() {
 function openPaiement(p, avecPostes) {
   const isNew = !p.id;
   // choisir ce que l'élève paie (évaluation, heures, frais…) : le montant se calcule tout seul
+  // options à ajouter à la main : elles s'ajoutent à ce qu'il doit, et sont payées tout de suite
+  const fraisMain = (eid) => {
+    const e = byId('eleves', eid); const fr = DB.settings.fraisRepassage || {};
+    const dossier = DB.prestations.find((x) => /dossier|inscription/i.test(x.libelle));
+    return [
+      { k: 'm_rep_p', lib: '🔁 Repassage examen plateau', m: fr.exam_plateau || 0 },
+      { k: 'm_rep_c', lib: '🔁 Repassage examen circulation', m: fr.exam_circulation || 0 },
+      { k: 'm_ex_p', lib: '🎓 Examen plateau', m: DB.settings.tarifExamen?.exam_plateau || 0 },
+      { k: 'm_ex_c', lib: '🎓 Examen circulation', m: DB.settings.tarifExamen?.exam_circulation || 0 },
+      { k: 'm_prepa', lib: "🎯 Préparation d'examen", m: '' },
+      ...(dossier ? [{ k: 'm_dossier', lib: `🧾 ${dossier.libelle}`, m: prixPour(dossier, e?.agenceId) }] : []),
+      { k: 'm_autre', lib: '✏️ Autre', m: '', libre: true },
+    ];
+  };
+  const fraisHtml = (eid) => `<details class="pay-main"><summary>➕ Ajouter à la main (repassage, examen, prépa…)</summary>${fraisMain(eid).map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="0" data-main="1" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}"><span>${x.libre ? `<input class="pay-libre" data-k="${x.k}" placeholder="Autre : précisez" style="width:170px">` : esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" value="${x.m}" data-k="${x.k}" placeholder="montant"> €</span></div>`).join('')}</details>`;
   const postesHtml = (eid) => {
     const postes = eid ? postesAEncaisser(eid) : [];
-    if (!postes.length) return '';
+    if (!eid) return '';
+    if (!postes.length) return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${fraisHtml(eid)}</div>`;
     const coches = avecPostes ? new Set(postes.filter((x) => x.k !== 'forfait').map((x) => x.k)) : new Set();
-    return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${postes.map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="${x.m}" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}" ${coches.has(x.k) ? 'checked' : ''}><span>${esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" max="${x.m}" value="${x.m}" data-k="${x.k}" aria-label="Montant pour ${esc(x.lib)}" title="Vous pouvez n'en encaisser qu'une partie (dû : ${eur(x.m)})"> €</span></div>`).join('')}</div>`;
+    return `<div class="pay-postes"><div class="lbl" style="margin:0 0 4px">Ce qu'il paie</div>${postes.map((x) => `<div class="pay-poste"><label><input type="checkbox" style="width:auto" data-k="${x.k}" data-m="${x.m}" data-lib="${esc(x.lib.replace(/^\S+\s/, ''))}" ${coches.has(x.k) ? 'checked' : ''}><span>${esc(x.lib)}</span></label><span class="pay-poste-m"><input type="number" step="0.01" min="0" max="${x.m}" value="${x.m}" data-k="${x.k}" aria-label="Montant pour ${esc(x.lib)}" title="Vous pouvez n'en encaisser qu'une partie (dû : ${eur(x.m)})"> €</span></div>`).join('')}${fraisHtml(eid)}</div>`;
   };
   const facturesDe = (eid) => DB.factures.filter((f) => f.eleveId === eid);
   const premiereDue = (eid) => facturesDe(eid).filter((f) => factureStatut(f).key !== 'ok').sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -2772,10 +2788,17 @@ function openPaiement(p, avecPostes) {
         if (!form.reportValidity()) return;
         const data = formData(form);
         data.montant = round2(data.montant);
+        const manuels = [];
         const pour = $$('#pay-postes input[type=checkbox]:checked').map((x) => {
           const v = Number($(`#pay-postes .pay-poste-m input[data-k="${x.dataset.k}"]`)?.value) || 0;
+          if (x.dataset.main) {
+            const lib = x.dataset.k === 'm_autre' ? ($('#pay-postes .pay-libre')?.value.trim() || 'Autre') : x.dataset.lib;
+            if (v > 0) manuels.push({ id: uid(), libelle: lib, montant: round2(v), date: data.date || todayISO() });
+            return `${lib} (${eur(v)})`;
+          }
           return Math.abs(v - Number(x.dataset.m)) > 0.005 ? `${x.dataset.lib} (${eur(v)})` : x.dataset.lib;
         });
+        if (manuels.length) { const el = byId('eleves', data.eleveId); if (el) el.fraisManuels = (el.fraisManuels || []).concat(manuels); }
         if (pour.length) data.pour = pour.join(', ');
         if (isNew) DB.paiements.push({ id: uid(), ...data });
         else Object.assign(byId('paiements', p.id), data);

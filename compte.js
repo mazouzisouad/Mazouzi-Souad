@@ -98,6 +98,8 @@ function compteEleve(eid, ajout) {
       res.autres += round2(Number(l.qte || 0) * Number(l.pu || 0));
     }
   }
+  // frais ajoutés à la main en encaissant (repassage, prépa examen, dossier…)
+  for (const x of (e && e.fraisManuels) || []) res.autres += round2(Number(x.montant) || 0);
   res.examens = round2(res.examens + res.evaluations); res.evaluations = round2(res.evaluations); res.autres = round2(res.autres);
   // 3) paiements : d'abord les frais (examens, autres), puis les heures dans l'ordre
   res.paye = round2(DB.paiements.filter((x) => x.eleveId === eid).reduce((t, x) => t + Number(x.montant || 0), 0));
