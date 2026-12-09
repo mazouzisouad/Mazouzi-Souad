@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma Journée</title>
-<meta name="claude:search" content="Organiseur personnel pour reprendre le contrôle de sa journée : on vide sa tête en vrac, au clavier ou à la voix, et Claude trie en tâches, rendez-vous et objectifs. La page montre le prochain rendez-vous avec l'heure à laquelle partir, les tâches du jour séparées pro et perso, et trois objectifs au plus. Navigation par petits onglets carrés : vider ma tête, tâches, rendez-vous, objectifs, idées. Ressemble à un agenda minimaliste beige et vert sauge, style aesthetic, façon bullet journal ou to-do list.">
+<meta name="claude:search" content="Organiseur personnel pour reprendre le contrôle de sa journée : on vide sa tête en vrac, au clavier ou à la voix, et Claude trie en tâches, rendez-vous et objectifs. La page montre le prochain rendez-vous avec l'heure à laquelle partir, les tâches du jour séparées pro et perso, et trois objectifs au plus. Navigation par petits onglets carrés : vider ma tête, tâches, rendez-vous, objectifs, idées. Un bouton note vocale permet de dicter : une IA range directement rendez-vous et tâches, classées par priorité. Ressemble à un agenda minimaliste beige et vert sauge, style aesthetic, façon bullet journal ou to-do list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <style>
@@ -18,6 +18,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+[hidden]{display:none!important}
+main{padding-bottom:110px!important}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:0;line-height:1.05;margin:0}
 h2{font-size:32px;margin-bottom:12px}
@@ -89,7 +91,24 @@ h1{font-size:clamp(48px,7vw,72px);font-style:italic}
 .status{font-size:14px;color:var(--mute)}
 .review{margin-top:14px;display:grid;gap:6px}
 .review .task{grid-template-columns:auto minmax(0,1fr) auto}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px 0 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:16px;box-shadow:0 8px 24px rgba(42,40,38,.25)}
+.fab svg,.vmic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.vmic{display:inline-flex;align-items:center;gap:8px}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(26,25,23,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-in{background:var(--bg);width:min(640px,100%);max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:22px max(18px,4vw) 28px}
+.sheet textarea{width:100%;min-height:110px;margin-top:6px;resize:vertical}
+.vmic.on{background:var(--sage);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--sage) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){.vmic.on{animation:none}}
+.added{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.prio{min-height:28px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent;display:inline-grid;place-items:center}
+.p1{background:light-dark(#b8583e,#d9876d);color:light-dark(#fff,#1a1917)}
+.p2{background:var(--hi);color:var(--ink)}
+.p3{background:none;border-color:var(--line);color:var(--mute)}
+.p4{background:none;color:var(--mute);font-weight:400}
+.due{font-size:13px;color:var(--mute);white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
 .toast.show{display:flex}
 .toast button{background:var(--hi);color:var(--ink);min-height:36px}
 a{color:inherit}
@@ -148,11 +167,12 @@ a{color:inherit}
       <button data-f="done" aria-pressed="false">Fait</button>
      </div>
      <div id="taskList"></div>
+     <button class="ic" id="reprio" hidden style="margin-top:6px;border:1px solid var(--line)">Re-classer mes tâches avec l'IA</button>
      <form class="add" id="taskForm">
       <input id="tTitle" placeholder="Nouvelle tâche…" aria-label="Nouvelle tâche">
       <select id="tArea" aria-label="Domaine"><option value="pro">Pro</option><option value="perso">Perso</option></select>
      </form>
-     <p class="note">Entrée pour ajouter. ★ = à faire aujourd'hui. Gardez 3 étoiles maximum par jour.</p>
+     <p class="note">Entrée pour ajouter. Les tâches sont classées par priorité : touchez l'étiquette pour la changer. ★ = à faire aujourd'hui.</p>
     </section>
    </div>
 
@@ -192,6 +212,16 @@ a{color:inherit}
   </div>
  </div>
 </main>
+<button class="fab" id="fab" aria-label="Note vocale"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span>Note vocale</span></button>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+ <div class="sheet-in">
+  <div class="hd"><h2 id="sheetT">Dites-moi tout</h2><button class="ic" id="sheetX">Fermer</button></div>
+  <p class="note" id="vHelp">Parlez naturellement. Par exemple : « Rendez-vous chez le comptable jeudi à 14 h, et je dois commander les fiches de code, c'est urgent. » L'IA range tout directement, par ordre de priorité.</p>
+  <textarea id="vTxt" placeholder="Votre note apparaît ici. Vous pouvez aussi l'écrire."></textarea>
+  <div class="row"><button class="pri vmic" id="vMic" hidden>Parler</button><button id="vSend">Envoyer à l'IA</button></div>
+  <div id="vOut" aria-live="polite"></div>
+ </div>
+</div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Annuler</button></div>
 
 <script>
@@ -207,6 +237,9 @@ const hm=d=>pad(d.getHours())+'h'+pad(d.getMinutes());
 const tstr=t=>t?t.replace(':','h'):'';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const MARGIN=10;
+const PRIO={1:'Urgent',2:'Important',3:'Normal',4:'Plus tard'};
+const pr=t=>[1,2,3,4].includes(+t.prio)?+t.prio:3;
+const dueTxt=d=>{if(!d)return'';const td=todayStr();if(d<td)return'en retard';if(d===td)return"aujourd'hui";const x=parseLocal(d);const diff=Math.round((x-parseLocal(td))/864e5);return diff===1?'demain':diff<7?x.toLocaleDateString('fr-FR',{weekday:'long'}):x.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})};
 
 let items=[];let col=null;let loaded=false;let filter='today';let lastUndo=null;
 
@@ -216,9 +249,9 @@ const nextH=Math.min(t0.getHours()+2,22);
 const EX=[
  {id:'x1',kind:'rdv',title:'Leçon de conduite — élève en conduite accompagnée',area:'pro',date:todayStr(),time:pad(nextH)+':00',travel:20},
  {id:'x2',kind:'rdv',title:'Dentiste',area:'perso',date:todayStr(),time:pad(Math.min(nextH+2,23))+':30',travel:30},
- {id:'x3',kind:'task',title:'Relancer le dossier ANTS en attente',area:'pro',star:true},
- {id:'x4',kind:'task',title:'Payer la facture d\'électricité',area:'perso',star:true},
- {id:'x5',kind:'task',title:'Préparer les créneaux d\'examen de la semaine prochaine',area:'pro'},
+ {id:'x3',kind:'task',title:'Relancer le dossier ANTS en attente',area:'pro',prio:1,due:todayStr()},
+ {id:'x4',kind:'task',title:'Payer la facture d\'électricité',area:'perso',prio:2,star:true},
+ {id:'x5',kind:'task',title:'Préparer les créneaux d\'examen de la semaine prochaine',area:'pro',prio:3},
  {id:'x6',kind:'task',title:'Appeler le garage pour la révision',area:'perso',done:true},
  {id:'x8',kind:'idea',title:'Proposer un stage de code intensif pendant les vacances',area:'pro'},
  {id:'x9',kind:'idea',title:'Week-end en amoureux ou entre copines au printemps',area:'perso'},
@@ -236,6 +269,7 @@ async function save(it){
  showEx=false;render();
  if(col){try{await col.doc(it.id).set(it)}catch(e){flash('Pas enregistré : '+(e.code||'erreur'))}}else lsSave();
 }
+async function rm(id){items=items.filter(x=>x.id!==id);render();if(col){try{await col.doc(id).delete()}catch(e){}}else lsSave()}
 async function del(id){
  const it=items.find(x=>x.id===id);if(!it)return;
  items=items.filter(x=>x.id!==id);render();
@@ -297,12 +331,13 @@ function render(){
 
  // tasks
  const tasks=all.filter(x=>x.kind==='task');
- const f={today:t=>!t.done&&t.star,pro:t=>!t.done&&t.area!=='perso',perso:t=>!t.done&&t.area==='perso',all:t=>!t.done,done:t=>t.done}[filter];
- const list=tasks.filter(f).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||(a.created||0)-(b.created||0));
- const open=tasks.filter(t=>!t.done).length,stars=tasks.filter(t=>!t.done&&t.star).length;
- $('#taskCount').textContent=open+' à faire · '+stars+' ★ aujourd\'hui';
- $('#taskList').innerHTML=list.length?list.map(t=>'<div class="task'+(t.done?' done':'')+'"><button class="chk" data-done="'+esc(t.id)+'" aria-label="'+(t.done?'Rouvrir':'Terminer')+'"><span>'+(t.done?'✓':'')+'</span></button><div class="tt">'+esc(t.title)+' <span class="tag '+(t.area==='perso'?'perso':'pro')+'">'+(t.area==='perso'?'Perso':'Pro')+'</span></div><div class="acts"><button class="ic'+(t.star?' star':'')+'" data-star="'+esc(t.id)+'" aria-label="À faire aujourd\'hui">'+(t.star?'★':'☆')+'</button><button class="ic" data-del="'+esc(t.id)+'" aria-label="Supprimer">✕</button></div></div>').join('')
-  :'<div class="empty-s">'+(filter==='today'?'Aucune étoile pour aujourd\'hui. Choisissez 1 à 3 tâches dans « Tout » avec ☆.':'Rien ici.')+'</div>';
+ const isToday=t=>t.star||pr(t)===1||(t.due&&t.due<=td);
+ const f={today:t=>!t.done&&isToday(t),pro:t=>!t.done&&t.area!=='perso',perso:t=>!t.done&&t.area==='perso',all:t=>!t.done,done:t=>t.done}[filter];
+ const list=tasks.filter(f).sort((a,b)=>pr(a)-pr(b)||(a.due||'9999').localeCompare(b.due||'9999')||(b.star?1:0)-(a.star?1:0)||(a.created||0)-(b.created||0));
+ const open=tasks.filter(t=>!t.done).length,urg=tasks.filter(t=>!t.done&&pr(t)===1).length;
+ $('#taskCount').textContent=open+' à faire'+(urg?' · '+urg+' urgente'+(urg>1?'s':''):'');
+ $('#taskList').innerHTML=list.length?list.map(t=>'<div class="task'+(t.done?' done':'')+'"><button class="chk" data-done="'+esc(t.id)+'" aria-label="'+(t.done?'Rouvrir':'Terminer')+'"><span>'+(t.done?'✓':'')+'</span></button><div class="tt">'+esc(t.title)+' <span class="tag '+(t.area==='perso'?'perso':'pro')+'">'+(t.area==='perso'?'Perso':'Pro')+'</span>'+(t.done?'':' <button class="prio p'+pr(t)+'" data-prio="'+esc(t.id)+'" title="Changer la priorité">'+PRIO[pr(t)]+'</button>')+(t.due&&!t.done?' <span class="due">'+esc(dueTxt(t.due))+'</span>':'')+'</div><div class="acts"><button class="ic'+(t.star?' star':'')+'" data-star="'+esc(t.id)+'" aria-label="À faire aujourd\'hui">'+(t.star?'★':'☆')+'</button><button class="ic" data-del="'+esc(t.id)+'" aria-label="Supprimer">✕</button></div></div>').join('')
+  :'<div class="empty-s">'+(filter==='today'?'Rien d\'urgent pour aujourd\'hui. Respirez.':'Rien ici.')+'</div>';
 
  // goals
  const goals=all.filter(x=>x.kind==='goal').slice(0,3);
@@ -322,10 +357,11 @@ document.addEventListener('click',e=>{
  if(b.dataset.del){if(ex)return;del(b.dataset.del)}
  else if(b.dataset.done){if(ex)return flash('Ce sont des exemples : ajoutez vos tâches.');const t=pick(b.dataset.done);if(t)save({...t,done:!t.done,star:t.done?t.star:false})}
  else if(b.dataset.star){if(ex)return flash('Ce sont des exemples : ajoutez vos tâches.');const t=pick(b.dataset.star);if(t)save({...t,star:!t.star})}
+ else if(b.dataset.prio){if(ex)return flash('Ce sont des exemples : ajoutez vos tâches.');const t=pick(b.dataset.prio);if(t)save({...t,prio:pr(t)%4+1})}
  else if(b.dataset.totask){if(ex)return flash('Ce sont des exemples : ajoutez vos idées.');const t=pick(b.dataset.totask);if(t){save({...t,kind:'task',done:false,star:false});flash('Idée passée dans vos tâches')}}
  else if(b.dataset.f){filter=b.dataset.f;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}
 });
-$('#taskForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#tTitle').value.trim();if(!v)return;save({id:uid(),kind:'task',title:v,area:$('#tArea').value,star:filter==='today',done:false,created:Date.now()});$('#tTitle').value=''});
+$('#taskForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#tTitle').value.trim();if(!v)return;save({id:uid(),kind:'task',title:v,area:$('#tArea').value,prio:3,star:filter==='today',done:false,created:Date.now()});$('#tTitle').value=''});
 $('#rdvForm').addEventListener('submit',e=>{e.preventDefault();save({id:uid(),kind:'rdv',title:$('#rTitle').value.trim(),date:$('#rDate').value,time:$('#rTime').value,travel:+$('#rTravel').value,area:$('#rArea').value,created:Date.now()});e.target.reset();$('#rDate').value=todayStr();$('#rTravel').value='20'});
 $('#ideaForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#iTitle').value.trim();if(!v)return;save({id:uid(),kind:'idea',title:v,area:$('#iArea').value,created:Date.now()});$('#iTitle').value=''});
 $('#goalForm').addEventListener('submit',e=>{e.preventDefault();save({id:uid(),kind:'goal',title:$('#gTitle').value.trim(),next:$('#gNext').value.trim(),created:Date.now()});e.target.reset()});
@@ -333,23 +369,32 @@ $('#rDate').value=todayStr();
 
 let tt;function toast(m){$('#toastMsg').textContent=m;$('#undoBtn').hidden=!lastUndo;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');lastUndo=null},6000)}
 function flash(m){lastUndo=null;toast(m)}
-$('#undoBtn').onclick=()=>{if(lastUndo){const it=lastUndo;lastUndo=null;save(it)}$('#toast').classList.remove('show')};
+$('#undoBtn').onclick=()=>{if(lastUndo){const it=lastUndo;lastUndo=null;if(it.ids)it.ids.forEach(rm);else save(it)}$('#toast').classList.remove('show')};
 
 // ---------- brain dump ----------
 const lines=()=>$('#dump').value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
 $('#plainBtn').onclick=()=>{const L=lines();if(!L.length)return;L.forEach((l,i)=>save({id:uid(),kind:'task',title:l,area:'perso',done:false,created:Date.now()+i}));$('#dump').value='';flash(L.length+' tâche(s) ajoutée(s), à ranger dans « Tout »')};
 
+const okDate=v=>/^\d{4}-\d\d-\d\d$/.test(v||'');
+function applyItem(p,i){
+ const base={id:uid(),title:String(p.title).slice(0,200),area:p.area==='perso'?'perso':'pro',created:Date.now()+i};
+ let it;
+ if(p.kind==='rdv'&&okDate(p.date)&&/^\d\d:\d\d$/.test(p.time||''))it={...base,kind:'rdv',date:p.date,time:p.time,travel:p.travel!==''&&p.travel!=null&&Number.isFinite(+p.travel)?+p.travel:20};
+ else if(p.kind==='idea')it={...base,kind:'idea'};
+ else if(p.kind==='goal')it={...base,kind:'goal',next:String(p.next||'').slice(0,200)};
+ else it={...base,kind:'task',done:false,star:!!p.star,prio:[1,2,3,4].includes(+p.prio)?+p.prio:3,due:okDate(p.due)?p.due:''};
+ save(it);return it;
+}
+function ctx(){const d=new Date();return 'Maintenant : '+d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' ('+todayStr()+'), '+hm(d)+'. '}
+const RULES='Pour chaque élément : kind = "rdv" (un moment précis est donné, ou la personne dit agenda / rendez-vous), "task" (une chose à faire), "goal" (envie de fond, pas une action ponctuelle) ou "idea" (idée ou projet pour plus tard). title = court et clair, à l\'infinitif pour les tâches, sans la date. area = "pro" (auto-école, élèves, examens, administratif de l\'entreprise) ou "perso". Pour rdv : date "AAAA-MM-JJ", time "HH:MM" (calcule les jours relatifs : demain, jeudi, la semaine prochaine), travel = minutes de trajet si dites, sinon 20 (0 si en visio ou au téléphone). Pour task : prio de 1 à 4 (1 = urgent : échéance aujourd\'hui ou demain, retard, argent, administration, ou la personne dit urgent ; 2 = important cette semaine ; 3 = normal ; 4 = quand j\'ai le temps), due = "AAAA-MM-JJ" si une échéance est dite ou évidente, sinon "". Pour goal : next = une première petite étape concrète. ';
+const SCHEMA='Réponds uniquement en JSON : {"items":[{"kind":"task","title":"...","area":"pro","prio":2,"due":""}]}.';
 let pending=[];
 function renderReview(){
  const R=$('#review');
  if(!pending.length){R.innerHTML='';return}
- R.innerHTML='<div style="font-weight:700">Proposition de Claude ('+pending.length+')</div>'+pending.map((p,i)=>'<div class="task"><span class="tag '+(p.area==='perso'?'perso':'pro')+'">'+(p.kind==='rdv'?'RDV':p.kind==='goal'?'Objectif':p.kind==='idea'?'Idée':'Tâche')+'</span><div class="tt">'+esc(p.title)+(p.kind==='rdv'?' <span class="note">'+esc(p.date||'date ?')+' '+esc(tstr(p.time||''))+'</span>':'')+(p.star?' <span class="star">★</span>':'')+'</div><button class="ic" data-rm="'+i+'" aria-label="Retirer">✕</button></div>').join('')+'<div class="row"><button class="pri" id="okAll">Tout ajouter</button><button id="cancelAll">Annuler</button></div>';
+ R.innerHTML='<div style="font-weight:700">Proposition de Claude ('+pending.length+')</div>'+pending.map((p,i)=>'<div class="task"><span class="tag '+(p.area==='perso'?'perso':'pro')+'">'+(p.kind==='rdv'?'RDV':p.kind==='goal'?'Objectif':p.kind==='idea'?'Idée':'Tâche')+'</span><div class="tt">'+esc(p.title)+(p.kind==='rdv'?' <span class="note">'+esc(p.date||'date ?')+' '+esc(tstr(p.time||''))+'</span>':'')+(p.kind==='task'?' <span class="prio p'+pr(p)+'">'+PRIO[pr(p)]+'</span>':'')+'</div><button class="ic" data-rm="'+i+'" aria-label="Retirer">✕</button></div>').join('')+'<div class="row"><button class="pri" id="okAll">Tout ajouter</button><button id="cancelAll">Annuler</button></div>';
  R.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{pending.splice(+b.dataset.rm,1);renderReview()});
- $('#okAll').onclick=()=>{pending.forEach((p,i)=>{const base={id:uid(),title:String(p.title).slice(0,200),area:p.area==='perso'?'perso':'pro',created:Date.now()+i};
-  if(p.kind==='rdv'&&/^\d{4}-\d\d-\d\d$/.test(p.date||'')&&/^\d\d:\d\d$/.test(p.time||''))save({...base,kind:'rdv',date:p.date,time:p.time,travel:+p.travel||20});
-  else if(p.kind==='idea')save({...base,kind:'idea'});
-  else if(p.kind==='goal')save({...base,kind:'goal',next:String(p.next||'').slice(0,200)});
-  else save({...base,kind:'task',done:false,star:!!p.star})});
+ $('#okAll').onclick=()=>{pending.forEach((p,i)=>{applyItem(p,i)});
   flash(pending.length+' élément(s) ajouté(s)');pending=[];$('#dump').value='';renderReview()};
  $('#cancelAll').onclick=()=>{pending=[];renderReview()};
 }
@@ -360,24 +405,68 @@ function renderReview(){
  $('#sortBtn').onclick=async()=>{
   const txt=$('#dump').value.trim();if(!txt)return flash('Écrivez d\'abord ce qui vous passe par la tête.');
   const b=$('#sortBtn');b.disabled=true;b.textContent='Claude trie…';
-  const d=new Date();
-  const prompt='Tu aides une personne débordée (elle gère une auto-école et sa vie perso) à trier un vidage de tête. Aujourd\'hui : '+d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' ('+todayStr()+'). '+
-  'Découpe le texte en éléments courts et clairs, à l\'infinitif pour les tâches. Pour chacun : kind = "task", "rdv" (si un moment précis est donné), "goal" (envie de fond, pas une action ponctuelle) ou "idea" (idée ou projet pour plus tard, sans action immédiate) ; area = "pro" ou "perso" ; pour rdv : date "AAAA-MM-JJ" et time "HH:MM" (calcule les dates relatives comme jeudi, demain) ; star = true pour au plus 3 tâches vraiment urgentes aujourd\'hui ; pour goal : next = une première petite étape concrète. '+
-  'Réponds uniquement en JSON : {"items":[{"kind":"task","title":"...","area":"pro","star":false}]}.\n\nTexte :\n'+txt;
+  const prompt='Tu aides une personne débordée (elle gère une auto-école et sa vie perso) à trier un vidage de tête. '+ctx()+'Découpe le texte en éléments. '+RULES+SCHEMA+'\n\nTexte :\n'+txt;
   try{const r=await sample.json(prompt,{modelTier:'default'});pending=Array.isArray(r?.items)?r.items.filter(x=>x&&x.title).slice(0,40):[];if(!pending.length)flash('Rien trouvé à trier.');renderReview()}
   catch(e){if(e.code==='not_granted'){b.hidden=true}flash(e.code==='rate_limited'?'Trop de demandes, réessayez dans un moment.':'Le tri n\'a pas marché. Utilisez « Ajouter tel quel ».')}
   b.disabled=false;b.textContent='Trier avec Claude';
  };
 })();
 
+// ---------- voice note: speak, AI files everything directly ----------
+let dict=null,sampleFn=null,target='dump',listening=false,vBase='',dBase='';
+const sheet=$('#sheet'),vTxt=$('#vTxt'),vMic=$('#vMic'),vOut=$('#vOut');
+const micSvg='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+function setMic(){vMic.classList.toggle('on',listening&&target==='voice');vMic.innerHTML=micSvg+(listening&&target==='voice'?' Terminer':' Parler');
+ const b=$('#micBtn');b.classList.toggle('on',listening&&target==='dump');b.textContent=listening&&target==='dump'?'■ Arrêter':'Dicter'}
+function startDict(t){if(!dict)return;target=t;
+ if(t==='voice')vBase=vTxt.value?vTxt.value.replace(/\s*$/,' '):'';else dBase=$('#dump').value?$('#dump').value.replace(/\n?$/,'\n'):'';
+ dict.start().catch(e=>{if(e&&e.code==='not_granted'){dict=null;vMic.hidden=true;$('#micBtn').hidden=true;$('#vHelp').textContent='Micro refusé : écrivez votre note, l\'IA la range pareil.'}})}
+function openSheet(){sheet.hidden=false;vOut.innerHTML='';if(dict&&!listening)startDict('voice');else vTxt.focus()}
+function closeSheet(){if(listening&&dict)dict.stop();sheet.hidden=true}
+$('#fab').onclick=openSheet;$('#sheetX').onclick=closeSheet;
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+vMic.onclick=async()=>{if(listening){await dict.stop();if(vTxt.value.trim())sendVoice()}else startDict('voice')};
+$('#vSend').onclick=async()=>{if(listening&&dict)await dict.stop();sendVoice()};
+
+async function sendVoice(){
+ const txt=vTxt.value.trim();if(!txt){vOut.innerHTML='<p class="note">Dites ou écrivez quelque chose d\'abord.</p>';return}
+ if(!sampleFn){const L=txt.split(/\n+|\.\s+/).map(x=>x.trim()).filter(Boolean);const ids=L.map((l,i)=>applyItem({kind:'task',title:l},i).id);lastUndo={ids,title:''};toast(L.length+' tâche(s) ajoutée(s)');vTxt.value='';return}
+ const b=$('#vSend');b.disabled=true;b.textContent='L\'IA range…';vOut.innerHTML='<p class="note">L\'IA lit votre note…</p>';
+ try{
+  const r=await sampleFn.json('Tu es l\'assistante d\'organisation d\'une personne débordée qui gère une auto-école et sa vie perso. Elle vient de dicter une note vocale (transcription automatique, possibles fautes). Extrais tout ce qu\'elle demande d\'ajouter à son agenda, ses tâches, ses objectifs ou ses idées. Ignore les hésitations. '+ctx()+RULES+SCHEMA+'\n\nNote :\n'+txt,{modelTier:'default'});
+  const its=Array.isArray(r?.items)?r.items.filter(x=>x&&x.title).slice(0,30):[];
+  if(!its.length){vOut.innerHTML='<p class="note">Je n\'ai rien trouvé à ajouter. Reformulez, par exemple : « Ajoute à mes tâches… »</p>'}
+  else{
+   const added=its.map((p,i)=>applyItem(p,i));
+   lastUndo={ids:added.map(a=>a.id),title:''};toast(added.length+' élément(s) rangé(s)');
+   vOut.innerHTML='<p style="font-weight:600;margin:14px 0 4px">C\'est rangé :</p>'+added.map(a=>'<div class="added"><span class="'+(a.kind==='task'?'prio p'+pr(a):'tag '+a.area)+'">'+esc(a.kind==='task'?PRIO[pr(a)]:a.kind==='rdv'?'Agenda':a.kind==='goal'?'Objectif':'Idée')+'</span><div>'+esc(a.title)+' <span class="due">'+esc(a.kind==='task'?(a.due?dueTxt(a.due):''):a.kind==='rdv'?dueTxt(a.date)+' à '+tstr(a.time):'')+'</span></div></div>').join('');
+   vTxt.value='';
+  }
+ }catch(e){vOut.innerHTML='<p class="note">'+(e.code==='rate_limited'?'Trop de demandes, réessayez dans une minute.':e.code==='not_granted'?'L\'IA n\'est pas autorisée sur cette page.':'L\'IA n\'a pas répondu. Votre note est gardée, réessayez.')+'</p>'}
+ b.disabled=false;b.textContent='Envoyer à l\'IA';
+}
+
+$('#reprio').onclick=async()=>{
+ const open=items.filter(t=>t.kind==='task'&&!t.done).slice(0,80);if(!open.length||!sampleFn)return;
+ const b=$('#reprio');b.disabled=true;b.textContent='L\'IA classe…';
+ try{
+  const r=await sampleFn.json('Classe ces tâches d\'une gérante d\'auto-école débordée (pro et perso) par urgence et importance. '+ctx()+'prio : 1 = urgent (échéance aujourd\'hui ou demain, en retard, argent, administration), 2 = important cette semaine, 3 = normal, 4 = quand elle a le temps. Garde au plus 3 tâches en 1. Réponds uniquement en JSON : {"items":[{"id":"...","prio":1}]}.\n\nTâches :\n'+JSON.stringify(open.map(t=>({id:t.id,title:t.title,area:t.area,due:t.due||'',prio:pr(t)}))),{modelTier:'default'});
+  let n=0;for(const x of (r?.items||[])){const t=items.find(i=>i.id===x.id);if(t&&[1,2,3,4].includes(+x.prio)&&+x.prio!==pr(t)){n++;await save({...t,prio:+x.prio})}}
+  flash(n?n+' priorité(s) ajustée(s)':'Votre classement était déjà bon');
+ }catch(e){flash('Le classement n\'a pas marché, réessayez.')}
+ b.disabled=false;b.textContent='Re-classer mes tâches avec l\'IA';
+};
+
 (async()=>{
- const d=await use('dictation');if(!d)return;
- const btn=$('#micBtn');btn.hidden=false;let on=false;let base='';
- d.onPartial(({text})=>{$('#dump').value=base+text});
- d.onFinal(({text})=>{base=base+text+'\n';$('#dump').value=base});
- d.onState(({state})=>{on=state==='listening';btn.classList.toggle('on',on);btn.textContent=on?'■ Arrêter':'Dicter'});
- btn.onclick=()=>{if(on){d.stop();return}base=$('#dump').value?$('#dump').value.replace(/\n?$/,'\n'):'';d.start().catch(e=>{if(e&&e.code==='not_granted')btn.hidden=true})};
+ const d=await use('dictation');if(!d)return;dict=d;
+ vMic.hidden=false;$('#micBtn').hidden=false;setMic();
+ d.onPartial(({text})=>{if(target==='voice')vTxt.value=vBase+text;else $('#dump').value=dBase+text});
+ d.onFinal(({text})=>{if(target==='voice'){vBase=vBase+text+' ';vTxt.value=vBase}else{dBase=dBase+text+'\n';$('#dump').value=dBase}});
+ d.onState(({state})=>{listening=state==='listening';setMic()});
+ $('#micBtn').onclick=()=>{if(listening){d.stop();return}startDict('dump')};
 })();
+(async()=>{const sm=await use('sample');if(sm){sampleFn=sm;$('#reprio').hidden=false}})();
 
 const TABS=['vider','taches','rdv','objectifs','idees'];
 function route(){const h=location.hash.slice(1);const t=TABS.includes(h)?h:'taches';
