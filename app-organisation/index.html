@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ma Journée</title>
-<meta name="claude:search" content="Organiseur personnel pour reprendre le contrôle de sa journée : on vide sa tête en vrac, au clavier ou à la voix, et Claude trie en tâches, rendez-vous et objectifs. La page montre le prochain rendez-vous avec l'heure à laquelle partir, les tâches du jour séparées pro et perso, et trois objectifs au plus. Navigation par petits onglets carrés : vider ma tête, tâches, rendez-vous, objectifs, idées. Un bouton note vocale permet de dicter : une IA range directement rendez-vous et tâches, classées par priorité. Ressemble à un agenda minimaliste beige et vert sauge, style aesthetic, façon bullet journal ou to-do list.">
+<meta name="claude:search" content="Organiseur personnel pour reprendre le contrôle de sa journée : on vide sa tête en vrac, au clavier ou à la voix, et Claude trie en tâches, rendez-vous et objectifs. La page montre le prochain rendez-vous avec l'heure à laquelle partir, les tâches du jour séparées pro et perso, et trois objectifs au plus. Navigation par petits onglets carrés : vider ma tête, tâches, rendez-vous, objectifs, idées. Un bouton note vocale permet de dicter : une IA range directement rendez-vous et tâches, classées par priorité. Ressemble à un agenda chic noir, nude et doré, style Pinterest, façon bullet journal ou to-do list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday, calm and minimal: "aesthetic" planner, Pinterest/Notion mood
-   IDEA a linen-bound planner on a stone desk: sand paper, black ink, a sage ribbon
-   PICTURE the next appointment as a white card on the sand band: big serif time, "partez à"
-   COLOUR stone ground #f5f2ed, sand #e8e1d6, ink #2a2826, sage #6f7f62; night #1a1917
+/* VOICE everyday, chic and confident: "girl boss" Pinterest planner, not girly
+   IDEA a black leather planner with gold foil and nude paper
+   PICTURE the next appointment as a nude card on the black band: big serif time, gold "partez à"
+   COLOUR black band #151313, nude paper #faf5f1, blush #efdcd4, dusty rose #b86a62, gold #b8925a; night #121010
    TYPE Instrument Serif for title and times + DM Sans
-   LAYOUT sand band with title and card; tiles row; one column of content */
-:root{color-scheme:light dark;--bg:light-dark(#f5f2ed,#1a1917);--ink:light-dark(#2a2826,#ece7df);--mute:light-dark(#7d776f,#9c958b);--line:light-dark(#e2dbd0,#2f2d2a);--soft:light-dark(#ebe5db,#24221f);--red:light-dark(#e8e1d6,#22201d);--rose:light-dark(#2a2826,#ece7df);--sage:light-dark(#6f7f62,#a3b493);--hi:light-dark(#dfe5d6,#2e3529);--pro:light-dark(#4f5d45,#a3b493);--perso:light-dark(#8a6f55,#cfb294)}
+   LAYOUT black band with title and card; tiles row; one column of content */
+:root{color-scheme:light dark;--bg:light-dark(#faf5f1,#121010);--ink:light-dark(#151313,#f3e9e3);--mute:light-dark(#857671,#a8978f);--line:light-dark(#ecdcd3,#2e2725);--soft:light-dark(#f3e5dd,#1f1a19);--red:#151313;--rose:light-dark(#151313,#f3e9e3);--sage:light-dark(#b8925a,#d4b27c);--gold:light-dark(#b8925a,#d4b27c);--hi:light-dark(#efdcd4,#3a2a27);--pro:light-dark(#151313,#f3e9e3);--perso:light-dark(#b86a62,#e2a198)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -30,24 +30,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radius:8px;background:transparent;padding:10px 14px;min-height:44px}
 .band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.top{background:var(--red);color:var(--ink);border-bottom:1px solid var(--line)}
+.top{background:#151313;color:#f6ece6;border-bottom:3px solid var(--gold)}
+.top h1{color:#f6ece6}
+.top h1 em{color:#d4b27c}
 .top .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px;align-items:end}
 .date{font-size:17px;opacity:.9;margin-top:8px}
 h1{font-size:clamp(48px,7vw,72px);font-style:italic}
-.ticket{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;position:relative}
+.ticket{background:#f3e5dd;color:#151313;border:0;border-radius:14px;padding:22px 24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 22px;position:relative}
 .ticket::before{display:none;content:"";position:absolute;left:-1px;top:50%;width:14px;height:28px;margin-top:-14px;background:var(--red);border-radius:0 14px 14px 0}
 .ticket .big{font-size:clamp(52px,8vw,84px);grid-row:span 3;align-self:center}
 .ticket .what{font-weight:600;font-size:19px}
-.leave{display:inline-block;background:var(--hi);color:var(--ink);padding:3px 12px;border-radius:6px;font-weight:700;white-space:nowrap}
-.ticket .sub{color:var(--mute);font-size:15px}
+.leave{display:inline-block;background:#151313;color:#e9cf9f;padding:3px 12px;border-radius:6px;font-weight:700;white-space:nowrap}
+.ticket .sub{color:#7a6964;font-size:15px}
 .ticket.empty{grid-template-columns:1fr}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:620px;margin:0 0 28px}
 .tile{position:relative;aspect-ratio:1;border-radius:12px;background:var(--soft);color:var(--ink);text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;text-align:center;font-weight:500;font-size:14px;line-height:1.15;border:1px solid var(--line)}
-.tile svg{width:28px;height:28px;fill:none;stroke:var(--sage);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.tile svg{width:28px;height:28px;fill:none;stroke:var(--perso);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 .tile:hover{border-color:var(--ink)}
 .tile:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .tile.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.tile.on svg{stroke:var(--bg)}
+.tile.on svg{stroke:var(--gold)}
 .tile b{position:absolute;top:6px;right:8px;font-size:13px;min-width:22px;height:22px;border-radius:99px;background:var(--bg);color:var(--ink);border:1px solid var(--line);display:grid;place-items:center;padding:0 5px}
 .tile b:empty{display:none}
 .panes{max-width:760px}
@@ -78,7 +80,7 @@ h1{font-size:clamp(48px,7vw,72px);font-style:italic}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{min-height:38px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:99px;font-weight:500}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.goal{background:var(--soft);border-left:3px solid var(--sage);border-radius:6px;padding:14px 18px;margin-bottom:10px}
+.goal{background:var(--soft);border-left:3px solid var(--gold);border-radius:6px;padding:14px 18px;margin-bottom:10px}
 .goal .gt{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:24px!important;font-weight:700;font-size:19px}
 .goal .nx{margin-top:4px}
 .goal .nx b{background:var(--hi);color:var(--ink);font-weight:500;padding:0 8px;border-radius:4px}
@@ -86,12 +88,12 @@ h1{font-size:clamp(48px,7vw,72px);font-style:italic}
 .form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));margin-top:10px}
 .form .wide{grid-column:1/-1}
 .empty-s{color:var(--mute);padding:12px 0;border-top:1px solid var(--line)}
-.banner{background:var(--hi);color:var(--ink);border-radius:10px;padding:10px 14px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:22px;font-size:15px}
+.banner{background:var(--soft);color:var(--ink);border-radius:10px;padding:10px 14px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:22px;font-size:15px}
 .banner button{background:var(--ink);color:var(--bg);min-height:38px}
 .status{font-size:14px;color:var(--mute)}
 .review{margin-top:14px;display:grid;gap:6px}
 .review .task{grid-template-columns:auto minmax(0,1fr) auto}
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px 0 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:16px;box-shadow:0 8px 24px rgba(42,40,38,.25)}
+.fab{border:1px solid var(--gold);position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:8;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px 0 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:16px;box-shadow:0 8px 24px rgba(42,40,38,.25)}
 .fab svg,.vmic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .vmic{display:inline-flex;align-items:center;gap:8px}
 .sheet{position:fixed;inset:0;z-index:10;background:rgba(26,25,23,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -103,7 +105,7 @@ h1{font-size:clamp(48px,7vw,72px);font-style:italic}
 @media(prefers-reduced-motion:reduce){.vmic.on{animation:none}}
 .added{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .prio{min-height:28px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent;display:inline-grid;place-items:center}
-.p1{background:light-dark(#b8583e,#d9876d);color:light-dark(#fff,#1a1917)}
+.p1{background:light-dark(#b86a62,#e2a198);color:light-dark(#fff,#121010)}
 .p2{background:var(--hi);color:var(--ink)}
 .p3{background:none;border-color:var(--line);color:var(--mute)}
 .p4{background:none;color:var(--mute);font-weight:400}
@@ -122,9 +124,9 @@ a{color:inherit}
 <header class="top band">
  <div class="wrap">
   <div>
-   <h1>Ma journée</h1>
+   <h1>Ma <em>journée</em></h1>
    <div class="date" id="today"></div>
-   <div class="status" id="status" style="color:var(--ink);opacity:.8;margin-top:10px">Chargement…</div>
+   <div class="status" id="status" style="color:#cbb9b0;margin-top:10px">Chargement…</div>
   </div>
   <div class="ticket" id="next"></div>
  </div>
