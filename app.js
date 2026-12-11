@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · promotions sur les forfaits';
+const APP_VERSION = '2026-12-11 · examen posé depuis la colonne de gauche';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -703,7 +703,7 @@ function typePose(eid) {
   return der ? baseDe(der.type) : 'plateau';
 }
 // Ce que fait l'élève choisi à gauche : leçon, évaluation, examen blanc, prépa examen
-const MODES_POSE = { lecon: '🏍️ Leçon', evaluation: '🧭 Évaluation', blanc: '📝 Examen blanc', prepa: '🎯 Prépa examen' };
+const MODES_POSE = { lecon: '🏍️ Leçon', evaluation: '🧭 Évaluation', blanc: '📝 Examen blanc', prepa: '🎯 Prépa examen', examen: '🎓 Examen' };
 const modePose = (eid) => (UI.modePose && UI.modePose.eid === eid ? UI.modePose.m : 'lecon');
 function placerDirect(o) {
   const e = byId('eleves', UI.eleveSel); if (!e) return;
@@ -713,6 +713,8 @@ function placerDirect(o) {
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà inscrit à cet examen.`, true);
     if (l.eleves.length >= capDe(l)) return toast(`Plus de place à cet examen (${l.eleves.length}/${capDe(l)}). Ajoutez une place dans l'examen si vous en avez réservé une.`, true);
     essai = Object.assign({}, l, { eleves: l.eleves.concat([p]) });
+  } else if (l && modePose(e.id) === 'examen') {
+    return toast("Pour un examen, sélectionnez un créneau libre (ou double-cliquez sur un examen qui a encore de la place).", true);
   } else if (l) {
     if (categorie(l.type) !== 'lecon') return toast('Double-clic : seulement sur une leçon ou un examen (pour un examen blanc, ouvrez-le).', true);
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà dans cette leçon.`, true);
@@ -725,15 +727,17 @@ function placerDirect(o) {
     if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
   } else {
     // type : celui de sa dernière leçon (sinon plateau), durée habituelle, arrêtée avant la leçon suivante du moniteur
-    const type = typePose(e.id);
+    const exam = modePose(e.id) === 'examen';
+    const type = exam ? (typePose(e.id) === 'circulation' ? 'exam_circulation' : 'exam_plateau') : typePose(e.id);
     const debut = toMin(o.t);
     const suivante = DB.seances.filter((x) => x.date === o.date && x.moniteurId === o.mon).map((x) => toMin(x.debut)).filter((t) => t > debut).sort((a, b) => a - b)[0];
-    let fin = o.fin != null ? toMin(o.fin) : Math.min(debut + dureeDe(type), toMin(DB.settings.heureMax));
+    let fin = o.fin != null ? toMin(o.fin) : Math.min(debut + (exam ? (DB.settings.dureeDefaut[type] || 180) : dureeDe(type)), toMin(DB.settings.heureMax));
     if (modePose(e.id) === 'evaluation' && o.fin == null) fin = Math.min(fin, debut + 60); // l'évaluation dure 1h
     if (suivante != null && suivante < fin) fin = suivante;
     if (fin - debut < 30) return toast('Pas assez de temps libre à cet horaire.', true);
     essai = { id: uid(), type, date: o.date, debut: o.t, fin: fromMin(fin), moniteurId: o.mon, lieu: '', eleves: [p] };
-    if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
+    if (exam) essai.places = 1;
+    else if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
   }
   const { errors } = seanceConflicts(essai);
   if (errors.length) return toast(errors[0], true);
@@ -743,7 +747,7 @@ function placerDirect(o) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
   const s = l || nouvelle; const h = horaireP(s, p);
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}`);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}${nouvelle && isExam(nouvelle.type) ? ' · cliquez sur l’examen pour ajouter le centre' : ''}`);
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé

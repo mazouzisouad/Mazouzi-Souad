@@ -1444,3 +1444,6 @@ td.imp-bloc select { background: #fef3c7; border-color: #f59e0b; font-weight: 60
 .promo-coche { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .promo-coche input { width: auto; }
 .cl-promo { font-size: 12px; font-weight: 700; color: #c2410c; background: #ffedd5; border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+
+.pa-mode button.on.examen { background: #dc2626; border-color: #dc2626; }
+.pa-mode button.examen { grid-column: 1 / -1; }
