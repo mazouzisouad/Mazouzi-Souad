@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-04 · encaisser : « préparation d’examen » retirée des options';
+const APP_VERSION = '2026-12-11 · cartes de RDV : seulement les nouveaux rendez-vous';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -435,7 +435,21 @@ function nonFactures(eid) {
 }
 function rdvAVenir(eleveId) {
   const now = todayISO();
-  return eleveSeances(eleveId).filter((s) => s.date >= now && s.eleves.find((p) => p.eleveId === eleveId).statut === 'prevu');
+  const h = new Date(); const hh = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
+  return eleveSeances(eleveId).filter((s) => (s.date > now || (s.date === now && s.fin > hh)) && s.eleves.find((p) => p.eleveId === eleveId).statut === 'prevu');
+}
+// Carte de RDV comme AGX : on n'envoie que les RDV pas encore envoyés (un RDV déplacé redevient « nouveau »)
+const cleRdv = (s) => s.date + ' ' + s.debut;
+function rdvNouveaux(eleveId) {
+  const e = byId('eleves', eleveId); const deja = (e && e.rdvEnvoyes) || {};
+  return rdvAVenir(eleveId).filter((s) => deja[s.id] !== cleRdv(s));
+}
+function marquerRdvEnvoyes(eleveId, seances) {
+  const e = byId('eleves', eleveId); if (!e) return;
+  const auj = todayISO(); const deja = {};
+  for (const [id, k] of Object.entries(e.rdvEnvoyes || {})) if (k.slice(0, 10) >= auj) deja[id] = k; // on oublie le passé
+  for (const x of seances) deja[x.id] = cleRdv(x);
+  e.rdvEnvoyes = deja; save();
 }
 
 /* ---------------------------------------------------------------------
@@ -2870,7 +2884,7 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody = '' }) {
+function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody = '', onEnvoi = null }) {
   const blob = doc.output('blob');
   const file = new File([blob], filename, { type: 'application/pdf' });
   const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
@@ -2903,6 +2917,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
         const b = ev.target.closest('[data-send]');
         if (!b) return;
         const k = b.dataset.send;
+        if (onEnvoi) onEnvoi(k);
         try {
           if (k === 'auto') {
             b.disabled = true;
@@ -2948,25 +2963,24 @@ function sendFacture(id) {
 
 // Liste des élèves qui ont des rendez-vous à venir : envoyer leur carte (comme dans AGX)
 function openCartesRdv() {
-  const auj = todayISO(), fin = addDays(auj, 14);
-  const parEleve = new Map();
-  for (const s of DB.seances) {
-    if (s.date < auj || s.date > fin) continue;
-    for (const p of s.eleves) if (p.statut === 'prevu') { if (!parEleve.has(p.eleveId)) parEleve.set(p.eleveId, []); parEleve.get(p.eleveId).push(s); }
-  }
-  const lignes = [...parEleve.entries()].map(([id, ss]) => ({ e: byId('eleves', id), ss: ss.sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut)) }))
-    .filter((x) => x.e).sort((a, b) => (a.ss[0].date + a.ss[0].debut).localeCompare(b.ss[0].date + b.ss[0].debut));
+  const auj = todayISO();
   const envoyees = UI.cartesEnvoyees || (UI.cartesEnvoyees = new Set());
+  const ids = new Set();
+  for (const s of DB.seances) if (s.date >= auj) for (const p of s.eleves) if (p.statut === 'prevu') ids.add(p.eleveId);
+  const lignes = [...ids].map((id) => ({ e: byId('eleves', id), ss: rdvNouveaux(id) }))
+    .filter((x) => x.e && (x.ss.length || envoyees.has(x.e.id)))
+    .map((x) => (x.ss.length ? x : { e: x.e, ss: rdvAVenir(x.e.id) })).filter((x) => x.ss.length)
+    .sort((a, b) => (a.ss[0].date + a.ss[0].debut).localeCompare(b.ss[0].date + b.ss[0].debut));
   openModal({
     title: '📇 Cartes de rendez-vous à envoyer',
     wide: true,
-    body: lignes.length ? `<p class="small muted" style="margin-top:0">Élèves qui ont des rendez-vous dans les 15 prochains jours. Cliquez sur « Envoyer » : la carte (PDF) part par e-mail, SMS ou WhatsApp.</p>
+    body: lignes.length ? `<p class="small muted" style="margin-top:0">Élèves qui ont de <b>nouveaux</b> rendez-vous, pas encore envoyés. La carte ne contient que ces nouveaux RDV, comme sur AGX.</p>
       <div class="cartes-liste">${lignes.map(({ e, ss }) => `<div class="carte-ligne ${envoyees.has(e.id) ? 'faite' : ''}">
         <span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span>
-        <span class="carte-nom"><b>${esc(eleveNom(e))}</b><small>${ss.length} RDV · prochain ${esc(fmtDayHead(ss[0].date))} ${ss[0].debut}${e.tel ? '' : ' · <span class="txt-bad">pas de téléphone</span>'}</small></span>
+        <span class="carte-nom"><b>${esc(eleveNom(e))}</b><small>${envoyees.has(e.id) ? ss.length + ' RDV' : ss.length + ' nouveau' + (ss.length > 1 ? 'x' : '') + ' RDV'} · prochain ${esc(fmtDayHead(ss[0].date))} ${ss[0].debut}${e.tel ? '' : ' · <span class="txt-bad">pas de téléphone</span>'}</small></span>
         ${envoyees.has(e.id) ? '<span class="badge ok">envoyée</span>' : ''}
         <button class="btn small ${envoyees.has(e.id) ? '' : 'primary'}" data-action="carteRdvDepuisListe" data-id="${e.id}">📇 Envoyer</button></div>`).join('')}</div>`
-      : '<div class="card empty">Aucun élève n\'a de rendez-vous dans les 15 prochains jours.</div>',
+      : '<div class="card empty">✅ Toutes les cartes sont à jour : aucun nouveau rendez-vous à envoyer.</div>',
     foot: '<button class="btn" data-action="closeModal">Fermer</button>',
   });
 }
@@ -2976,9 +2990,13 @@ function prixEvaluation(eleveId) {
   const a = agenceDe(byId('eleves', eleveId));
   return a && a.prixEvaluation != null && a.prixEvaluation !== '' ? Number(a.prixEvaluation) || 0 : (DB.settings.tarifEvaluation ?? 50);
 }
-function sendCarteRdv(eleveId) {
+function sendCarteRdv(eleveId, tous = false) {
   const e = byId('eleves', eleveId);
-  const seances = rdvAVenir(eleveId);
+  const avenir = rdvAVenir(eleveId), nouveaux = rdvNouveaux(eleveId);
+  const seances = tous || !nouveaux.length ? avenir : nouveaux;
+  const choix = nouveaux.length && nouveaux.length < avenir.length
+    ? (tous ? `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="0">Seulement les ${nouveaux.length} nouveaux</button>`
+      : `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="1">Mettre tous les RDV à venir (${avenir.length})</button>`) : '';
   openSendDialog({
     title: 'Envoyer la carte de RDV',
     doc: buildCarteRdvPdf(eleveId, seances),
@@ -2987,8 +3005,9 @@ function sendCarteRdv(eleveId) {
     subject: `Vos rendez-vous moto - ${ecoleDe(agenceDe(e)).nom}`,
     text: texteCarteRdv(eleveId, seances),
     extraBody: seances.length
-      ? `<div class="alert info">${seances.length} rendez-vous à venir sur la carte.</div>`
+      ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Tous ses RDV ont déjà été envoyés — la carte reprend les ${seances.length} à venir.` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
       : '<div class="alert warn">Aucun rendez-vous à venir pour cet élève.</div>',
+    onEnvoi: () => marquerRdvEnvoyes(eleveId, seances),
   });
 }
 
@@ -3651,6 +3670,7 @@ const ACTIONS = {
     save(); closeModal(); render(); toast('Élève supprimé');
   },
   carteRdv(d) { sendCarteRdv(d.id); },
+  carteRdvTous(d) { sendCarteRdv(d.id, d.tous === '1'); },
   cartesRdvListe() { openCartesRdv(); },
   carteRdvDepuisListe(d) { (UI.cartesEnvoyees || (UI.cartesEnvoyees = new Set())).add(d.id); sendCarteRdv(d.id); },
 
