@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · carte de RDV : seulement les prochains rendez-vous';
+const APP_VERSION = '2026-12-11 · import RdvPermis : places bloquées (noms de blocage)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1670,6 +1670,23 @@ function analyserImport(texte) {
 
 let importRows = [];
 let importInconnus = [];
+// Noms « bidon » mis sur RdvPermis pour garder une place : l'appli s'en souvient et n'en fait pas des élèves
+const cleNom = (t) => norm(t).replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+const nomsBlocage = () => DB.settings.nomsBlocage || (DB.settings.nomsBlocage = []);
+function estNomBlocage(nom) {
+  const mots = cleNom(nom).split(' ').filter(Boolean); if (!mots.length) return false;
+  return nomsBlocage().some((b) => { const bm = b.split(' '); return bm.every((m) => mots.includes(m)) || mots.every((m) => bm.includes(m)); });
+}
+function retenirBlocage(nom) { const k = cleNom(nom); if (k && !nomsBlocage().includes(k)) { nomsBlocage().push(k); save(); } }
+// après lecture : les noms de blocage deviennent des « places bloquées »
+function appliquerBlocages() {
+  for (const r of importRows) { const e = byId('eleves', r.eleveId); if (e && estNomBlocage(e.nom + ' ' + e.prenom)) { r.bloc = true; r.nomLu = e.nom.toUpperCase() + ' ' + e.prenom; r.eleveId = ''; } }
+  importInconnus = importInconnus.filter((x) => {
+    if (!estNomBlocage(x.nom + ' ' + x.prenom)) return true;
+    importRows.push({ eleveId: '', bloc: true, nomLu: x.nom + ' ' + x.prenom, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
+    return false;
+  });
+}
 let importTexte = '';
 
 // Lire le texte d'une photo (OCR, sur l'appareil : l'image n'est envoyée nulle part)
@@ -1752,12 +1769,12 @@ function openImport() {
 }
 
 function openImportApercu() {
-  const optEleves = (sel) => `<option value="">— Élève —</option>` + DB.eleves.slice().sort(triNom).map((e) => `<option value="${e.id}" ${sel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('');
+  const optEleves = (sel, bloc) => `<option value="">— Élève —</option><option value="__bloc__" ${bloc ? 'selected' : ''}>🔒 Place bloquée (élève à remplacer)</option>` + DB.eleves.slice().sort(triNom).map((e) => `<option value="${e.id}" ${sel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('');
   openModal({
     title: '📥 Vérifier avant d\'ajouter au planning',
     wide: true,
     body: `
-      ${importRows.length ? `<p class="small muted">${importRows.length} élève(s) trouvé(s). Corrigez si besoin, puis validez.</p>`
+      ${importRows.length ? `<p class="small muted">${importRows.filter((r) => !r.bloc).length} élève(s) trouvé(s)${importRows.some((r) => r.bloc) ? ` · <b>🔒 ${importRows.filter((r) => r.bloc).length} place(s) bloquée(s)</b> : l'examen est réservé, sans élève, à remplacer plus tard` : ''}. Corrigez si besoin, puis validez.</p>`
         : '<div class="alert warn">Aucun élève reconnu dans le texte. Vérifiez que les élèves existent dans l\'appli, ou ajoutez les lignes à la main.</div>'}
       <div class="row" style="margin-bottom:10px">
         <label class="small" style="display:flex;align-items:center;gap:6px"><strong>Centre d'examen pour toutes les lignes :</strong><input id="imp-centre-tous" placeholder="ex : TREMBLAY" style="width:180px" value="${esc(importRows.length && importRows.every((r) => r.lieu === importRows[0].lieu) ? importRows[0].lieu || '' : '')}"><button type="button" class="btn small" data-action="impCentreTous">Appliquer</button></label>
@@ -1768,7 +1785,7 @@ function openImportApercu() {
       <div class="table-wrap lines-table"><table>
         <thead><tr><th>Élève</th><th>Épreuve</th><th>Date</th><th>Heure</th><th>Centre d'examen</th><th>Moniteur</th><th></th></tr></thead>
         <tbody>${importRows.map((r, i) => `<tr>
-          <td><select data-on-change="impEdit" data-i="${i}" data-k="eleveId">${optEleves(r.eleveId)}</select></td>
+          <td class="${r.bloc ? 'imp-bloc' : ''}"><select data-on-change="impEdit" data-i="${i}" data-k="eleveId">${optEleves(r.eleveId, r.bloc)}</select>${r.bloc && r.nomLu ? `<div class="small muted">lu : ${esc(r.nomLu)}</div>` : ''}</td>
           <td><select data-on-change="impEdit" data-i="${i}" data-k="type">
             <option value="exam_plateau" ${r.type === 'exam_plateau' ? 'selected' : ''}>Plateau</option>
             <option value="exam_circulation" ${r.type === 'exam_circulation' ? 'selected' : ''}>Circulation</option></select></td>
@@ -1780,7 +1797,8 @@ function openImportApercu() {
         </tr>`).join('')}</tbody>
       </table></div>
       <button class="btn small" style="margin-top:8px" data-action="impAdd">+ Ajouter une ligne</button>
-      ${importInconnus.length ? `<div class="imp-inconnus"><div class="lbl" style="margin:12px 0 4px">Noms lus, pas encore dans l'appli</div>${importInconnus.map((x, i) => `<div class="imp-inconnu"><span><b>${esc(x.nom)}</b> ${esc(x.prenom)} <span class="muted small">${x.type === 'exam_circulation' ? 'circulation' : 'plateau'}${x.date ? ' · ' + fmtDate(x.date) : ''} ${esc(x.debut || '')}</span></span><button class="btn small" data-action="impCreer" data-i="${i}">+ Créer l'élève et l'ajouter</button></div>`).join('')}</div>` : ''}`,
+      ${importInconnus.length ? `<div class="imp-inconnus"><div class="lbl" style="margin:12px 0 4px">Noms lus, pas encore dans l'appli</div>${importInconnus.map((x, i) => `<div class="imp-inconnu"><span><b>${esc(x.nom)}</b> ${esc(x.prenom)} <span class="muted small">${x.type === 'exam_circulation' ? 'circulation' : 'plateau'}${x.date ? ' · ' + fmtDate(x.date) : ''} ${esc(x.debut || '')}</span></span><span class="imp-inc-btns"><button class="btn small" data-action="impBloc" data-i="${i}" title="Nom mis sur RdvPermis juste pour garder la place : l'appli s'en souviendra">🔒 Place à bloquer</button><button class="btn small" data-action="impCreer" data-i="${i}">+ Créer l'élève</button></span></div>`).join('')}</div>` : ''}
+      ${nomsBlocage().length ? `<div class="small muted imp-noms-bloc">🔒 Noms de blocage retenus : ${nomsBlocage().map((n, i) => `<span class="chip-bloc">${esc(n.toUpperCase())} <button class="lien" data-action="impOublierBloc" data-i="${i}" title="Ce n'est plus un nom de blocage">✕</button></span>`).join(' ')}</div>` : ''}`,
     foot: `<div class="left"><button class="btn" data-action="importRetour">◀ Modifier le texte</button></div>
       <button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" data-action="importValider">Ajouter au planning</button>`,
@@ -1798,16 +1816,19 @@ function validerImport() {
   UI.importAgRdv = agRdv;
   const monId = $('#imp-mon').value;
   UI.importMon = monId;
-  const rows = importRows.filter((r) => r.eleveId && r.date && r.debut);
-  if (!rows.length) return toast('Rien à ajouter : vérifiez les élèves et les dates', true);
+  const tout = importRows.filter((r) => (r.eleveId || r.bloc) && r.date && r.debut);
+  const rows = tout.filter((r) => r.eleveId);
+  const blocs = tout.filter((r) => r.bloc);
+  if (!tout.length) return toast('Rien à ajouter : vérifiez les élèves et les dates', true);
   let ajoutes = 0; let deja = 0; const erreurs = [];
+  const memeCreneau = (y, r) => y.type === r.type && y.date === r.date && y.debut === r.debut && (y.mon || monId) === (r.mon || monId);
   for (const r of rows) {
     // déjà au planning pour cette épreuve ce jour-là ?
     if (DB.seances.some((s) => s.type === r.type && s.date === r.date && s.eleves.some((p) => p.eleveId === r.eleveId))) { deja++; continue; }
     // examen existant au même moment → on y ajoute l'élève ; sinon on crée le créneau
     let s = DB.seances.find((x) => x.type === r.type && x.date === r.date && x.debut === r.debut && (!r.mon || x.moniteurId === r.mon) && (!r.lieu || !x.lieu || norm(x.lieu) === norm(r.lieu)));
     const nouveau = !s;
-    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, places: rows.filter((y) => y.type === r.type && y.date === r.date && y.debut === r.debut && (y.mon || monId) === (r.mon || monId)).length, eleves: [] };
+    if (nouveau) s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, places: tout.filter((y) => memeCreneau(y, r)).length, eleves: [] };
     else if (Number(s.places) > 0 && s.eleves.length >= Number(s.places)) s.places = s.eleves.length + 1; // une place de plus prise sur RdvPermis
     const essai = { ...s, eleves: [...s.eleves, { eleveId: r.eleveId, statut: 'prevu' }] };
     const { errors } = seanceConflicts(essai);
@@ -1818,22 +1839,40 @@ function validerImport() {
     if (nouveau) DB.seances.push(s);
     ajoutes++;
   }
+  // places bloquées : l'examen est créé (ou agrandi) avec des places libres « à attribuer »
+  let bloques = 0;
+  for (const r of blocs) {
+    if (r.done) continue;
+    const groupe = blocs.filter((y) => memeCreneau(y, r)); groupe.forEach((y) => { y.done = true; });
+    let s = DB.seances.find((x) => x.type === r.type && x.date === r.date && x.debut === r.debut && x.moniteurId === (r.mon || monId) && (!r.lieu || !x.lieu || norm(x.lieu) === norm(r.lieu)));
+    if (!s) {
+      s = { id: uid(), type: r.type, date: r.date, debut: r.debut, fin: fromMin(toMin(r.debut) + (DB.settings.dureeDefaut[r.type] || 180)), moniteurId: r.mon || monId, lieu: r.lieu, places: 0, eleves: [] };
+      const { errors } = seanceConflicts(s);
+      if (errors.length) { erreurs.push(`Place bloquée du ${fmtDate(r.date)} ${r.debut} : ${errors[0]}`); continue; }
+      DB.seances.push(s);
+    }
+    const voulu = s.eleves.length + groupe.length;
+    if ((Number(s.places) || 0) < voulu) { bloques += voulu - (Number(s.places) || s.eleves.length); s.places = voulu; }
+    if (!s.lieu && r.lieu) s.lieu = r.lieu;
+    if (agRdv && !s.agenceRdv) s.agenceRdv = agRdv;
+  }
+  blocs.forEach((y) => { delete y.done; });
   save();
-  if (ajoutes) {
-    const premier = rows.map((r) => r.date).sort()[0];
+  if (ajoutes || bloques) {
+    const premier = tout.map((r) => r.date).sort()[0];
     UI.date = premier; UI.mode = 'jour';
     go('planning');
   }
   if (erreurs.length) {
     openModal({
       title: 'Import terminé avec des alertes',
-      body: `<p>${ajoutes} élève(s) ajouté(s) au planning${deja ? `, ${deja} déjà présent(s)` : ''}.</p>
+      body: `<p>${ajoutes} élève(s) ajouté(s) au planning${bloques ? `, ${bloques} place(s) bloquée(s)` : ''}${deja ? `, ${deja} déjà présent(s)` : ''}.</p>
         ${erreurs.map((e) => `<div class="alert bad">⛔ ${esc(e)}</div>`).join('')}`,
       foot: '<button class="btn primary" data-action="closeModal">OK</button>',
     });
   } else {
     closeModal();
-    toast(`${ajoutes} élève(s) ajouté(s) aux examens${deja ? ` · ${deja} déjà au planning` : ''}`);
+    toast(`${ajoutes} élève(s) ajouté(s) aux examens${bloques ? ` · 🔒 ${bloques} place(s) bloquée(s) à attribuer` : ''}${deja ? ` · ${deja} déjà au planning` : ''}`);
   }
   importTexte = '';
 }
@@ -3618,11 +3657,31 @@ const ACTIONS = {
     importTexte = $('#imp-texte').value;
     if (!importTexte.trim()) return toast('Collez d\'abord le texte', true);
     importRows = analyserImport(importTexte);
+    appliquerBlocages();
     UI.importAgRdv = undefined;
     openImportApercu();
   },
   importRetour() { openImport(); },
-  impEdit(d, el) { importRows[+d.i][d.k] = el.value; },
+  impEdit(d, el) {
+    const r = importRows[+d.i];
+    if (d.k === 'eleveId' && el.value === '__bloc__') { // place bloquée : on retient le nom lu (ou celui de l'élève reconnu)
+      const e = byId('eleves', r.eleveId); const nom = r.nomLu || (e ? e.nom + ' ' + e.prenom : '');
+      if (nom) retenirBlocage(nom);
+      r.bloc = true; r.nomLu = nom; r.eleveId = ''; return;
+    }
+    if (d.k === 'eleveId') r.bloc = false;
+    r[d.k] = el.value;
+  },
+  impBloc(d) {
+    const x = importInconnus[+d.i]; if (!x) return;
+    $$('.modal [data-on-change=impEdit]').forEach((el) => { const r = importRows[+el.dataset.i]; if (r && el.value !== '__bloc__') r[el.dataset.k] = el.value; });
+    UI.importMon = $('#imp-mon').value;
+    retenirBlocage(x.nom + ' ' + x.prenom);
+    importRows.push({ eleveId: '', bloc: true, nomLu: x.nom + ' ' + x.prenom, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
+    importInconnus.splice(+d.i, 1);
+    openImportApercu(); toast(`🔒 « ${x.nom} ${x.prenom} » : place bloquée. Ce nom sera reconnu automatiquement la prochaine fois.`);
+  },
+  impOublierBloc(d) { UI.importMon = $('#imp-mon').value; nomsBlocage().splice(+d.i, 1); save(); openImportApercu(); },
   impMonTous(d, el) { UI.importMon = el.value; importRows.forEach((r) => { r.mon = el.value; }); $$('.modal select[data-k=mon]').forEach((x) => { x.value = el.value; }); },
   impAgRdv(d, el) { UI.importAgRdv = el.value; },
   impCentreTous() {

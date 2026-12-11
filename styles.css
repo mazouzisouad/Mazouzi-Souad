@@ -1418,3 +1418,10 @@ main.pleine-largeur .alert, main.pleine-largeur .bandeau { padding-top: 6px; pad
 /* Carte de RDV : contact manquant */
 .carte-manque { line-height: 1.6; }
 .carte-manque .btn { margin-top: 6px; }
+
+/* Import RdvPermis : places bloquées */
+td.imp-bloc select { background: #fef3c7; border-color: #f59e0b; font-weight: 600; }
+.imp-inc-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.imp-noms-bloc { margin-top: 10px; line-height: 2; }
+.chip-bloc { display: inline-flex; align-items: center; gap: 4px; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 8px; font-weight: 600; }
+.chip-bloc .lien { border: 0; background: none; cursor: pointer; color: inherit; padding: 0 2px; }
