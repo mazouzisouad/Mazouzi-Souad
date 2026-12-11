@@ -196,7 +196,7 @@ function blocCompte(eid) {
 
     ${!forfaitBase(e) ? `<button type="button" class="cl-sans-forfait" data-action="choisirForfait" data-id="${eid}">📦 <b>Aucun forfait</b> : ses heures sont comptées à l'heure. <u>Choisir son forfait</u> (ex. Forfait A2 20h)</button>` : ''}
     <div class="cl-chips">
-      ${base ? chip('📦', esc(base.libelle || 'Forfait'), Number(base.prix) || 0) : chip('🏍️', `Leçons à l'heure (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
+      ${base ? chip('📦', esc(base.libelle || 'Forfait') + (base.promo ? ` <span class="cl-promo" title="Au lieu de ${eur(base.promo.avant)}">🏷️ ${esc(base.promo.nom)}</span>` : ''), Number(base.prix) || 0) : chip('🏍️', `Leçons à l'heure (${fmtH(c.heuresFaites)})`, round2(c.total - c.examens - c.autres))}
       ${f && f.ajouts ? f.ajouts.map((a) => chip('➕', esc(a.libelle), Number(a.prix) || 0, `<button class="cl-x" data-action="retirerAjout" data-id="${eid}" data-a="${esc(a.id)}" title="Retirer">✕</button>`)).join('') : ''}
       ${f && c.montantHeuresSup ? chip('⏱', `${fmtH(c.heuresSup)} à l'unité`, c.montantHeuresSup) : ''}
       ${c.evaluations ? chip('🧭', 'Évaluation', c.evaluations) : ''}
@@ -242,7 +242,7 @@ function openAjoutHeures(eid) {
     body: `
       <div class="seg" style="margin-bottom:10px"><button type="button" class="on" data-action="ajoutGenre" data-g="unite">⏱ Heures à l'unité</button><button type="button" data-action="ajoutGenre" data-g="forfait">📦 Un forfait en plus</button></div>
       <form id="ajout-form" class="form-grid" onsubmit="return false">
-        <div class="field full aj-forfait" hidden><span>Forfait</span><select id="aj-forfait">${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixPour(p, e.agenceId)}" data-h="${heuresLib(p)}">${esc(p.libelle)} — ${eur(prixPour(p, e.agenceId))}</option>`).join('') || '<option value="">Aucun forfait dans Paramètres</option>'}</select></div>
+        <div class="field full aj-forfait" hidden><span>Forfait</span><select id="aj-forfait">${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixAvecPromo(p, e.agenceId).prix}" data-h="${heuresLib(p)}">${esc(p.libelle)} — ${esc(libPrixPromo(p, e.agenceId))}</option>`).join('') || '<option value="">Aucun forfait dans Paramètres</option>'}</select></div>
         <label class="field aj-unite"><span>Nombre d'heures</span><input id="aj-h" type="number" step="0.5" min="0.5" value="2"></label>
         <label class="field aj-unite"><span>Prix de l'heure (€)</span><input id="aj-pu" type="number" step="0.01" min="0" value="${tarif}"></label>
         <label class="field"><span>Total (€)</span><input id="aj-prix" type="number" step="0.01" min="0" value="${round2(2 * tarif)}"></label>
@@ -274,7 +274,7 @@ function openForfait(eid) {
         <label class="field full"><span>Forfait choisi</span>
           <select id="ff-choix" data-on-change="forfaitChoix">
             <option value="">— Personnalisé —</option>
-            ${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixPour(p, e.agenceId)}" data-h="${heuresLib(p) || ''}" ${f.prestationId === p.id ? 'selected' : ''}>${esc(p.libelle)} — ${eur(prixPour(p, e.agenceId))}${heuresLib(p) && !/\d\s*h\b/i.test(p.libelle) ? ` · ${fmtH(heuresLib(p))}` : ''}</option>`).join('')}
+            ${forfaits.map((p) => `<option value="${p.id}" data-lib="${esc(p.libelle)}" data-prix="${prixAvecPromo(p, e.agenceId).prix}" data-h="${heuresLib(p) || ''}" ${f.prestationId === p.id ? 'selected' : ''}>${esc(p.libelle)} — ${esc(libPrixPromo(p, e.agenceId))}${heuresLib(p) && !/\d\s*h\b/i.test(p.libelle) ? ` · ${fmtH(heuresLib(p))}` : ''}</option>`).join('')}
           </select></label>
         <label class="field full"><span>Libellé</span><input name="libelle" id="ff-lib" value="${esc(f.libelle || '')}" required placeholder="ex : Forfait 20h A2"></label>
         <label class="field"><span>Prix total (€)</span><input name="prix" id="ff-prix" type="number" step="0.01" min="0" value="${esc(f.prix ?? '')}" required></label>
@@ -305,6 +305,8 @@ const COMPTE_ACTIONS = {
       const o = $('#aj-forfait').selectedOptions[0];
       if (!o || !o.value) return toast('Ajoutez d\'abord ce forfait dans Paramètres → Prestations.', true);
       a = { id: uid(), prestationId: o.value, libelle: o.dataset.lib, heures: Number(o.dataset.h) || 0, prix: round2($('#aj-prix').value), date: $('#aj-date').value || todayISO() };
+      const xp = byId('prestations', o.value) ? prixAvecPromo(byId('prestations', o.value), e.agenceId, a.date) : null;
+      if (xp && xp.promo && Math.abs(xp.prix - a.prix) < 0.01) a.promo = promoInfo(xp);
     } else {
       const h = Number($('#aj-h').value) || 0;
       if (h <= 0) return toast("Indiquez le nombre d'heures.", true);
@@ -329,6 +331,10 @@ const COMPTE_ACTIONS = {
     const v = formData(form);
     const e = byId('eleves', d.id);
     e.forfait = { prestationId: $('#ff-choix').value || '', libelle: v.libelle.trim(), prix: round2(v.prix), heures: Number(v.heures) || 0, date: v.date || todayISO() };
+    // promo : retenue si le prix choisi est bien celui de la promo
+    const pf = e.forfait.prestationId && byId('prestations', e.forfait.prestationId);
+    const xp = pf ? prixAvecPromo(pf, e.agenceId, e.forfait.date) : null;
+    if (xp && xp.promo && Math.abs(xp.prix - e.forfait.prix) < 0.01) e.forfait.promo = promoInfo(xp);
     save(); closeModal(); render(); toast('📦 Forfait enregistré');
   },
   retirerForfait(d) {

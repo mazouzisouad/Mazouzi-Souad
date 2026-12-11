@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · import RdvPermis : lecture des lignes, heure, noms et centres retenus';
+const APP_VERSION = '2026-12-11 · promotions sur les forfaits';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2578,7 +2578,7 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
         if (isNew) {
           target = { id: uid(), inscription: todayISO(), ...data }; DB.eleves.push(target);
           const pr = forfaitId && byId('prestations', forfaitId);
-          if (pr) target.forfait = { prestationId: pr.id, libelle: pr.libelle, prix: round2(prixPour(pr, target.agenceId)), heures: heuresDuForfait(pr), date: todayISO() };
+          if (pr) { const xp = prixAvecPromo(pr, target.agenceId); target.forfait = { prestationId: pr.id, libelle: pr.libelle, prix: round2(xp.prix), heures: heuresDuForfait(pr), date: todayISO() }; if (xp.promo) target.forfait.promo = promoInfo(xp); }
         }
         else { target = byId('eleves', e.id); Object.assign(target, data); }
         save();
@@ -3235,6 +3235,7 @@ function viewParametres() {
       ${DB.prestations.map((p) => ligne(`<span class="name">${heuresDuForfait(p) ? '📦 ' : ''}${esc(p.libelle)}${heuresDuForfait(p) ? ` <span class="muted small">· ${fmtH(heuresDuForfait(p))} incluses</span>` : ''}</span><strong>${prixAffiche(p)}</strong>`, 'editPrestation', p.id)).join('')}
       <button class="btn" data-action="editPrestation">+ Ajouter</button>
     </div>
+    ${viewParamPromos()}
     ${viewAcces()}
     ${viewParamEmail()}
     <div class="card">
@@ -4147,7 +4148,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
