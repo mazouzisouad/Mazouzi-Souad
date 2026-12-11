@@ -1414,3 +1414,7 @@ main.pleine-largeur .alert, main.pleine-largeur .bandeau { padding-top: 6px; pad
 .pay-main { margin-top: 6px; border-top: 1px dashed #cbd5e1; padding-top: 6px; }
 .pay-main summary { cursor: pointer; font-weight: 700; font-size: 13px; color: #0f172a; padding: 4px 0; }
 .pay-main .pay-poste-m input::placeholder { font-weight: 400; }
+
+/* Carte de RDV : contact manquant */
+.carte-manque { line-height: 1.6; }
+.carte-manque .btn { margin-top: 6px; }

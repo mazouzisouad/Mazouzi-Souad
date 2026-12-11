@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · cartes de RDV : seulement les nouveaux rendez-vous';
+const APP_VERSION = '2026-12-11 · carte de RDV : explique pourquoi on ne peut pas l’envoyer';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3004,9 +3004,10 @@ function sendCarteRdv(eleveId, tous = false) {
     eleve: e,
     subject: `Vos rendez-vous moto - ${ecoleDe(agenceDe(e)).nom}`,
     text: texteCarteRdv(eleveId, seances),
-    extraBody: seances.length
+    extraBody: (!e.email && !e.tel ? `<div class="alert bad carte-manque"><b>📵 Impossible d'envoyer : pas d'e-mail ni de téléphone</b> sur la fiche de ${esc(e.prenom || eleveNom(e))}.<br><button class="btn small primary" data-action="carteCompleter" data-id="${e.id}">✏️ Ajouter son téléphone / e-mail</button> <span class="small muted">ou « Télécharger » / « Imprimer » pour la donner en main propre.</span></div>` : '')
+      + (seances.length
       ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Tous ses RDV ont déjà été envoyés — la carte reprend les ${seances.length} à venir.` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
-      : '<div class="alert warn">Aucun rendez-vous à venir pour cet élève.</div>',
+      : `<div class="alert warn"><b>📅 Aucun rendez-vous à venir</b> : la carte serait vide. Placez d'abord ses leçons sur le planning.<br><button class="btn small primary" data-action="planifierEleve" data-id="${e.id}">📅 Planifier ${esc(e.prenom || '')}</button></div>`),
     onEnvoi: () => marquerRdvEnvoyes(eleveId, seances),
   });
 }
@@ -3671,6 +3672,7 @@ const ACTIONS = {
   },
   carteRdv(d) { sendCarteRdv(d.id); },
   carteRdvTous(d) { sendCarteRdv(d.id, d.tous === '1'); },
+  carteCompleter(d) { const id = d.id; openEleve(byId('eleves', id), { onSaved: () => { render(); sendCarteRdv(id); }, onCancel: () => sendCarteRdv(id) }); },
   cartesRdvListe() { openCartesRdv(); },
   carteRdvDepuisListe(d) { (UI.cartesEnvoyees || (UI.cartesEnvoyees = new Set())).add(d.id); sendCarteRdv(d.id); },
 
