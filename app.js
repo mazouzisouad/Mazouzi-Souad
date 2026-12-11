@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · import RdvPermis : places bloquées (noms de blocage)';
+const APP_VERSION = '2026-12-11 · import RdvPermis : lecture des lignes, heure, noms et centres retenus';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1517,6 +1517,11 @@ function anneeProche(mois, jour) {
   const auj = todayISO(), a = +auj.slice(0, 4);
   return `${a}-${pad(mois)}-${pad(jour)}` >= addDays(auj, -30) ? a : a + 1;
 }
+// la dernière heure de la ligne (la 1re peut venir de l'agenda à gauche de la photo)
+function derniereHeure(t) {
+  const ms = [...norm(t).matchAll(/(?:^|[^\d])([01]?\d|2[0-3])\s*(?:h|:)\s*([0-5]\d)(?!\s*(?:min|mn))/g)];
+  return ms.length ? `${pad(ms[ms.length - 1][1])}:${ms[ms.length - 1][2]}` : trouverHeure(t);
+}
 function trouverHeure(t) {
   const m = norm(t).match(/\b([01]?\d|2[0-3])\s*(?:h|:)\s*([0-5]\d)?(?!\s*(?:min|mn))/);
   return m ? `${pad(m[1])}:${m[2] || '00'}` : null;
@@ -1566,7 +1571,7 @@ function analyserImport(texte) {
         if (!deja) rows.push(x);
         else for (const c of ['lieu', 'date']) if (!deja[c] && x[c]) deja[c] = x[c]; // une autre lecture complète ce qui manque
       }
-      for (const x of importInconnus) if (!inconnus.some((y) => y.cle === x.cle)) inconnus.push(x);
+      for (const x of importInconnus) if (!inconnus.some((y) => y.cle === x.cle || memeNomLu(y.cle, x.cle))) inconnus.push(x);
     });
     // même date, même heure, même épreuve : c'est le même examen, donc le même centre
     for (const r of rows) if (!r.lieu) r.lieu = rows.find((y) => y.lieu && y.date === r.date && y.debut === r.debut && y.type === r.type)?.lieu || '';
@@ -1613,6 +1618,11 @@ function analyserImport(texte) {
   // titre de tableau RdvPermis : « TREMBLAY A CIRCU 32 », même mal lu (« | Tremblay À CIRCU 32 », « TREMBLAY 4 CIRCU »…)
   const BRUIT = /^(mes|examens?|programmes?|groupe|de|permis|date|a|b|ce|le|la|les|centre|d|du)$/;
   const lireTitre = (ligne) => {
+    // la photo colle parfois des bouts de l'écran voisin au titre (« nel    TREMBLAY A CIRCU 32 ») : on garde le morceau du titre
+    const morceaux = String(ligne).split(/\s{3,}|\t|\|/).filter((x) => x.trim());
+    if (morceaux.length > 1) { for (const mc of morceaux) { const t = lireTitre(mc); if (t) return t; } }
+    ligne = String(ligne).replace(/^\s*\d{1,2}:\d{2}\s+/, ''); // heure de l'agenda collée devant
+    if (/\d{1,2}\s*[:h]\s*\d{2}|\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}|\d{9,}/.test(ligne)) return null; // un titre n'a ni heure, ni date, ni n° de dossier
     const n = norm(ligne).replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
     const m = n.match(/([a-z][a-z' -]*?[a-z])\s+(?:a|a1|a2|am|4|b|be|c|ce)\s+(circu\w*|circ\w*|cir|hc|hors\w*|plat\w*)\b/)
       || n.match(/([a-z][a-z' -]*?[a-z])\s+(?:a2?|am)?(circu\w*|hors\s+circ\w*|plat\w*)\s*\d{1,3}\b/);
@@ -1623,10 +1633,30 @@ function analyserImport(texte) {
   };
   const titreAuDessus = (i) => { for (let j = i; j >= 0 && j >= i - 40; j--) { const t = lireTitre(lignes[j]); if (t) return t; } return null; };
   const rows = [];
+  // Lignes du tableau RdvPermis : « A CIR. Inspecteur 156 15:00 TOUIL TAHA-YASSINE 240193103613 ».
+  // L'heure prise est celle juste avant le nom (pas les heures de l'agenda à gauche de la photo).
+  const structure = [];
+  lignes.forEach((l, i) => {
+    const m = l.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:hH.]\s*([0-5]\d)\s+([A-Za-zÀ-ÿ'’][A-Za-zÀ-ÿ0-9'’\- ]{2,}?)\s*[|]?\s+[|]?\s*\d{9,13}\b/);
+    if (!m) return;
+    // chiffres lus dans un nom (« DIALL0 ») : ce sont des lettres
+    const nomLu = m[3].replace(/\S+/g, (w) => (/[A-Za-zÀ-ÿ]/.test(w) ? w.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B') : '')).replace(/\s+/g, ' ').trim();
+    if (nomLu.split(' ').filter((w) => w.length > 1).length < 2 || /inspecteur|candidat|dossier/i.test(nomLu)) return;
+    const titre = titreAuDessus(i);
+    const lieuLu = titre?.lieu || centreColonne(i) || global.lieu || '';
+    structure.push({ i, nomLu, debut: `${pad(m[1])}:${m[2]}`, type: trouverEpreuve(l.slice(0, m.index + 1)) || titre?.type || global.type || 'exam_plateau',
+      date: chercherAutour(lignes, i, trouverDate, 40) || global.date || '', lieuLu, lieu: centreRetenu(lieuLu) });
+  });
+  const dejaLues = new Set(structure.map((x) => x.i));
+  for (const x of structure) {
+    const e = eleveDepuisNomLu(x.nomLu);
+    if (e) rows.push({ ligne: x.i, eleveId: e.id, nomLu: x.nomLu, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu, lieuLu: x.lieuLu });
+  }
   for (const e of DB.eleves.filter((x) => x.statut !== 'abandon')) {
     const nom = norm(e.nom).replace(/[-‐–]/g, ' ').replace(/\s+/g, ' ').trim();
     const prenom = norm(e.prenom).replace(/[-‐–]/g, ' ').replace(/\s+/g, ' ').trim();
     lignesN.forEach((ln, i) => {
+      if (dejaLues.has(i)) return; // ligne RdvPermis déjà traitée (élève trouvé ou non)
       // nom + prénom sur la même ligne, ou sur deux lignes qui se suivent (« Nom : … » / « Prénom : … »)
       const ok = (mot(ln, nom) && mot(ln, prenom)) || (mot(ln, nom) && mot(lignesN[i + 1] || '', prenom));
       if (!ok) return;
@@ -1635,7 +1665,7 @@ function analyserImport(texte) {
         eleveId: e.id,
         type: chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau',
         date: chercherAutour(lignes, i, trouverDate) || global.date || '',
-        debut: trouverHeure(lignes[i]) || chercherAutour(lignes, i, trouverHeure, 3) || global.heure || '08:00',
+        debut: derniereHeure(lignes[i]) || chercherAutour(lignes, i, trouverHeure, 3) || global.heure || '08:00',
         lieu: titreAuDessus(i)?.lieu || centreLigne(i, [nom, prenom]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '',
       });
     });
@@ -1647,8 +1677,16 @@ function analyserImport(texte) {
   const reconnues = new Set(rows.map((r) => r.ligne));
   const exclus = /^(nom|prenom|date|heure|centre|epreuve|categorie|candidat|rdvpermis|reservation|numero|neph|lieu|site|total|permis|examen|circulation|plateau|hors|les|des|inspecteur|groupe|dossier|certains|renseignez|vous|mes|mentions|foire)$/;
   importInconnus = [];
+  for (const x of structure) {
+    if (reconnues.has(x.i)) continue;
+    const mots = x.nomLu.split(' ');
+    const cle = cleNom(x.nomLu);
+    if (importInconnus.some((y) => y.cle === cle)) continue;
+    // RdvPermis écrit « NOM PRÉNOM(S) » : le 1er mot est le nom
+    importInconnus.push({ cle, nomLu: x.nomLu, nom: mots[0], prenom: mots.slice(1).join(' ').replace(/-/g, ' '), type: x.type, date: x.date, debut: x.debut, lieu: x.lieu, lieuLu: x.lieuLu });
+  }
   lignes.forEach((l, i) => {
-    if (reconnues.has(i)) return;
+    if (reconnues.has(i) || dejaLues.has(i)) return;
     // « NOM Prénom » : un mot en majuscules suivi d'un mot avec une majuscule (on saute « VILLEMOMBLE Hors… »)
     const m = [...l.matchAll(/\b([A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,}(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'’-]{1,})*)\s+([A-ZÀ-Ý][a-zà-ÿ'’-]{1,}(?:[\s-]+[A-ZÀ-Ý][a-zà-ÿ'’-]{1,})*)/g)]
       .map((x) => { const nomMots = x[1].trim().split(/\s+/); return [x[0], nomMots[nomMots.length - 1], x[2]]; }) // « VILLEMOMBLE DUPUIS Karima » → DUPUIS
@@ -1663,13 +1701,67 @@ function analyserImport(texte) {
     const m2 = nm;
     const cle = norm(m2[1] + ' ' + m2[2]).replace(/-/g, ' ');
     if (importInconnus.some((x) => x.cle === cle)) return;
-    importInconnus.push({ cle, nom: m2[1].trim(), prenom: m2[2].trim().replace(/-/g, ' '), type: trouverEpreuve(l) || titreAuDessus(i)?.type || chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau', date: chercherAutour(lignes, i, trouverDate) || global.date || '', debut: trouverHeure(l) || chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00', lieu: titreAuDessus(i)?.lieu || centreLigne(i, [norm(m2[1]), norm(m2[2])]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '' });
+    importInconnus.push({ cle, nom: m2[1].trim(), prenom: m2[2].trim().replace(/-/g, ' '), type: trouverEpreuve(l) || titreAuDessus(i)?.type || chercherAutour(lignes, i, trouverEpreuve) || global.type || 'exam_plateau', date: chercherAutour(lignes, i, trouverDate) || global.date || '', debut: derniereHeure(l) || chercherAutour(lignes, i, trouverHeure) || global.heure || '08:00', lieu: titreAuDessus(i)?.lieu || centreLigne(i, [norm(m2[1]), norm(m2[2])]) || centreColonne(i) || chercherAutour(lignes, i, trouverCentre, 12) || global.lieu || '' });
   });
   return out;
 }
 
 let importRows = [];
 let importInconnus = [];
+// Distance d'édition (lettres mal lues sur une photo)
+function levenshtein(a, b) {
+  if (a === b) return 0; if (Math.abs(a.length - b.length) > 3) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[b.length];
+}
+// deux lectures du même nom (« TOUIL » / « TOUlL ») : mêmes mots à une lettre près
+const memeNomLu = (a, b) => { const x = motsLus(a), y = motsLus(b); return x.length === y.length && x.every((w, k) => levenshtein(w, y[k]) <= 1); };
+const motsLus = (t) => cleNom(t).split(' ').filter((w) => w.length > 1);
+const motProche = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && levenshtein(a, b) <= (Math.min(a.length, b.length) >= 8 ? 2 : 1));
+// Note de ressemblance entre un nom lu et un élève : le nom de famille doit y être, plus au moins un prénom
+function noteEleve(nomLu, e) {
+  const lus = motsLus(nomLu); if (!lus.length) return 0;
+  const nom = motsLus(e.nom), pre = motsLus(e.prenom);
+  if (!nom.length) return 0;
+  const vu = (w) => lus.some((x) => motProche(x, w));
+  const exact = (w) => lus.includes(w);
+  if (!nom.every(vu)) {
+    // nom collé (« BENALI » / « BEN ALI ») ?
+    if (!lus.some((x) => motProche(x, nom.join('')))) return 0;
+  }
+  const preVus = pre.filter(vu).length;
+  if (pre.length && !preVus) return 0;
+  // RdvPermis écrit « NOM Prénoms » : le nom (ou le prénom, si la fiche est inversée) est en tête
+  if (lus.length > 1 && !motProche(lus[0], nom[0]) && !motProche(lus[0], nom.join('')) && !(pre.length && motProche(lus[0], pre[0]))) return 0;
+  return nom.filter(exact).length * 3 + nom.length + preVus * 2 + pre.filter(exact).length - (lus.length - nom.length - preVus) * 0.5;
+}
+function eleveDepuisNomLu(nomLu) {
+  const alias = (DB.settings.aliasNoms || {})[cleNom(nomLu)];
+  if (alias && byId('eleves', alias)) return byId('eleves', alias);
+  let best = null, note = 0, egalite = false;
+  for (const e of DB.eleves) {
+    if (e.statut === 'abandon') continue;
+    const n = noteEleve(nomLu, e);
+    if (n > note) { best = e; note = n; egalite = false; } else if (n && n === note) egalite = true;
+  }
+  return egalite ? null : best; // deux élèves aussi probables : on laisse choisir
+}
+function suggestionsNomLu(nomLu, n = 5) {
+  const lus = motsLus(nomLu);
+  const score = (e) => { const ws = motsLus(e.nom + ' ' + e.prenom); let t = 0; for (const x of lus) { const d = Math.min(...ws.map((w) => levenshtein(x, w))); if (d <= 2) t += 3 - d; } return t; };
+  return DB.eleves.map((e) => [e, score(e)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
+}
+function retenirNomLu(nomLu, eleveId) {
+  if (!nomLu || !eleveId) return;
+  (DB.settings.aliasNoms || (DB.settings.aliasNoms = {}))[cleNom(nomLu)] = eleveId; save();
+}
+// Centre : RdvPermis écrit « TREMBLAY A CIRCU 32 » ; on retient le nom que vous préférez
+const centreRetenu = (lu) => (lu && (DB.settings.aliasCentres || {})[cleNom(lu)]) || lu || '';
+function retenirCentre(lu, choisi) {
+  if (!lu || !choisi || cleNom(lu) === cleNom(choisi)) return;
+  (DB.settings.aliasCentres || (DB.settings.aliasCentres = {}))[cleNom(lu)] = choisi;
+}
 // Noms « bidon » mis sur RdvPermis pour garder une place : l'appli s'en souvient et n'en fait pas des élèves
 const cleNom = (t) => norm(t).replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
 const nomsBlocage = () => DB.settings.nomsBlocage || (DB.settings.nomsBlocage = []);
@@ -1680,10 +1772,10 @@ function estNomBlocage(nom) {
 function retenirBlocage(nom) { const k = cleNom(nom); if (k && !nomsBlocage().includes(k)) { nomsBlocage().push(k); save(); } }
 // après lecture : les noms de blocage deviennent des « places bloquées »
 function appliquerBlocages() {
-  for (const r of importRows) { const e = byId('eleves', r.eleveId); if (e && estNomBlocage(e.nom + ' ' + e.prenom)) { r.bloc = true; r.nomLu = e.nom.toUpperCase() + ' ' + e.prenom; r.eleveId = ''; } }
+  for (const r of importRows) { const e = byId('eleves', r.eleveId); if (e && (estNomBlocage(e.nom + ' ' + e.prenom) || (r.nomLu && estNomBlocage(r.nomLu)))) { r.bloc = true; r.nomLu = e.nom.toUpperCase() + ' ' + e.prenom; r.eleveId = ''; } }
   importInconnus = importInconnus.filter((x) => {
     if (!estNomBlocage(x.nom + ' ' + x.prenom)) return true;
-    importRows.push({ eleveId: '', bloc: true, nomLu: x.nom + ' ' + x.prenom, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
+    importRows.push({ eleveId: '', bloc: true, nomLu: x.nomLu || x.nom + ' ' + x.prenom, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu, lieuLu: x.lieuLu });
     return false;
   });
 }
@@ -1785,7 +1877,7 @@ function openImportApercu() {
       <div class="table-wrap lines-table"><table>
         <thead><tr><th>Élève</th><th>Épreuve</th><th>Date</th><th>Heure</th><th>Centre d'examen</th><th>Moniteur</th><th></th></tr></thead>
         <tbody>${importRows.map((r, i) => `<tr>
-          <td class="${r.bloc ? 'imp-bloc' : ''}"><select data-on-change="impEdit" data-i="${i}" data-k="eleveId">${optEleves(r.eleveId, r.bloc)}</select>${r.bloc && r.nomLu ? `<div class="small muted">lu : ${esc(r.nomLu)}</div>` : ''}</td>
+          <td class="${r.bloc ? 'imp-bloc' : ''}"><select data-on-change="impEdit" data-i="${i}" data-k="eleveId">${optEleves(r.eleveId, r.bloc)}</select>${r.nomLu ? `<div class="small muted">lu : ${esc(r.nomLu)}</div>` : ''}</td>
           <td><select data-on-change="impEdit" data-i="${i}" data-k="type">
             <option value="exam_plateau" ${r.type === 'exam_plateau' ? 'selected' : ''}>Plateau</option>
             <option value="exam_circulation" ${r.type === 'exam_circulation' ? 'selected' : ''}>Circulation</option></select></td>
@@ -1797,7 +1889,7 @@ function openImportApercu() {
         </tr>`).join('')}</tbody>
       </table></div>
       <button class="btn small" style="margin-top:8px" data-action="impAdd">+ Ajouter une ligne</button>
-      ${importInconnus.length ? `<div class="imp-inconnus"><div class="lbl" style="margin:12px 0 4px">Noms lus, pas encore dans l'appli</div>${importInconnus.map((x, i) => `<div class="imp-inconnu"><span><b>${esc(x.nom)}</b> ${esc(x.prenom)} <span class="muted small">${x.type === 'exam_circulation' ? 'circulation' : 'plateau'}${x.date ? ' · ' + fmtDate(x.date) : ''} ${esc(x.debut || '')}</span></span><span class="imp-inc-btns"><button class="btn small" data-action="impBloc" data-i="${i}" title="Nom mis sur RdvPermis juste pour garder la place : l'appli s'en souviendra">🔒 Place à bloquer</button><button class="btn small" data-action="impCreer" data-i="${i}">+ Créer l'élève</button></span></div>`).join('')}</div>` : ''}
+      ${importInconnus.length ? `<div class="imp-inconnus"><div class="lbl" style="margin:12px 0 4px">Noms lus, pas encore dans l'appli</div>${importInconnus.map((x, i) => `<div class="imp-inconnu"><span><b>${esc(x.nomLu || x.nom + ' ' + x.prenom)}</b> <span class="muted small">${x.type === 'exam_circulation' ? 'circulation' : 'plateau'}${x.date ? ' · ' + fmtDate(x.date) : ''} ${esc(x.debut || '')}</span></span><span class="imp-inc-btns"><select class="imp-cest" data-on-change="impCest" data-i="${i}" title="C'est un élève déjà dans l'appli (nom écrit autrement) : l'appli s'en souviendra"><option value="">C'est… ▾</option>${suggestionsNomLu(x.nomLu || x.nom + ' ' + x.prenom).map((e) => `<option value="${e.id}">⭐ ${esc(e.nom.toUpperCase())} ${esc(e.prenom)}</option>`).join('')}<option disabled>──────────</option>${DB.eleves.slice().sort(triNom).map((e) => `<option value="${e.id}">${esc(e.nom.toUpperCase())} ${esc(e.prenom)}</option>`).join('')}</select><button class="btn small" data-action="impBloc" data-i="${i}" title="Nom mis sur RdvPermis juste pour garder la place : l'appli s'en souviendra">🔒 Place à bloquer</button><button class="btn small" data-action="impCreer" data-i="${i}">+ Créer l'élève</button></span></div>`).join('')}</div>` : ''}
       ${nomsBlocage().length ? `<div class="small muted imp-noms-bloc">🔒 Noms de blocage retenus : ${nomsBlocage().map((n, i) => `<span class="chip-bloc">${esc(n.toUpperCase())} <button class="lien" data-action="impOublierBloc" data-i="${i}" title="Ce n'est plus un nom de blocage">✕</button></span>`).join(' ')}</div>` : ''}`,
     foot: `<div class="left"><button class="btn" data-action="importRetour">◀ Modifier le texte</button></div>
       <button class="btn" data-action="closeModal">Annuler</button>
@@ -1816,6 +1908,7 @@ function validerImport() {
   UI.importAgRdv = agRdv;
   const monId = $('#imp-mon').value;
   UI.importMon = monId;
+  for (const r of importRows) if (r.lieuLu && r.lieu) retenirCentre(r.lieuLu, r.lieu.trim());
   const tout = importRows.filter((r) => (r.eleveId || r.bloc) && r.date && r.debut);
   const rows = tout.filter((r) => r.eleveId);
   const blocs = tout.filter((r) => r.bloc);
@@ -3649,7 +3742,8 @@ const ACTIONS = {
     const cap = (t) => t.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
     const e = { id: uid(), nom: cap(x.nom), prenom: cap(x.prenom), agenceId: DB.agences[0]?.id, formation: 'A2', statut: 'en_cours', inscription: todayISO() };
     DB.eleves.push(e); save();
-    importRows.push({ eleveId: e.id, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
+    importRows.push({ eleveId: e.id, nomLu: x.nomLu, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu, lieuLu: x.lieuLu });
+    if (x.nomLu) retenirNomLu(x.nomLu, e.id);
     importInconnus.splice(+d.i, 1);
     openImportApercu(); toast(`${eleveNom(e)} créé (auto-école : ${agenceDe(e)?.nom || '—'}, à corriger sur sa fiche si besoin)`);
   },
@@ -3669,7 +3763,7 @@ const ACTIONS = {
       if (nom) retenirBlocage(nom);
       r.bloc = true; r.nomLu = nom; r.eleveId = ''; return;
     }
-    if (d.k === 'eleveId') r.bloc = false;
+    if (d.k === 'eleveId') { r.bloc = false; if (r.nomLu && el.value) retenirNomLu(r.nomLu, el.value); }
     r[d.k] = el.value;
   },
   impBloc(d) {
@@ -3680,6 +3774,15 @@ const ACTIONS = {
     importRows.push({ eleveId: '', bloc: true, nomLu: x.nom + ' ' + x.prenom, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu });
     importInconnus.splice(+d.i, 1);
     openImportApercu(); toast(`🔒 « ${x.nom} ${x.prenom} » : place bloquée. Ce nom sera reconnu automatiquement la prochaine fois.`);
+  },
+  impCest(d, el) {
+    const x = importInconnus[+d.i]; const e = byId('eleves', el.value); if (!x || !e) return;
+    $$('.modal [data-on-change=impEdit]').forEach((f) => { const r = importRows[+f.dataset.i]; if (r && f.value !== '__bloc__') r[f.dataset.k] = f.value; });
+    UI.importMon = $('#imp-mon').value;
+    retenirNomLu(x.nomLu || x.nom + ' ' + x.prenom, e.id);
+    importRows.push({ eleveId: e.id, nomLu: x.nomLu, type: x.type, date: x.date, debut: x.debut, lieu: x.lieu, lieuLu: x.lieuLu });
+    importInconnus.splice(+d.i, 1);
+    openImportApercu(); toast(`« ${x.nomLu || x.nom} » = ${eleveNom(e)} : retenu pour les prochaines fois`);
   },
   impOublierBloc(d) { UI.importMon = $('#imp-mon').value; nomsBlocage().splice(+d.i, 1); save(); openImportApercu(); },
   impMonTous(d, el) { UI.importMon = el.value; importRows.forEach((r) => { r.mon = el.value; }); $$('.modal select[data-k=mon]').forEach((x) => { x.value = el.value; }); },
