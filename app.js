@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · carte de RDV : explique pourquoi on ne peut pas l’envoyer';
+const APP_VERSION = '2026-12-11 · carte de RDV : seulement les prochains rendez-vous';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2996,7 +2996,7 @@ function sendCarteRdv(eleveId, tous = false) {
   const seances = tous || !nouveaux.length ? avenir : nouveaux;
   const choix = nouveaux.length && nouveaux.length < avenir.length
     ? (tous ? `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="0">Seulement les ${nouveaux.length} nouveaux</button>`
-      : `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="1">Mettre tous les RDV à venir (${avenir.length})</button>`) : '';
+      : `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="1">Mettre tous les prochains RDV (${avenir.length})</button>`) : '';
   openSendDialog({
     title: 'Envoyer la carte de RDV',
     doc: buildCarteRdvPdf(eleveId, seances),
@@ -3006,7 +3006,7 @@ function sendCarteRdv(eleveId, tous = false) {
     text: texteCarteRdv(eleveId, seances),
     extraBody: (!e.email && !e.tel ? `<div class="alert bad carte-manque"><b>📵 Impossible d'envoyer : pas d'e-mail ni de téléphone</b> sur la fiche de ${esc(e.prenom || eleveNom(e))}.<br><button class="btn small primary" data-action="carteCompleter" data-id="${e.id}">✏️ Ajouter son téléphone / e-mail</button> <span class="small muted">ou « Télécharger » / « Imprimer » pour la donner en main propre.</span></div>` : '')
       + (seances.length
-      ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Tous ses RDV ont déjà été envoyés — la carte reprend les ${seances.length} à venir.` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
+      ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Déjà tous envoyés — la carte reprend ses ${seances.length} prochains RDV (aucun RDV passé).` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
       : `<div class="alert warn"><b>📅 Aucun rendez-vous à venir</b> : la carte serait vide. Placez d'abord ses leçons sur le planning.<br><button class="btn small primary" data-action="planifierEleve" data-id="${e.id}">📅 Planifier ${esc(e.prenom || '')}</button></div>`),
     onEnvoi: () => marquerRdvEnvoyes(eleveId, seances),
   });
