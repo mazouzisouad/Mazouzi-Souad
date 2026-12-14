@@ -76,7 +76,7 @@ service cloud.firestore {
         && request.resource.data.signeLe == request.time;
     }
     match /seances/{id} {
-      allow read: if moniteur() && resource.data.moniteurId == monId();
+      allow read: if moniteur(); // chaque moniteur voit le planning de tous
       allow update: if moniteur()
         && resource.data.moniteurId == monId()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eleves'])

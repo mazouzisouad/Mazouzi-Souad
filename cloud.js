@@ -251,7 +251,14 @@ const Cloud = {
         this.onSignature();
       }, () => { /* règles pas encore mises à jour : on ignore */ }));
     } else {
-      coll('seances', this.fs.collection('seances').where('moniteurId', '==', this.monId));
+      // tout le planning (lecture) ; si les règles Firebase ne sont pas encore mises à jour : seulement ses leçons
+      this.unsubs.push(this.fs.collection('seances').onSnapshot((snap) => {
+        snap.docChanges().forEach((ch) => {
+          if (ch.type === 'removed') { this.remote.seances.delete(ch.doc.id); this.synced.seances.delete(ch.doc.id); }
+          else { this.remote.seances.set(ch.doc.id, ch.doc.data()); this.synced.seances.set(ch.doc.id, stableStringify(ch.doc.data())); }
+        });
+        recu('seances');
+      }, () => coll('seances', this.fs.collection('seances').where('moniteurId', '==', this.monId))));
       coll('suivi'); // fiche de suivi : lue par tous les moniteurs, chacun écrit les siens
       coll('motos'); coll('pleins'); // flotte : tout le monde note les pleins et où sont les motos
       // Si la direction retire l'accès, l'appli se ferme aussitôt
@@ -327,7 +334,7 @@ const Cloud = {
     if (this.role !== 'admin') {
       // Moniteur : seulement les présences / résultats de ses séances
       for (const item of db.seances) {
-        if (!this.synced.seances.has(item.id)) continue;
+        if (!this.synced.seances.has(item.id) || item.moniteurId !== this.monId) continue; // il ne modifie que ses leçons
         const s = stableStringify(clean(item));
         if (this.synced.seances.get(item.id) !== s) { ops.push(['update', this.fs.collection('seances').doc(item.id), { eleves: clean(item.eleves) }]); this.synced.seances.set(item.id, s); }
       }

@@ -38,7 +38,7 @@ function contenuPopEleve(s, p) {
     <div class="pe-quand">${ICONE_TYPE[baseDe(s.type)] || '🏍️'} ${esc(TYPES[s.type].label)} · ${esc(fmtDayHead(s.date))} · <b>${heureCourte(hz.debut)}–${heureCourte(hz.fin)}</b>${DB.moniteurs.length > 1 ? ` · ${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}` : ''}</div>
     ${lecon && direction ? `<div class="pe-lbl">Ce qu'il fait</div>${seg('popMode', { lecon: '🏍️ Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval' }, m)}` : ''}
     <div class="pe-lbl">${m === 'blanc' ? 'Examen blanc' : isExam(s.type) ? 'Résultat' : 'Présence'}</div>
-    ${seg('popStatut', statutsEleve(s, p), p.statut)}
+    ${seanceAMoi(s) ? seg('popStatut', statutsEleve(s, p), p.statut) : `<div class="small"><b>${esc(statutsEleve(s, p)[p.statut] || p.statut)}</b> <span class="muted">· leçon d'un autre moniteur</span></div>`}
     ${direction ? `<div class="pe-lbl">Véhicule</div>${seg('popVehicule', VEHICULES, vehiculeP(p))}` : ''}
     <div class="pe-actions">
       <button type="button" class="btn small" data-action="popSuivi">📋 Suivi</button>
@@ -94,6 +94,7 @@ const CASE_ELEVE_ACTIONS = {
   popFermer() { fermerPopEleve(); },
   popMode(d) { modifierPopEleve((s, p) => appliquerModeEleve(s, p, d.v)); },
   popStatut(d) {
+    if (!seanceAMoi(byId('seances', POP.sid))) return;
     modifierPopEleve((s, p) => { p.statut = d.v; });
     if (d.v === 'excuse') toast('Une place s\'est libérée : « ✏️ La leçon » vous propose des élèves pour la remplacer 💡');
   },

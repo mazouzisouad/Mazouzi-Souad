@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-14 · colonne de gauche gardée en écran partagé (iPad)';
+const APP_VERSION = '2026-12-14 · les moniteurs voient le planning de tous';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -594,9 +594,10 @@ document.addEventListener('change', (e) => {
    --------------------------------------------------------------------- */
 function viewPlanning() {
   const moni = estMoniteur();
-  if (moni) UI.moniteurSemaine = Cloud.monId;
+  if (moni && !UI.semaineMoniInit) { UI.moniteurSemaine = Cloud.monId; UI.semaineMoniInit = true; } // vue semaine : d'abord la sienne
   if (!UI.moniteurSemaine || (UI.moniteurSemaine !== 'tous' && !byId('moniteurs', UI.moniteurSemaine))) UI.moniteurSemaine = 'tous';
-  const moniteursVus = moni ? DB.moniteurs.filter((m) => m.id === Cloud.monId) : DB.moniteurs;
+  // moniteur : tous les plannings, le sien en premier
+  const moniteursVus = moni ? DB.moniteurs.filter((m) => m.id === Cloud.monId).concat(DB.moniteurs.filter((m) => m.id !== Cloud.monId)) : DB.moniteurs;
   const semaine = UI.mode === 'semaine';
   const lundi = mondayOf(UI.date);
 
@@ -635,9 +636,9 @@ function viewPlanning() {
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
   ${moni ? '' : `<div class="bandeaux-fins">${bandeauRappels()}${bandeauSauvegarde()}</div>`}
-  ${semaine && !moni ? `<div class="seg" style="margin-bottom:10px">
+  ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
-      ${DB.moniteurs.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
+      ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
     </div>` : ''}
   ${semaine && DB.seances.some((x) => x.date === addDays(lundi, 6) && (!moni || x.moniteurId === Cloud.monId)) ? `<div class="alert warn" style="margin-bottom:8px">⚠️ Il y a des leçons le dimanche ${esc(fmtDayHead(addDays(lundi, 6)))} : <button class="btn small" data-action="voirDimanche" data-d="${addDays(lundi, 6)}">Voir en vue Jour</button></div>` : ''}
   ${(() => {
@@ -1977,15 +1978,17 @@ function validerImport() {
 /* ---------------------------------------------------------------------
    Fenêtre « séance » pour un moniteur : consultation + présences / résultats
    --------------------------------------------------------------------- */
+const seanceAMoi = (s) => !estMoniteur() || (s && s.moniteurId === Cloud.monId);
 function openSeanceMoniteur(s) {
   draft = JSON.parse(JSON.stringify(s));
   const exam = isExam(s.type);
+  const aMoi = seanceAMoi(s);
   openModal({
     title: `${TYPES[s.type].label} — ${esc(fmtDayLong(s.date))}`,
     body: `
       <p><strong>${s.debut} – ${s.fin}</strong>${s.lieu ? ` · 📍 ${esc(s.lieu)}` : ''}${exam && (s.rdvHeure || s.rdvLieu) ? `<br><span class="small muted">RDV élèves : ${esc(s.rdvHeure || '')} ${esc(s.rdvLieu || '')}</span>` : ''}</p>
       <div class="lbl">Élèves (${s.eleves.length})</div>
-      <p class="muted small" style="margin:-2px 0 8px">Notez la présence, puis « 📋 Suivi » pour donner votre avis sur la leçon.</p>
+      ${aMoi ? '<p class="muted small" style="margin:-2px 0 8px">Notez la présence, puis « 📋 Suivi » pour donner votre avis sur la leçon.</p>' : `<div class="alert info small">👀 Leçon de <b>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</b> : consultation seulement.</div>`}
       <div class="chips">
         ${s.eleves.length ? s.eleves.map((p, i) => {
           const e = byId('eleves', p.eleveId);
@@ -1995,7 +1998,7 @@ function openSeanceMoniteur(s) {
             <span class="name">${esc(eleveNom(e))} <span class="muted small">${esc(a?.nom || '')}</span>
               ${e?.tel ? `<br><a class="small" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a>` : ''}</span>
             ${categorie(s.type) === 'lecon' && modeP(s, p) !== 'lecon' ? `<span class="mode-lu ${modeP(s, p)}">${MODES_ELEVE[modeP(s, p)]}</span>` : ''}
-            <select data-presence-i="${i}" class="presence ${p.statut}">
+            <select data-presence-i="${i}" class="presence ${p.statut}" ${aMoi ? '' : 'disabled'}>
               ${Object.entries(statutsEleve(s, p)).map(([k, l]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
             <button class="btn small" data-action="suiviDepuisSeance" data-eleve="${p.eleveId}" title="Fiche de suivi">📋 Suivi</button>
@@ -2003,7 +2006,7 @@ function openSeanceMoniteur(s) {
         }).join('') : '<div class="muted small">Aucun élève inscrit.</div>'}
       </div>`,
     foot: `<button class="btn" data-action="closeModal">Fermer</button>
-      ${s.eleves.length ? '<button class="btn primary" data-action="saveSeanceMoniteur">Enregistrer</button>' : ''}`,
+      ${s.eleves.length && aMoi ? '<button class="btn primary" data-action="saveSeanceMoniteur">Enregistrer</button>' : ''}`,
   });
 }
 
@@ -3582,7 +3585,7 @@ const ACTIONS = {
   },
   saveSeanceMoniteur() {
     const s = byId('seances', draft.id);
-    if (!s) return closeModal();
+    if (!s || !seanceAMoi(s)) return closeModal();
     $$('[data-presence-i]').forEach((el) => { draft.eleves[+el.dataset.presenceI].statut = el.value; });
     s.eleves = draft.eleves;
     save(); closeModal(); render(); toast('Enregistré');
