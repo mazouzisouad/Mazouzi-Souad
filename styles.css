@@ -1465,3 +1465,12 @@ tr.ex-annule td strong { text-decoration: line-through; }
 .agenda .ag-bloc.annule.exam_plateau, .agenda .ag-bloc.annule.exam_circulation { background: repeating-linear-gradient(135deg, #e5e7eb 0 8px, #f3f4f6 8px 16px) !important; border-color: #9ca3af !important; }
 .agenda .ag-bloc.annule .ag-el, .agenda .ag-bloc.annule .ag-el .ini { background: rgba(0,0,0,.06) !important; color: #4b5563 !important; }
 .agenda .ag-bloc.annule .ag-annule { color: #fff !important; }
+
+/* Carte de RDV proposée automatiquement */
+.toast-carte { background: #f97316 !important; color: #fff !important; }
+.pa-carte-nouv { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; text-align: left; font: inherit; font-size: 13px; color: #9a3412; background: #fff7ed; border: 1.5px solid #fb923c; border-radius: 12px; padding: 8px 10px; cursor: pointer; animation: carteNouv 2s ease-in-out 2; }
+.pa-carte-nouv > span:first-child { font-size: 20px; }
+.pa-carte-nouv small { display: block; color: #ea580c; font-weight: 700; }
+.pa-carte-nouv:hover { background: #ffedd5; }
+@keyframes carteNouv { 50% { box-shadow: 0 0 0 4px rgba(249,115,22,.25); } }
+@media (prefers-reduced-motion: reduce) { .pa-carte-nouv { animation: none; } }

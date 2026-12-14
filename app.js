@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-14 · examens annulés par la préfecture';
+const APP_VERSION = '2026-12-14 · carte de RDV proposée dès qu’un RDV est posé';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -681,9 +681,10 @@ function panneauEleve(e, du, nbJours) {
     <div class="pa-type">${['plateau', 'circulation'].map((t) => `<button type="button" class="${typePose(e.id) === t ? 'on' : ''} ${t}" data-action="plTypePose" data-t="${t}" data-id="${e.id}">${ICONE_TYPE[t]} ${TYPES[t].label}</button>`).join('')}</div>
     <div class="pa-mode">${Object.entries(MODES_POSE).map(([k, l]) => `<button type="button" class="${modePose(e.id) === k ? 'on' : ''} ${k}" data-action="plModePose" data-m="${k}" data-id="${e.id}">${l}</button>`).join('')}</div>
     <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)].replace(/^\S+\s/, '').toLowerCase() : ''}</b>.</div>
+    ${(() => { const nv = rdvNouveaux(e.id).length; return nv ? `<button class="pa-carte-nouv" data-action="carteRdv" data-id="${e.id}" title="Ces rendez-vous ne lui ont pas encore été envoyés"><span>📇</span><span><b>${nv} nouveau${nv > 1 ? 'x' : ''} RDV</b> pas encore envoyé${nv > 1 ? 's' : ''}<small>Envoyer sa carte de RDV ›</small></span></button>` : ''; })()}
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
-    <div class="row" style="margin-top:10px;gap:6px"><button class="btn small primary" data-action="carteRdv" data-id="${e.id}">📇 Envoyer sa carte de RDV</button><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
+    <div class="row" style="margin-top:10px;gap:6px"><button class="btn small ${rdvNouveaux(e.id).length ? 'primary' : ''}" data-action="carteRdv" data-id="${e.id}">📇 ${rdvNouveaux(e.id).length ? 'Envoyer sa carte de RDV' : 'Carte de RDV (à jour ✓)'}</button><button class="btn small" data-action="openFiche" data-id="${e.id}">Voir sa fiche</button></div>`;
 }
 
 // Colonne de gauche sans élève choisi : recherche + élèves à planifier
@@ -749,7 +750,7 @@ function placerDirect(o) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
   const s = l || nouvelle; const h = horaireP(s, p);
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}${nouvelle && isExam(nouvelle.type) ? ' · cliquez sur l’examen pour ajouter le centre' : ''}`);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}${nouvelle && isExam(nouvelle.type) ? ' · cliquez sur l’examen pour ajouter le centre' : ''}`, e.id);
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé
@@ -1182,7 +1183,7 @@ function poserEleve(g, c) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id, supprimee };
   save(); render();
   const h = c.lecon ? horaireP(c.lecon, c.np) : { debut: c.debut, fin: c.fin };
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(c.date)} ${h.debut} – ${h.fin}${c.lecon && c.lecon !== src ? ' (ajouté dans la leçon)' : ''}`);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(c.date)} ${h.debut} – ${h.fin}${c.lecon && c.lecon !== src ? ' (ajouté dans la leçon)' : ''}`, e.id);
 }
 function finirGlisse(annule) {
   const g = GLISSE.actif;
@@ -1204,12 +1205,15 @@ function finirGlisse(annule) {
   toastAnnuler(`✅ Déplacée : ${fmtDayHead(c.date)} ${c.debut} – ${c.fin}${DB.moniteurs.length > 1 ? ' · ' + moniteurNom(mo) : ''}`);
 }
 // message avec un bouton « Annuler » pour revenir en arrière
-function toastAnnuler(msg) {
+function toastAnnuler(msg, eleveId) {
   const t = $('#toast');
-  t.innerHTML = `${esc(msg)} <button class="toast-annuler" data-action="annulerDeplacement">Annuler</button>`;
+  // nouveau RDV pour un élève : on propose tout de suite sa carte de RDV
+  const carte = eleveId && byId('eleves', eleveId) && rdvNouveaux(eleveId).length
+    ? ` <button class="toast-annuler toast-carte" data-action="carteRdv" data-id="${eleveId}">📇 Envoyer sa carte</button>` : '';
+  t.innerHTML = `${esc(msg)} <button class="toast-annuler" data-action="annulerDeplacement">Annuler</button>${carte}`;
   t.className = 'toast'; t.hidden = false;
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => { t.hidden = true; }, 6000);
+  toast._t = setTimeout(() => { t.hidden = true; }, carte ? 9000 : 6000);
 }
 
 // Tracé sur une leçon qui a de la place : on ouvre cette leçon et on y ajoute l'élève choisi
