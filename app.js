@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-14 · les moniteurs voient le planning de tous';
+const APP_VERSION = '2026-12-14 · examens annulés par la préfecture';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -436,7 +436,7 @@ function nonFactures(eid) {
 function rdvAVenir(eleveId) {
   const now = todayISO();
   const h = new Date(); const hh = String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
-  return eleveSeances(eleveId).filter((s) => (s.date > now || (s.date === now && s.fin > hh)) && s.eleves.find((p) => p.eleveId === eleveId).statut === 'prevu');
+  return eleveSeances(eleveId).filter((s) => !s.annule && (s.date > now || (s.date === now && s.fin > hh)) && s.eleves.find((p) => p.eleveId === eleveId).statut === 'prevu');
 }
 // Carte de RDV comme AGX : on n'envoie que les RDV pas encore envoyés (un RDV déplacé redevient « nouveau »)
 const cleRdv = (s) => s.date + ' ' + s.debut;
@@ -710,6 +710,7 @@ function placerDirect(o) {
   const e = byId('eleves', UI.eleveSel); if (!e) return;
   const p = { eleveId: e.id, statut: 'prevu', vehicule: vehiculeHabituel(e.id) };
   let essai, l = o.lecon, nouvelle = null;
+  if (l && l.annule) return toast('Cet examen a été annulé : choisissez une autre date.', true);
   if (l && isExam(l.type)) { // examen : l'élève choisi prend une place (s'il en reste)
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà inscrit à cet examen.`, true);
     if (l.eleves.length >= capDe(l)) return toast(`Plus de place à cet examen (${l.eleves.length}/${capDe(l)}). Ajoutez une place dans l'examen si vous en avez réservé une.`, true);
@@ -1004,10 +1005,11 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  <div class="ag-bloc ${s.type} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? '🎓 ' + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
+    ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
-    ${isExam(s.type) && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
+    ${isExam(s.type) && !s.annule && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     ${isExam(s.type) && byId('agences', s.agenceRdv) ? `<div class="ag-rdv" style="--a:${esc(byId('agences', s.agenceRdv).couleur || '#94a3b8')}" title="Places réservées sur le compte RdvPermis de cette auto-école">🎫 RdvPermis ${esc(byId('agences', s.agenceRdv).nom)}</div>` : ''}
     ${blocSeance.ajout ? colonneAjout(s, n, n + 1).replace(/class="ag-ajout" style="[^"]*"/, 'class="ag-ajout a-droite"') : ''}
@@ -2085,9 +2087,10 @@ function openSeance(seance) {
         <input id="s-search" placeholder="＋ Ajouter un élève : tapez son nom…" autocomplete="off" data-on-input="searchEleve">
         <div id="s-results" class="results"></div>
       </div>
-      <div id="s-errors" style="margin-top:10px"></div>`,
+      <div id="s-errors" style="margin-top:10px"></div>
+      ${draft.annule ? `<div class="alert bad" style="margin-top:10px">🚫 <b>Examen annulé par la ${esc(draft.annule.par || 'préfecture')}</b> (noté le ${fmtDate(draft.annule.le)}). Les élèves restent affichés pour savoir qui replacer.</div>` : ''}`,
     foot: `
-      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deleteSeance">Supprimer</button><button class="btn" data-action="duplicateSeance" title="Même leçon la semaine suivante">Copier à +7 j</button><button class="btn" id="s-rappel" data-action="rappelsSeance">🔔 Prévenir les élèves</button></div>` : ''}
+      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deleteSeance">Supprimer</button>${isExam(draft.type) ? (draft.annule ? '<button class="btn" data-action="annulerExam">↩️ Rétablir l\'examen</button>' : '<button class="btn" data-action="annulerExam" title="La date reste sur le planning, barrée">🚫 Annulé par la préfecture</button>') : ''}<button class="btn" data-action="duplicateSeance" title="Même leçon la semaine suivante">Copier à +7 j</button><button class="btn" id="s-rappel" data-action="rappelsSeance">🔔 Prévenir les élèves</button></div>` : ''}
       <button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" data-action="saveSeance">${isNew ? 'Placer sur le planning' : 'Enregistrer'}</button>`,
     onMount: (mod) => {
@@ -2249,7 +2252,7 @@ function seanceConflicts(s) {
   const memeCreneau = avant && avant.date === s.date && avant.debut === s.debut && avant.fin === s.fin && avant.moniteurId === s.moniteurId;
   const absent = !memeCreneau && s.moniteurId && s.date ? absenceSur(s.moniteurId, s.date, toMin(s.debut), toMin(s.fin)) : null;
   if (absent) errors.push(messageAbsence(s.moniteurId, absent));
-  for (const o of DB.seances.filter((x) => x.id !== s.id && overlaps(x, s))) {
+  for (const o of DB.seances.filter((x) => x.id !== s.id && !x.annule && overlaps(x, s))) {
     // un moniteur peut avoir plusieurs rendez-vous en même temps (leçon, prépa, examen blanc, examen…)
     // tant que c'est tout en plateau ou tout en circulation ; jamais plateau et circulation en même temps
     if (o.moniteurId === s.moniteurId && baseDe(o.type) !== baseDe(s.type)) errors.push(messageMoniteurPris(o));
@@ -2337,13 +2340,13 @@ function viewExamens() {
     <tbody>${list.map((x) => {
       const cap = placesAffichees(x);
       const libres = cap - x.eleves.length;
-      return `<tr class="clickable" data-action="editSeance" data-id="${x.id}">
-        <td><strong>${fmtDate(x.date)}</strong> ${x.debut}</td>
+      return `<tr class="clickable ${x.annule ? 'ex-annule' : ''}" data-action="editSeance" data-id="${x.id}">
+        <td><strong>${fmtDate(x.date)}</strong> ${x.debut}${x.annule ? '<div><span class="badge bad">🚫 annulé (préfecture)</span></div>' : ''}</td>
         <td><span class="badge ${x.type}">${TYPES[x.type].label}</span></td>
         <td>${esc(x.lieu || '—')}</td>
         <td>${esc(moniteurNom(byId('moniteurs', x.moniteurId)))}</td>
-        <td>${x.eleves.map((p) => `<div>${esc(eleveNom(byId('eleves', p.eleveId)))} ${p.statut === 'prevu' ? prepBadge(preparation(p.eleveId, x)) : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
-        <td>${libres > 0 ? `<span class="badge warn">${libres} à attribuer</span>` : '<span class="badge ok">complet</span>'} <span class="muted small">${x.eleves.length}/${cap}</span></td>
+        <td>${x.eleves.map((p) => `<div>${esc(eleveNom(byId('eleves', p.eleveId)))} ${p.statut === 'prevu' && !x.annule ? prepBadge(preparation(p.eleveId, x)) : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
+        <td>${x.annule ? `<span class="badge bad">${x.eleves.length} à replacer</span>` : libres > 0 ? `<span class="badge warn">${libres} à attribuer</span>` : '<span class="badge ok">complet</span>'} <span class="muted small">${x.eleves.length}/${cap}</span></td>
       </tr>`;
     }).join('')}</tbody></table></div>
     <p class="muted small" style="margin-top:8px">Cliquez sur un examen pour attribuer les places : les élèves en attente de repassage sont proposés en premier.</p>`;
@@ -3582,6 +3585,13 @@ const ACTIONS = {
     }
     closeModal();
     go('eleves', { eleveOuvert: d.eleve, ongletFiche: 'lecons', retourPlanning: true });
+  },
+  annulerExam() {
+    const s = byId('seances', draft.id); if (!s) return;
+    if (s.annule) { delete s.annule; save(); closeModal(); render(); return toast('↩️ Examen rétabli'); }
+    if (!confirm(`Noter l'examen du ${fmtDate(s.date)} à ${s.debut} comme annulé par la préfecture ?\n\nIl reste sur le planning (barré), avec ses élèves, pour savoir qui replacer.`)) return;
+    s.annule = { par: 'préfecture', le: todayISO() };
+    save(); closeModal(); render(); toast('🚫 Examen noté annulé par la préfecture');
   },
   saveSeanceMoniteur() {
     const s = byId('seances', draft.id);

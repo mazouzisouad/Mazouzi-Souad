@@ -91,7 +91,7 @@ ${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
 // Élèves à prévenir pour les examens (et les leçons) d'une date
 function rappelsDu(dateISO) {
   const out = [];
-  for (const s of DB.seances.filter((x) => (isExam(x.type) || rappelLecons()) && x.date === dateISO).sort((a, b) => (isExam(b.type) - isExam(a.type)) || a.debut.localeCompare(b.debut))) {
+  for (const s of DB.seances.filter((x) => !x.annule && (isExam(x.type) || rappelLecons()) && x.date === dateISO).sort((a, b) => (isExam(b.type) - isExam(a.type)) || a.debut.localeCompare(b.debut))) {
     for (const p of s.eleves) {
       if (p.statut !== 'prevu') continue;
       const e = byId('eleves', p.eleveId);

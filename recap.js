@@ -23,7 +23,7 @@ function seancePassee(s) {
 }
 // participants qui comptent (pas les excusés)
 const participants = (s) => s.eleves.filter((p) => p.statut !== 'excuse');
-const seanceCompte = (s) => !s.eleves.length || participants(s).length > 0;
+const seanceCompte = (s) => !s.annule && (!s.eleves.length || participants(s).length > 0);
 
 function recapMois(mois) {
   const seances = DB.seances.filter((s) => s.date.startsWith(mois)).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));

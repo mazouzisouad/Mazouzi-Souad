@@ -1454,3 +1454,14 @@ td.imp-bloc select { background: #fef3c7; border-color: #f59e0b; font-weight: 60
   .pl-aside { padding: 8px; font-size: 13px; }
   .pl-aside .pa-mode button, .pl-aside .pa-type button { font-size: 11.5px; padding: 6px 2px; }
 }
+
+/* Examen annulé par la préfecture : reste sur le planning, barré et grisé */
+.ag-bloc.annule { background: repeating-linear-gradient(135deg, #e5e7eb 0 8px, #f3f4f6 8px 16px) !important; border-color: #9ca3af !important; color: #4b5563 !important; box-shadow: none !important; }
+.ag-bloc.annule .ag-bloc-top, .ag-bloc.annule .ag-els, .ag-bloc.annule .ag-lieu, .ag-bloc.annule .ag-rdv { opacity: .65; text-decoration: line-through; }
+.ag-bloc.annule * { color: #4b5563 !important; }
+.ag-annule { display: inline-block; margin: 3px 0; padding: 2px 8px; border-radius: 6px; background: #dc2626; color: #fff !important; font-weight: 800; font-size: 11.5px; letter-spacing: .02em; text-decoration: none !important; }
+tr.ex-annule td { color: #6b7280; }
+tr.ex-annule td strong { text-decoration: line-through; }
+.agenda .ag-bloc.annule.exam_plateau, .agenda .ag-bloc.annule.exam_circulation { background: repeating-linear-gradient(135deg, #e5e7eb 0 8px, #f3f4f6 8px 16px) !important; border-color: #9ca3af !important; }
+.agenda .ag-bloc.annule .ag-el, .agenda .ag-bloc.annule .ag-el .ini { background: rgba(0,0,0,.06) !important; color: #4b5563 !important; }
+.agenda .ag-bloc.annule .ag-annule { color: #fff !important; }
