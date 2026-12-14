@@ -1072,7 +1072,7 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .pa-lecon { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 5px 8px; font: inherit; font-size: 12.5px; cursor: pointer; margin-bottom: 4px; }
 .pa-lecon .pa-date { font-weight: 700; text-transform: capitalize; }
 .pa-lecon.ici { border-color: #0f172a; box-shadow: inset 3px 0 0 #f97316; }
-@media (max-width: 900px) { .pl-avec-eleve { grid-template-columns: 1fr; } .pl-aside { position: static; max-height: none; } }
+@media (max-width: 640px) { .pl-avec-eleve { grid-template-columns: 1fr; } .pl-aside { position: static; max-height: none; } }
 
 /* ---------- Vue semaine : une ligne par élève dans la leçon (comme AGX), fond aux couleurs de l'auto-école ---------- */
 .agenda.groupes .ag-els, .agenda.serre .ag-els { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
@@ -1115,7 +1115,7 @@ details.paie-resume div { margin-top: 4px; font-size: 12px; }
 .agenda.lignes .ag-bloc { padding-top: 4px; padding-bottom: 3px; }
 
 /* Colonne de gauche toujours là sur grand écran : la recherche de la barre n'est plus utile */
-@media (min-width: 900px) { .pl-eleve-barre { display: none; } }
+@media (min-width: 640px) { .pl-eleve-barre { display: none; } }
 .pa-recherche input { width: 100%; border-radius: 999px; }
 .pa-recherche .pl-res { width: 100%; }
 .pa-lecon .pa-date .dot { margin-right: 5px; }
@@ -1447,3 +1447,10 @@ td.imp-bloc select { background: #fef3c7; border-color: #f59e0b; font-weight: 60
 
 .pa-mode button.on.examen { background: #dc2626; border-color: #dc2626; }
 .pa-mode button.examen { grid-column: 1 / -1; }
+
+/* Écran partagé (iPad à moitié) : la colonne de gauche reste, en plus étroit */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .pl-avec-eleve { grid-template-columns: 196px minmax(0, 1fr); gap: 8px; }
+  .pl-aside { padding: 8px; font-size: 13px; }
+  .pl-aside .pa-mode button, .pl-aside .pa-type button { font-size: 11.5px; padding: 6px 2px; }
+}

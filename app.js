@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-11 · examen posé depuis la colonne de gauche';
+const APP_VERSION = '2026-12-14 · colonne de gauche gardée en écran partagé (iPad)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -644,7 +644,7 @@ function viewPlanning() {
     const grille = cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`;
     const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
     if (!e) { // on garde l'élève choisi même s'il n'est pas encore chargé (synchro) : il revient tout seul
-      if (moni || window.innerWidth < 900) return grille; // téléphone : la colonne seulement quand un élève est choisi
+      if (moni || window.innerWidth < 640) return grille; // téléphone : la colonne seulement quand un élève est choisi
       return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauAbsence()}${panneauSansEleve()}</aside><div class="pl-main">${grille}</div></div>`;
     }
     return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauAbsence()}${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
