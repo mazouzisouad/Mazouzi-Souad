@@ -110,7 +110,7 @@ function bandeauRappels() {
   const quoi = list.some((r) => isExam(r.s.type)) ? (list.some((r) => !isExam(r.s.type)) ? 'Leçons et examens demain' : 'Examens demain') : 'Leçons demain';
   return reste
     ? `<div class="alert warn row between" style="margin-bottom:10px"><span>🔔 <strong>${quoi} : ${reste} élève${reste > 1 ? 's' : ''} à prévenir</strong> (heure, lieu, moniteur, équipement).</span>
-        <button class="btn primary" data-action="openRappels" data-date="${demain}">Prévenir les élèves</button></div>`
+        <span class="row" style="gap:6px"><button class="btn" data-action="openRappels" data-date="${demain}">Voir</button><button class="btn primary" data-action="rappelsUnClic" data-date="${demain}">📣 Prévenir tous les élèves de demain</button></span></div>`
     : `<div class="alert info row between" style="margin-bottom:10px"><span>✅ ${quoi} : tous les élèves ont été prévenus.</span>
         <button class="btn small" data-action="openRappels" data-date="${demain}">Voir</button></div>`;
 }
@@ -147,7 +147,7 @@ function openRappels(date, seanceId) {
           </div>
         </div>`;
       }).join('') : `<div class="empty">${rappelLecons() ? 'Aucune leçon ni examen ce jour-là.' : 'Aucun élève inscrit à un examen ce jour-là.'}</div>`}
-      ${emailAutoPret() && list.some((r) => !r.p.rappel && r.e.email) ? `<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn primary" data-action="rappelsTousMail">📧 Envoyer tous les rappels par e-mail (${list.filter((r) => !r.p.rappel && r.e.email).length})</button></div>` : ''}
+      ${list.some((r) => !r.p.rappel) ? `<div class="row" style="justify-content:flex-end;margin-bottom:8px;gap:6px">${emailAutoPret() && list.some((r) => !r.p.rappel && r.e.email) ? `<button class="btn" data-action="rappelsTousMail">📧 Tout par e-mail (${list.filter((r) => !r.p.rappel && r.e.email).length})</button>` : ''}<button class="btn primary" data-action="rappelsUnClic" data-date="${date}">📣 Prévenir tout le monde (${list.filter((r) => !r.p.rappel).length})</button></div>` : ''}
       <p class="muted small">Le contenu (documents, équipement, message des leçons, heure du rendez-vous) se règle dans Paramètres → Rappels. Pour un examen précis, l'heure et le lieu du rendez-vous se changent dans l'examen.</p>`,
     foot: '<button class="btn" data-action="closeModal">Fermer</button>',
   });
@@ -173,7 +173,77 @@ function viewParamRappels() {
     </div>`;
 }
 
+/* ---------- « Prévenir tout le monde » en un clic ----------
+   E-mail envoyé tout seul à ceux qui ont un e-mail (si l'envoi automatique est réglé) ;
+   pour les autres, les SMS s'enchaînent : un appui par élève (le téléphone ne permet pas
+   d'envoyer un SMS sans le valider). */
+const FILE_RAPPELS = { date: null, items: [], i: 0, mails: 0, sans: [] };
+function marquerRappel(r) {
+  const s = byId('seances', r.s.id); const p = s && s.eleves.find((x) => x.eleveId === r.e.id);
+  if (p) p.rappel = new Date().toISOString();
+}
+function afficherFileSms() {
+  const F = FILE_RAPPELS;
+  const it = F.items[F.i];
+  if (!it) {
+    save(); render();
+    return openModal({
+      title: '✅ Rappels envoyés',
+      body: `<p style="font-size:16px">${F.mails ? `📧 <b>${F.mails}</b> e-mail${F.mails > 1 ? 's' : ''} envoyé${F.mails > 1 ? 's' : ''}<br>` : ''}${F.items.length ? `💬 <b>${F.items.length}</b> SMS préparé${F.items.length > 1 ? 's' : ''}<br>` : ''}</p>
+        ${F.sans.length ? `<div class="alert warn">Sans téléphone ni e-mail (à prévenir autrement) : ${F.sans.map((r) => `<b>${esc(eleveNom(r.e))}</b>`).join(', ')}</div>` : ''}`,
+      foot: `<button class="btn" data-action="openRappels" data-date="${F.date}">Voir la liste</button><button class="btn primary" data-action="closeModal">Terminé</button>`,
+    });
+  }
+  const r = it.r;
+  openModal({
+    title: `${it.via === 'sms' ? '💬 SMS' : '✉️ E-mail'} ${F.i + 1} / ${F.items.length}`,
+    body: `${F.mails ? `<div class="alert info small">📧 ${F.mails} e-mail${F.mails > 1 ? 's' : ''} déjà envoyé${F.mails > 1 ? 's' : ''} automatiquement.</div>` : ''}
+      <div class="file-sms">
+        <div class="file-sms-qui"><strong>${esc(eleveNom(r.e))}</strong> ${agenceBadge(agenceDe(r.e))}<div class="small muted">${esc(it.via === 'sms' ? r.e.tel : r.e.email)} · ${isExam(r.s.type) ? TYPES[r.s.type].label + ' ' + r.s.debut : horaireDe(r.s, r.e.id).debut + '–' + horaireDe(r.s, r.e.id).fin}</div></div>
+        <textarea id="file-msg" style="min-height:180px">${esc(texteRappel(r.s, r.e.id))}</textarea>
+        <button class="btn primary file-sms-go" data-action="fileRappelEnvoyer">${it.via === 'sms' ? '💬 Ouvrir le SMS' : '✉️ Ouvrir l\'e-mail'} → puis élève suivant</button>
+        <div class="row between" style="margin-top:6px"><button class="btn small ghost" data-action="fileRappelPasser">Passer cet élève</button><span class="small muted">Après l'envoi, revenez sur Go Moto : le suivant est prêt.</span></div>
+      </div>`,
+    foot: '<button class="btn" data-action="closeModal">Arrêter</button>',
+  });
+}
+
 const RAPPEL_ACTIONS = {
+  async rappelsUnClic(d) {
+    const date = d.date || addDays(todayISO(), 1);
+    const list = rappelsDu(date).filter((r) => !r.p.rappel);
+    if (!list.length) return toast('Tout le monde est déjà prévenu ✅');
+    const auto = emailAutoPret();
+    const parMail = auto ? list.filter((r) => r.e.email) : [];
+    const reste = list.filter((r) => !parMail.includes(r));
+    const F = Object.assign(FILE_RAPPELS, { date, i: 0, mails: 0, sans: [], items: [] });
+    for (const r of reste) {
+      if (r.e.tel) F.items.push({ r, via: 'sms' });
+      else if (r.e.email) F.items.push({ r, via: 'mail' });
+      else F.sans.push(r);
+    }
+    if (parMail.length) {
+      if (!confirm(`Prévenir ${list.length} élève(s) :\n📧 ${parMail.length} par e-mail (envoyé tout seul)${F.items.length ? `\n💬 ${F.items.length} par SMS (un appui par élève)` : ''} ?`)) return;
+      toast('📧 Envoi des e-mails…');
+      for (const r of parMail) {
+        const res = await envoyerEmailAuto({ to: r.e.email, subject: sujetRappel(r), text: texteRappel(r.s, r.e.id), ecole: ecoleDe(agenceDe(r.e)) });
+        if (res.etat === 'erreur') { if (r.e.tel) F.items.push({ r, via: 'sms' }); else F.sans.push(r); continue; }
+        F.mails++; marquerRappel(r);
+      }
+      save();
+    }
+    afficherFileSms();
+  },
+  fileRappelEnvoyer() {
+    const F = FILE_RAPPELS; const it = F.items[F.i]; if (!it) return;
+    const msg = $('#file-msg').value;
+    marquerRappel(it.r); save();
+    F.i++;
+    if (it.via === 'sms') window.location.href = `sms:${encodeURIComponent(it.r.e.tel)}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(msg)}`;
+    else window.location.href = `mailto:${encodeURIComponent(it.r.e.email)}?subject=${encodeURIComponent(sujetRappel(it.r))}&body=${encodeURIComponent(msg)}`;
+    setTimeout(afficherFileSms, 600);
+  },
+  fileRappelPasser() { FILE_RAPPELS.i++; afficherFileSms(); },
   openRappels(d) { openRappels(d.date || addDays(todayISO(), 1), d.seance || null); },
   rappelDate(d, el) { if (el.value) openRappels(el.value, null); },
   rappelsSeance() {

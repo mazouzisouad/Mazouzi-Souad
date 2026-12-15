@@ -207,8 +207,10 @@ function blocCompte(eid) {
     <div class="cl-actions">
       <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser</button>
       <button class="btn" data-action="ajouterHeures" data-id="${eid}">➕ Ajouter des heures</button>
+      ${e && !e.echeancier ? `<button class="btn" data-action="ouvrirEcheancier" data-id="${eid}">📅 Payer en 3x / 4x</button>` : ''}
       <button class="btn ${forfaitBase(e) ? '' : 'cl-forfait-manque'}" data-action="choisirForfait" data-id="${eid}">${forfaitBase(e) ? '✏️ Forfait' : '📦 Choisir son forfait'}</button>
     </div>
+    ${blocEcheancier(eid)}
   </div>`;
 }
 

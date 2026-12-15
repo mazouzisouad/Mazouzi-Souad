@@ -238,38 +238,55 @@ function exportRecapCsv() {
 }
 
 
-/* ---------- Export pour le comptable : factures et encaissements du mois, par auto-école ---------- */
+/* ---------- Export pour le comptable : un vrai fichier Excel (.xlsx) du mois ----------
+   Onglets : Synthèse (par auto-école et par mode de paiement), Encaissements, Factures. */
 function exportComptable(mois, agenceId) {
-  const n = (x) => String(round2(x)).replace('.', ',');
-  const agOk = (eid) => !agenceId || byId('eleves', eid)?.agenceId === agenceId;
-  const ags = agenceId ? [byId('agences', agenceId)] : [...DB.agences, { id: '', nom: 'Sans auto-école' }];
-  const l = [`Export comptable ${mois}${agenceId ? ' - ' + byId('agences', agenceId).nom : ''}`, ''];
-  let totF = 0, totE = 0;
-  for (const a of ags) {
-    const fac = DB.factures.filter((f) => f.date.startsWith(mois) && agOk(f.eleveId) && (f.agenceId || byId('eleves', f.eleveId)?.agenceId || '') === a.id).sort((x, y) => x.numero.localeCompare(y.numero));
-    const enc = DB.paiements.filter((p) => (p.date || '').startsWith(mois) && agOk(p.eleveId) && (byId('eleves', p.eleveId)?.agenceId || '') === a.id).sort((x, y) => x.date.localeCompare(y.date));
-    if (!fac.length && !enc.length) continue;
-    const ec = a.id ? ecoleDe(a) : {};
-    l.push(`AUTO-ÉCOLE : ${a.nom}${ec.siret ? ' - SIRET ' + ec.siret : ''}`);
-    l.push('FACTURES', 'Date;Numéro;Élève;Total HT (€);TVA (€);Total TTC (€);Taux TVA;Payé (€);Statut');
-    let sHT = 0, sTVA = 0, sTTC = 0;
-    for (const f of fac) {
-      const t = factureTotaux(f); sHT += t.ht; sTVA += t.tva; sTTC += t.ttc;
-      l.push([fmtDate(f.date), f.numero, eleveNom(byId('eleves', f.eleveId)), n(t.ht), n(t.tva), n(t.ttc), t.taux + ' %', n(facturePaye(f)), factureStatut(f).label].join(';'));
-    }
-    l.push(`Total factures;;;${n(sHT)};${n(sTVA)};${n(sTTC)};;;`, '');
-    l.push('ENCAISSEMENTS', 'Date;Élève;Mode;Référence;Facture;Montant (€)');
-    const parMode = {};
-    let sE = 0;
-    for (const p of enc) {
-      sE += Number(p.montant || 0); parMode[p.mode] = (parMode[p.mode] || 0) + Number(p.montant || 0);
-      l.push([fmtDate(p.date), eleveNom(byId('eleves', p.eleveId)), p.mode || '', (p.reference || '').replace(/;/g, ','), byId('factures', p.factureId)?.numero || 'acompte', n(p.montant)].join(';'));
-    }
-    l.push(`Total encaissé;;;;;${n(sE)}`, ...Object.entries(parMode).map(([m, v]) => `dont ${m};;;;;${n(v)}`), '', '');
-    totF += sTTC; totE += sE;
+  const agDe = (eid) => byId('eleves', eid)?.agenceId || '';
+  const agOk = (eid) => !agenceId || agDe(eid) === agenceId;
+  const nomAg = (id) => (id ? byId('agences', id)?.nom || '—' : 'Sans auto-école');
+  const enc = DB.paiements.filter((p) => (p.date || '').startsWith(mois) && agOk(p.eleveId)).sort((x, y) => (x.date + nomAg(agDe(x.eleveId))).localeCompare(y.date + nomAg(agDe(y.eleveId))));
+  const fac = DB.factures.filter((f) => (f.date || '').startsWith(mois) && agOk(f.eleveId)).sort((x, y) => String(x.numero).localeCompare(String(y.numero)));
+  const libMois = parseISO(mois + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const titre = `Encaissements de ${libMois}${agenceId ? ' — ' + nomAg(agenceId) : ''}`;
+  const E = (v) => ({ v: round2(Number(v) || 0), f: 'eur' });
+  const T = (v) => ({ v: round2(Number(v) || 0), f: 'total' });
+  const H = (v) => ({ v, f: 'entete' });
+
+  // Encaissements
+  const lE = [[{ v: titre, f: 'titre' }], [], ['Date', 'Auto-école', 'Élève', 'Mode', 'Référence', 'Pour', 'Facture', 'Montant'].map(H)];
+  for (const p of enc) lE.push([{ v: p.date, f: 'date' }, nomAg(agDe(p.eleveId)), eleveNom(byId('eleves', p.eleveId)), p.mode || '', p.reference || '', p.pour || '', byId('factures', p.factureId)?.numero || 'acompte', E(p.montant)]);
+  lE.push([], [{ v: 'TOTAL', f: 'gras' }, '', `${enc.length} encaissement${enc.length > 1 ? 's' : ''}`, '', '', '', '', T(enc.reduce((t, p) => t + Number(p.montant || 0), 0))]);
+
+  // Factures
+  const lF = [[{ v: `Factures de ${libMois}`, f: 'titre' }], [], ['Date', 'Numéro', 'Auto-école', 'Élève', 'Total HT', 'TVA', 'Total TTC', 'Taux TVA', 'Payé', 'Statut'].map(H)];
+  let sHT = 0, sTVA = 0, sTTC = 0;
+  for (const f of fac) {
+    const t = factureTotaux(f); sHT += t.ht; sTVA += t.tva; sTTC += t.ttc;
+    lF.push([{ v: f.date, f: 'date' }, f.numero, nomAg(f.agenceId || agDe(f.eleveId)), eleveNom(byId('eleves', f.eleveId)), E(t.ht), E(t.tva), E(t.ttc), (t.taux || 0) + ' %', E(facturePaye(f)), factureStatut(f).label]);
   }
-  if (!agenceId) l.push(`TOTAL TOUTES AUTO-ÉCOLES;Factures TTC;${n(totF)};Encaissé;${n(totE)}`);
-  downloadBlob(new Blob(['﻿' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `compta-${mois}${agenceId ? '-' + prefixeFactureDe(byId('agences', agenceId)) : ''}.csv`);
+  lF.push([], [{ v: 'TOTAL', f: 'gras' }, '', '', '', T(sHT), T(sTVA), T(sTTC)]);
+
+  // Synthèse
+  const modes = [...new Set(enc.map((p) => p.mode || 'Autre'))].sort();
+  const ags = agenceId ? [agenceId] : [...new Set(DB.agences.map((a) => a.id).concat(enc.map((p) => agDe(p.eleveId))))].filter((id, i, l) => l.indexOf(id) === i);
+  const lS = [[{ v: titre, f: 'titre' }], [`Fichier préparé par Go Moto le ${fmtDate(todayISO())}`], [], ['Auto-école', 'SIRET', ...modes, 'Total encaissé', 'Factures TTC'].map(H)];
+  const totMode = {};
+  for (const id of ags) {
+    const ce = enc.filter((p) => agDe(p.eleveId) === id);
+    const cf = fac.filter((f) => (f.agenceId || agDe(f.eleveId)) === id);
+    if (!ce.length && !cf.length) continue;
+    const par = (m) => ce.filter((p) => (p.mode || 'Autre') === m).reduce((t, p) => t + Number(p.montant || 0), 0);
+    modes.forEach((m) => { totMode[m] = (totMode[m] || 0) + par(m); });
+    lS.push([nomAg(id), id ? ecoleDe(byId('agences', id)).siret || '' : '', ...modes.map((m) => E(par(m))), T(ce.reduce((t, p) => t + Number(p.montant || 0), 0)), E(cf.reduce((t, f) => t + factureTotaux(f).ttc, 0))]);
+  }
+  lS.push([], [{ v: 'TOTAL', f: 'gras' }, '', ...modes.map((m) => T(totMode[m] || 0)), T(enc.reduce((t, p) => t + Number(p.montant || 0), 0)), T(sTTC)]);
+
+  const blob = xlsxBlob([
+    { nom: 'Synthèse', colonnes: [26, 18, ...modes.map(() => 14), 16, 16], lignes: lS },
+    { nom: 'Encaissements', colonnes: [12, 22, 26, 14, 18, 40, 14, 14], lignes: lE, figer: 3 },
+    { nom: 'Factures', colonnes: [12, 14, 22, 26, 14, 12, 14, 10, 14, 14], lignes: lF, figer: 3 },
+  ]);
+  downloadBlob(blob, `compta-${mois}${agenceId ? '-' + prefixeFactureDe(byId('agences', agenceId)) : ''}.xlsx`);
 }
 function openExportComptable() {
   openModal({
@@ -278,7 +295,7 @@ function openExportComptable() {
       <label class="field"><span>Mois</span><input type="month" id="cpt-mois" value="${(UI.moisEnc || todayISO()).slice(0, 7)}"></label>
       <label class="field"><span>Auto-école</span><select id="cpt-ag"><option value="">Toutes (une partie par auto-école)</option>${DB.agences.map((a) => `<option value="${a.id}" ${UI.filtreAgence === a.id ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></label>
     </div>
-    <p class="small muted">Fichier Excel (CSV) : pour chaque auto-école, la liste des factures du mois (HT, TVA, TTC, payé) et des encaissements (mode, référence, facture), avec les totaux.</p>`,
+    <p class="small muted">Fichier Excel (.xlsx) à envoyer au comptable, avec 3 onglets : <b>Synthèse</b> (total par auto-école et par mode de paiement), <b>Encaissements</b> (chaque paiement du mois) et <b>Factures</b> (HT, TVA, TTC).</p>`,
     foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="comptaTelecharger">⬇️ Télécharger</button>`,
   });
 }
