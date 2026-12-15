@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · carte de RDV : 🛵 maxi scooter';
+const APP_VERSION = '2026-12-15 · fiche élève : bouton repassage / prêt';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -334,7 +334,11 @@ function eleveExamens(eid) {
       const an = list[list.length - 1];
       out[t] = { cls: 'warn', txt: `🚫 Examen du ${fmtDate(an.date)} annulé par la préfecture · à replacer${nbAjourne ? ` (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''} avant)` : ''}` };
     } else if (nbAjourne) out[t] = { cls: 'bad', txt: `Repassage à programmer (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''})` };
-    else out[t] = { cls: '', txt: '—' };
+    else {
+      const man = (byId('eleves', eid)?.listesExamen || []).filter((x) => 'exam_' + x.base === t).pop();
+      out[t] = man ? { cls: man.liste === 'repassage' ? 'bad' : 'pret', manuel: true, txt: `${man.liste === 'repassage' ? '🔁 En attente de repassage' : '✅ Prêt pour l\'examen'}${man.rate ? ` (raté le ${fmtDate(man.rate)})` : ''} <button class="btn small ghost" data-action="retirerListeExamen" data-eleve="${eid}" data-x="${esc(man.id)}" title="Retirer">✕</button>` }
+        : { cls: '', txt: '—' };
+    }
   }
   return out;
 }
@@ -2447,17 +2451,24 @@ function viewExamens() {
 
 // « ✍️ Ajouté à la main » (+ note), avec ✕ pour l'enlever de la liste
 const manuelTag = (r) => `<span class="badge">✍️ ajouté à la main${r.manuel.le ? ' le ' + fmtDate(r.manuel.le) : ''}</span>${r.manuel.note ? `<div class="small muted">${esc(r.manuel.note)}</div>` : ''} <button class="btn small ghost" data-action="retirerListeExamen" data-eleve="${r.eleve.id}" data-x="${esc(r.manuel.id)}" title="Retirer de la liste">✕</button>`;
-function openAjoutListe(liste) {
+function openAjoutListe(liste, eleveId) {
   const titre = liste === 'repassage' ? 'En attente de repassage' : 'Prêts pour l\'examen';
+  const sel = eleveId || UI.eleveSel;
+  const depuisFiche = !!eleveId;
   openModal({
-    title: `+ Ajouter à « ${titre} »`,
+    title: depuisFiche ? `🎓 ${esc(eleveNom(byId('eleves', eleveId)))} : repassage ou prêt` : `+ Ajouter à « ${titre} »`,
     body: `<form id="al-form" class="form-grid" onsubmit="return false">
-      <label class="field full"><span>Élève</span><select name="eleve" required><option value="">— Choisir —</option>${DB.eleves.filter((e) => e.statut !== 'abandon').slice().sort(triNom).map((e) => `<option value="${e.id}" ${UI.eleveSel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('')}</select></label>
+      ${depuisFiche ? `<div class="field full"><span>Mettre dans</span><div class="seg">
+        <label class="seg-radio"><input type="radio" name="liste" value="repassage" ${liste === 'repassage' ? 'checked' : ''} onchange="document.getElementById('al-rate').hidden=false"> 🔁 En attente de repassage</label>
+        <label class="seg-radio"><input type="radio" name="liste" value="prets" ${liste === 'prets' ? 'checked' : ''} onchange="document.getElementById('al-rate').hidden=true"> ✅ Prêt pour l'examen</label></div></div>
+      <input type="hidden" name="eleve" value="${eleveId}">
+      <label class="field full" id="al-rate" ${liste === 'repassage' ? '' : 'hidden'}><span>Raté le (facultatif)</span><input type="date" name="rate"></label>` : ''}
+      <label class="field full" ${depuisFiche ? 'hidden' : ''}><span>Élève</span><select ${depuisFiche ? 'disabled' : 'name="eleve" required'}><option value="">— Choisir —</option>${DB.eleves.filter((e) => e.statut !== 'abandon').slice().sort(triNom).map((e) => `<option value="${e.id}" ${sel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('')}</select></label>
       <div class="field full"><span>Épreuve</span><div class="seg"><label class="seg-radio"><input type="radio" name="base" value="plateau" checked> 🅿️ Plateau</label><label class="seg-radio"><input type="radio" name="base" value="circulation"> 🛣️ Circulation</label></div></div>
       <label class="field full"><span>Note (facultatif)</span><input name="note" placeholder="${liste === 'repassage' ? 'ex : ajourné le 12/11 (avant Go Moto)' : 'ex : prêt, examen blanc fait avec Karim'}"></label>
     </form>
     <p class="muted small">Il sortira tout seul de la liste quand il sera admis à cette épreuve. Vous pouvez aussi l'enlever avec ✕.</p>`,
-    foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="enregistrerAjoutListe" data-l="${liste}">Ajouter</button>`,
+    foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="enregistrerAjoutListe" data-l="${liste}">${depuisFiche ? 'Enregistrer' : 'Ajouter'}</button>`,
   });
 }
 function viewRepassages() {
@@ -2624,6 +2635,7 @@ function viewFiche(id) {
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
+        <button class="btn" data-action="ajoutListeExamen" data-l="repassage" data-eleve="${id}" title="Le mettre en attente de repassage ou prêt pour l'examen">🎓 Repassage / prêt</button>
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
     </div>
@@ -3740,15 +3752,18 @@ const ACTIONS = {
     closeModal();
     go('eleves', { eleveOuvert: d.eleve, ongletFiche: 'lecons', retourPlanning: true });
   },
-  ajoutListeExamen(d) { openAjoutListe(d.l); },
+  ajoutListeExamen(d) { openAjoutListe(d.l || 'repassage', d.eleve); },
   enregistrerAjoutListe(d) {
     const f = $('#al-form'); const e = byId('eleves', f.elements.eleve.value);
     if (!e) return toast('Choisissez un élève', true);
+    if (f.elements.liste) d = { ...d, l: f.elements.liste.value };
     const base = f.elements.base.value || 'plateau';
+    const rate = d.l === 'repassage' && f.elements.rate ? f.elements.rate.value : '';
     const deja = (d.l === 'repassage' ? repassages().some((r) => r.eleve.id === e.id && r.type === 'exam_' + base)
       : pretsPourExamen().some((r) => r.eleve.id === e.id && r.base === base));
     if (deja) return toast(`${eleveNom(e)} est déjà dans cette liste pour le ${base}.`, true);
-    e.listesExamen = (e.listesExamen || []).concat({ id: uid(), liste: d.l, base, le: todayISO(), note: f.elements.note.value.trim() });
+    const note = [rate ? `raté le ${fmtDate(rate)}` : '', f.elements.note.value.trim()].filter(Boolean).join(' · ');
+    e.listesExamen = (e.listesExamen || []).concat({ id: uid(), liste: d.l, base, le: todayISO(), note, ...(rate ? { rate } : {}) });
     save(); closeModal(); render(); toast(`✍️ ${eleveNom(e)} ajouté (${base})`);
   },
   retirerListeExamen(d, el, ev) {
