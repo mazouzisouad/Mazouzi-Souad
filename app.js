@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · fiche : examen annulé par la préfecture affiché';
+const APP_VERSION = '2026-12-15 · fiche élève : moto ou maxi scooter';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -43,6 +43,8 @@ const vehiculeP = (p) => (p && p.vehicule === 'scooter' ? 'scooter' : 'moto');
 const nbScooters = () => Math.max(0, parseInt(DB.settings.nbScooters ?? 1, 10) || 0);
 // le véhicule qu'il a pris la dernière fois (pour ne pas le rechoisir à chaque leçon)
 function vehiculeHabituel(eid) {
+  const el = byId('eleves', eid);
+  if (el && VEHICULES[el.vehicule]) return el.vehicule; // choisi sur la fiche de l'élève
   let der = null;
   for (const x of DB.seances) for (const q of x.eleves) if (q.eleveId === eid && q.vehicule && (!der || x.date + x.debut > der.k)) der = { k: x.date + x.debut, v: q.vehicule };
   return der ? der.v : 'moto';
@@ -2565,7 +2567,7 @@ function viewFiche(id) {
         const annPref = s.annule && p.statut === 'prevu'; // examen annulé par la préfecture : il ne l'a pas passé
         return `<tr class="clickable ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
-          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
+          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
           <td>${annPref ? `<span class="badge warn" title="Il ne l'a pas passé">🚫 Annulé par la préfecture</span>${s.annule.le ? `<div class="small muted">annulé le ${fmtDate(s.annule.le)} · pas passé</div>` : ''}` : `<span class="badge ${cls}">${statutLabelEleve(s, p)}</span>`}</td>
           ${cumul.get(s.id)?.eval ? `<td class="num" colspan="2"><span class="muted small" title="Hors forfait : pas comptée dans les heures">hors forfait (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
@@ -2593,6 +2595,7 @@ function viewFiche(id) {
     contenu = `<dl class="kv">
       <dt>Agence</dt><dd>${esc(a?.nom || '—')}</dd>
       <dt>Formation</dt><dd>${esc(e.formation || '—')}</dd>
+      <dt>Il roule sur</dt><dd>${VEHICULES[vehiculeHabituel(e.id)]}</dd>
       <dt>Téléphone</dt><dd>${e.tel ? `<a href="tel:${esc(e.tel)}">${esc(e.tel)}</a>` : '—'}</dd>
       <dt>E-mail</dt><dd>${e.email ? `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : '—'}</dd>
       <dt>Adresse</dt><dd>${esc([e.adresse, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—')}</dd>
@@ -2614,7 +2617,7 @@ function viewFiche(id) {
     <div class="fiche-head">
       <div>
         <h1>${esc(e.prenom)} ${esc(e.nom.toUpperCase())}</h1>
-        <div class="row" style="margin-top:4px">${agenceBadge(a)} <span class="muted">${esc(e.formation || '')}</span>
+        <div class="row" style="margin-top:4px">${agenceBadge(a)} <span class="muted">${esc(e.formation || '')}</span> <span class="badge veh-${vehiculeHabituel(e.id)}" title="Se change avec ✏️">${VEHICULES[vehiculeHabituel(e.id)]}</span>
           ${e.tel ? `<a class="muted" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a>` : ''}</div>
       </div>
       <div class="row">
@@ -2658,6 +2661,8 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
         <select name="agenceId">${DB.agences.map((x) => `<option value="${x.id}" ${e.agenceId === x.id ? 'selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>
       <label class="field"><span>Formation</span>
         <select name="formation">${FORMATIONS.map((x) => `<option ${e.formation === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <div class="field full"><span>Il roule sur</span>
+        <div class="seg veh-choix">${Object.entries(VEHICULES).map(([k, l]) => `<label class="${(e.vehicule || 'moto') === k ? 'on' : ''}"><input type="radio" name="vehicule" value="${k}" ${(e.vehicule || 'moto') === k ? 'checked' : ''} onchange="this.closest('.veh-choix').querySelectorAll('label').forEach((x) => x.classList.toggle('on', x.contains(this)))"> ${l}</label>`).join('')}</div></div>
       <label class="field"><span>Téléphone</span><input name="tel" type="tel" value="${esc(e.tel || '')}"></label>
       <label class="field"><span>E-mail</span><input name="email" type="email" value="${esc(e.email || '')}"></label>
       ${isNew ? `<label class="field"><span>📦 Forfait choisi</span>
@@ -2697,7 +2702,16 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
           const pr = forfaitId && byId('prestations', forfaitId);
           if (pr) { const xp = prixAvecPromo(pr, target.agenceId); target.forfait = { prestationId: pr.id, libelle: pr.libelle, prix: round2(xp.prix), heures: heuresDuForfait(pr), date: todayISO() }; if (xp.promo) target.forfait.promo = promoInfo(xp); }
         }
-        else { target = byId('eleves', e.id); Object.assign(target, data); }
+        else {
+          target = byId('eleves', e.id);
+          const avantVeh = target.vehicule || 'moto';
+          Object.assign(target, data);
+          // moto ↔ maxi scooter : on met à jour ses leçons et examens à venir
+          if ((target.vehicule || 'moto') !== avantVeh) {
+            const auj = todayISO();
+            for (const x of DB.seances) if (x.date >= auj) for (const q of x.eleves) if (q.eleveId === target.id && q.statut === 'prevu') q.vehicule = target.vehicule;
+          }
+        }
         save();
         closeModal();
         toast('Élève enregistré');

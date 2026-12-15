@@ -1574,3 +1574,11 @@ input.ville-auto { background: #dcfce7 !important; transition: background .3s; }
 
 /* fiche : examen annulé par la préfecture */
 tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-decoration: none; }
+
+/* moto ou maxi scooter (fiche élève) */
+.veh-choix { margin-top: 4px; }
+.veh-choix label { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted, #64748b); }
+.veh-choix label input { position: absolute; opacity: 0; pointer-events: none; }
+.veh-choix label.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.badge.veh-moto { background: #e0f2fe; color: #0369a1; }
+.badge.veh-scooter { background: #fae8ff; color: #a21caf; }
