@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · carte de RDV d’essai';
+const APP_VERSION = '2026-12-15 · copie des cartes : chaque auto-école sur son adresse';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3143,7 +3143,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
     title,
     body: `
       ${extraBody}
-      <p class="muted small">Pour : <strong>${esc(eleveNom(eleve))}</strong>${email ? ' · ' + esc(email) : ''}${tel ? ' · ' + esc(tel) : ''}</p>
+      <p class="muted small">Pour : <strong>${esc(eleveNom(eleve))}</strong>${email ? ' · ' + esc(email) : ''}${tel ? ' · ' + esc(tel) : ''}${copie ? `<br>📇 Copie à l'auto-école : <b>${esc(copie)}</b>${emailAutoPret() ? '' : ' (seulement avec « ✉️ Par e-mail » : activez l\'envoi automatique pour la recevoir aussi avec SMS / WhatsApp)'}` : ''}</p>
       ${emailAutoPret() ? `<div class="envoi-auto">
         <button class="btn primary big" data-send="auto" ${email ? '' : 'disabled title="Pas d\'e-mail sur la fiche"'}>📧 Envoyer par e-mail (PDF joint)</button>
         <div class="small muted" id="envoi-etat">${email ? `Part tout de suite à ${esc(email)}, avec le PDF en pièce jointe.${copie ? ` Copie à <b>${esc(copie)}</b>.` : ''}` : "Ajoutez l'e-mail de l'élève sur sa fiche pour l'envoi automatique."}</div>
@@ -3162,7 +3162,15 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
         const b = ev.target.closest('[data-send]');
         if (!b) return;
         const k = b.dataset.send;
-        if (onEnvoi && k !== 'auto') onEnvoi(k, { copie: k === 'mail' ? copie : '' });
+        // SMS / WhatsApp / partage : la copie part quand même par e-mail à l'auto-école (preuve de l'envoi)
+        const copieAuto = copie && emailAutoPret() && ['sms', 'wa', 'share'].includes(k);
+        if (copieAuto) {
+          const quand = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+          const canal = { sms: 'SMS', wa: 'WhatsApp', share: 'partage du PDF' }[k];
+          envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)} (${canal})`, text: `Copie de la carte envoyée par ${canal} à ${eleveNom(eleve)}${tel ? ` (${tel})` : ''} le ${quand}.\n\n————————————\n\n${text}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64: doc.output('datauristring').split(',')[1] } })
+            .then((rc) => { if (rc.etat === 'erreur') toast(`Copie non envoyée à ${copie} : ${rc.erreur || 'erreur'}`, true); });
+        }
+        if (onEnvoi && k !== 'auto') onEnvoi(k, { copie: k === 'mail' || copieAuto ? copie : '' });
         try {
           if (k === 'auto') {
             b.disabled = true;

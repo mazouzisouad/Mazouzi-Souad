@@ -1559,3 +1559,5 @@ select.presence.nonexam { background: #ffedd5; color: #7c2d12; }
 .rcp-l:hover { text-decoration: underline; }
 .rcp-jour-total { text-align: right; padding: 6px 10px; }
 input.ville-auto { background: #dcfce7 !important; transition: background .3s; }
+.copie-ecoles { margin: 2px 0 6px 26px; display: flex; flex-direction: column; gap: 2px; }
+.copie-ecoles .dot { margin-right: 4px; }

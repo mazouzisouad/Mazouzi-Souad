@@ -98,7 +98,9 @@ async function envoyerEmailAuto({ to, subject, text, ecole, pj }) {
 function adresseCopie(ecole) {
   const c = cfgEmail();
   if (c.copieCartes === false) return '';
-  return c.copieA || (ecole && ecole.email) || DB.entreprise.email || '';
+  // « Tout sur une seule adresse » ; sinon (par défaut) chaque auto-école sur sa propre adresse
+  if (c.copieMode === 'unique' && c.copieA) return c.copieA;
+  return (ecole && ecole.email) || c.copieA || DB.entreprise.email || '';
 }
 function messageResultat(r, to) {
   if (r.etat === 'ok') return { ok: true, txt: `E-mail envoyé à ${to} ✅` };
@@ -128,8 +130,11 @@ function viewParamEmail() {
           : `<label class="field full"><span>Adresse configurée dans l'extension Firebase</span><input name="expediteur" type="email" value="${esc(c.expediteur || '')}"></label>`}
         <label class="row small" style="gap:8px"><input type="checkbox" name="actif" style="width:auto" ${c.actif ? 'checked' : ''}> Activer l'envoi automatique</label>
         <div class="field full copie-reglage"><span>📇 Copie des cartes de RDV (comme AGX : la preuve de l'envoi)</span>
-          <label class="row small" style="gap:8px"><input type="checkbox" name="copieCartes" style="width:auto" ${c.copieCartes !== false ? 'checked' : ''}> M'envoyer une copie de chaque carte de RDV envoyée par e-mail</label>
-          <input name="copieA" type="email" value="${esc(c.copieA || '')}" placeholder="Vide = l'e-mail de l'auto-école de l'élève">
+          <label class="row small" style="gap:8px"><input type="checkbox" name="copieCartes" style="width:auto" ${c.copieCartes !== false ? 'checked' : ''}> Recevoir une copie de chaque carte de RDV envoyée (e-mail, SMS, WhatsApp)</label>
+          <label class="row small" style="gap:8px"><input type="radio" name="copieMode" value="ecole" style="width:auto" ${c.copieMode !== 'unique' ? 'checked' : ''}> <b>Chaque auto-école sur sa propre adresse</b> (recommandé)</label>
+          <div class="copie-ecoles">${DB.agences.map((a) => `<div class="small"><span class="dot" style="background:${esc(a.couleur || '#94a3b8')}"></span>${esc(a.nom)} → ${a.email ? `<b>${esc(a.email)}</b>` : `<span class="txt-bad">⚠️ pas d'e-mail${DB.entreprise.email ? ` (copie à ${esc(DB.entreprise.email)})` : ''}</span>`} <button type="button" class="btn small ghost" data-action="editAgence" data-id="${a.id}">✏️</button></div>`).join('')}</div>
+          <label class="row small" style="gap:8px"><input type="radio" name="copieMode" value="unique" style="width:auto" ${c.copieMode === 'unique' ? 'checked' : ''}> Tout sur une seule adresse :</label>
+          <input name="copieA" type="email" value="${esc(c.copieA || '')}" placeholder="ex : direction@monautoecole.fr">
         </div>
       </form>
       <div class="row" style="justify-content:space-between;gap:8px;margin-top:8px">
@@ -157,6 +162,8 @@ const EMAIL_ACTIONS = {
     c.actif = !!f.actif;
     c.copieCartes = !!f.copieCartes;
     c.copieA = (f.copieA || '').trim().toLowerCase();
+    c.copieMode = f.copieMode === 'unique' ? 'unique' : 'ecole';
+    if (c.copieMode === 'unique' && !c.copieA) return toast("Indiquez l'adresse qui reçoit toutes les copies", true);
     if (c.mode === 'script') {
       c.url = (f.url || '').trim();
       if (c.actif && !/^https:\/\/script\.google(usercontent)?\.com\//.test(c.url)) return toast("Collez l'URL du programme (https://script.google.com/macros/s/…/exec)", true);
