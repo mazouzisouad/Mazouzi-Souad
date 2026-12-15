@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · heures moniteur : leçons en même temps comptées une fois partout';
+const APP_VERSION = '2026-12-15 · examens : élèves illimités';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -24,7 +24,9 @@ const baseDe = (type) => (String(type || '').includes('plateau') ? 'plateau' : '
 const categorie = (type) => (isExam(type) ? 'exam' : isBlanc(type) ? 'blanc' : 'lecon');
 // Capacité d'une séance : pour un examen, le nombre de places réservées sur RdvPermis s'il est renseigné ;
 // un examen blanc suit la même limite que la leçon (plateau 5, circulation 3)
-const capDe = (s) => (isExam(s.type) && Number(s.places) > 0 ? Number(s.places) : (DB.settings.capacite[s.type] ?? DB.settings.capacite[baseDe(s.type)]));
+// Examen : pas de limite d'élèves (une seule moto mobilisée) ; « places » = places réservées sur RdvPermis, pour info
+const EXAM_ILLIMITE = 999;
+const capDe = (s) => (isExam(s.type) ? EXAM_ILLIMITE : (DB.settings.capacite[s.type] ?? DB.settings.capacite[baseDe(s.type)]));
 // Places à afficher sur le planning : pour un examen, seulement les places réservées sur RdvPermis (sinon ses élèves)
 const placesAffichees = (s) => (isExam(s.type) ? (Number(s.places) > 0 ? Math.max(Number(s.places), s.eleves.length) : s.eleves.length) : capDe(s));
 const dureeDe = (type) => DB.settings.dureeDefaut[type] || DB.settings.dureeDefaut[baseDe(type)] || 120;
@@ -2149,7 +2151,7 @@ function openSeance(seance) {
       <div id="s-lieu-wrap">
         <div class="row" style="align-items:flex-end;gap:12px">
           <div style="flex:0 0 170px"><div class="lbl">Places réservées</div>
-            <input id="s-places" type="number" min="1" max="${DB.settings.capacite.exam_plateau}" value="${esc(draft.places || '')}" placeholder="ex : 3"></div>
+            <input id="s-places" type="number" min="1" value="${esc(draft.places || '')}" placeholder="ex : 3"></div>
           <div style="flex:1;min-width:200px"><div class="lbl">Centre d'examen</div>
             <input id="s-lieu" value="${esc(draft.lieu || '')}" placeholder="Ex : centre d'examen de …" list="lieux-exam"></div>
           <div style="flex:1;min-width:200px"><div class="lbl">Places RdvPermis de</div>
@@ -2220,8 +2222,8 @@ function refreshDraft() {
   $('#s-duree').innerHTML = DUREES.map((d) => `<button data-action="setDuree" data-d="${d}" class="${d === dur ? 'on' : ''}">${fmtH(d / 60)}</button>`).join('')
     + `<span class="muted small" style="align-self:center;margin-left:8px">${draft.debut} → ${draft.fin}</span>`;
   const capEl = $('#s-cap');
-  capEl.textContent = `${n}/${cap}`;
-  capEl.className = 'fill ' + (n >= cap ? 'full' : 'free');
+  capEl.textContent = ex ? (Number(draft.places) > 0 ? `${n}/${Math.max(Number(draft.places), n)}` : `${n}`) : `${n}/${cap}`;
+  capEl.className = 'fill ' + (!ex && n >= cap ? 'full' : 'free');
 
   for (const p of draft.eleves) if (!p.vehicule) p.vehicule = vehiculeHabituel(p.eleveId);
   $('#s-eleves').innerHTML = n ? draft.eleves.map((p, i) => {
@@ -2332,7 +2334,6 @@ function seanceConflicts(s) {
   const errors = [];
   const cap = capDe(s);
   if (!s.date) errors.push('Choisissez une date.');
-  if (isExam(s.type) && Number(s.places) > DB.settings.capacite[s.type]) errors.push(`${s.places} places : le maximum réglé pour un ${TYPES[s.type].label.toLowerCase()} est ${DB.settings.capacite[s.type]} (modifiable dans Paramètres).`);
   if (s.eleves.length > cap) errors.push(`${s.eleves.length} élèves pour ${cap} place${cap > 1 ? 's' : ''} en ${TYPES[s.type].label.toLowerCase()}.`);
   const avant = s.id ? byId('seances', s.id) : null;
   const memeCreneau = avant && avant.date === s.date && avant.debut === s.debut && avant.fin === s.fin && avant.moniteurId === s.moniteurId;
@@ -2385,7 +2386,7 @@ function ongletsEleves() {
 }
 
 const examensAVenir = () => DB.seances.filter((x) => isExam(x.type) && x.date >= todayISO()).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
-const placesLibres = () => examensAVenir().reduce((n, x) => n + Math.max(0, capDe(x) - x.eleves.length), 0);
+const placesLibres = () => examensAVenir().reduce((n, x) => n + Math.max(0, placesAffichees(x) - x.eleves.length), 0);
 
 // Ajouter un examen directement depuis l'onglet « Examens à venir » (comme AGX) : il se met tout seul sur le planning
 function formNouvelExamen() {
@@ -3321,8 +3322,6 @@ function viewParametres() {
         <label class="field"><span>Prix heure circulation (€)</span><input type="number" step="0.01" name="tarifCirc" value="${s.tarifHeure.circulation}"></label>
         <label class="field"><span>Prix heure plateau (€)</span><input type="number" step="0.01" name="tarifPlateau" value="${s.tarifHeure.plateau}"></label>
         <label class="field"><span>Évaluation de départ (€, hors forfait)</span><input type="number" step="0.01" min="0" name="tarifEval" value="${s.tarifEvaluation ?? 50}"></label>
-        <label class="field"><span>Max élèves examen plateau</span><input type="number" min="1" name="capExP" value="${s.capacite.exam_plateau}"></label>
-        <label class="field"><span>Max élèves examen circulation</span><input type="number" min="1" name="capExC" value="${s.capacite.exam_circulation}"></label>
         <label class="field"><span>1er accompagnement examen plateau (€, 0 = offert)</span><input type="number" step="0.01" min="0" name="tarifExP" value="${s.tarifExamen.exam_plateau}"></label>
         <label class="field"><span>1er accompagnement examen circulation (€, 0 = offert)</span><input type="number" step="0.01" min="0" name="tarifExC" value="${s.tarifExamen.exam_circulation}"></label>
         <label class="field"><span>Frais de repassage plateau (€)</span><input type="number" step="0.01" min="0" name="repP" value="${s.fraisRepassage.exam_plateau}"></label>
@@ -4062,8 +4061,6 @@ const ACTIONS = {
     s.tarifHeure.circulation = Number(f.tarifCirc) || 0;
     s.tarifEvaluation = f.tarifEval === '' || f.tarifEval == null ? 50 : Number(f.tarifEval) || 0;
     s.tarifHeure.plateau = Number(f.tarifPlateau) || 0;
-    s.capacite.exam_plateau = Math.max(1, parseInt(f.capExP, 10) || 8);
-    s.capacite.exam_circulation = Math.max(1, parseInt(f.capExC, 10) || 3);
     s.tarifExamen.exam_plateau = Number(f.tarifExP) || 0;
     s.tarifExamen.exam_circulation = Number(f.tarifExC) || 0;
     s.fraisRepassage.exam_plateau = Number(f.repP) || 0;
