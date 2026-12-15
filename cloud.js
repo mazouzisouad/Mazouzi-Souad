@@ -90,7 +90,8 @@ const Cloud = {
         const [h, p] = cfg.emulator.firestore.split(':');
         this.fs.useEmulator(h, Number(p));
       }
-      this.fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+      // mode réparé : sans mémoire locale Firestore (Safari bloque parfois son stockage et tout reste figé)
+      if (localStorage.getItem('gomoto_sans_cache') !== '1') this.fs.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     } catch (e) {
       this.error = 'Configuration Firebase invalide : ' + e.message;
       this.onState();
@@ -100,18 +101,51 @@ const Cloud = {
       this.user = u;
       this.stop();
       this.role = null; this.monId = null;
+      this.bloque = false;
+      clearTimeout(this.chien);
       if (u) {
+        this.onState(); // « Chargement du planning… » au lieu d'un bouton figé
         try {
-          await this.detecterRole();
+          await Promise.race([this.detecterRole(), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('délai'), { code: 'fige' })), 12000))]);
           this.error = '';
           this.subscribe();
+          // si le planning n'arrive jamais, on le dit (et on répare tout seul une fois)
+          this.chien = setTimeout(() => { if (this.user === u && !this.ready) this.fige(); }, 20000);
         } catch (e) {
+          if (e && e.code === 'fige') return this.fige();
           this.error = this.messageErreur(e);
         }
       }
       this.onState();
     });
     return true;
+  },
+
+  // Le planning en ligne ne répond pas : 1re fois on répare tout seul (sans mémoire locale), sinon on explique
+  fige() {
+    let deja = false;
+    try { deja = sessionStorage.getItem('gomoto_auto_rep') === '1'; } catch (e) { /* */ }
+    if (!deja && localStorage.getItem('gomoto_sans_cache') !== '1') {
+      try { sessionStorage.setItem('gomoto_auto_rep', '1'); } catch (e) { /* */ }
+      return this.reparer();
+    }
+    this.bloque = true;
+    this.error = "Le planning en ligne ne répond pas. Vérifiez internet (Wi-Fi ou 4G), puis touchez « 🔧 Réparer l'appli ».";
+    this.onState();
+  },
+  // Vide la mémoire locale de Firebase et de l'appli (les données restent en ligne) puis recharge
+  async reparer() {
+    try { localStorage.setItem('gomoto_sans_cache', '1'); } catch (e) { /* */ }
+    const delai = (ms) => new Promise((r) => setTimeout(r, ms));
+    try { await Promise.race([this.fs.terminate().then(() => this.fs.clearPersistence()), delai(2500)]); } catch (e) { /* */ }
+    try {
+      if (indexedDB.databases) {
+        const bases = await Promise.race([indexedDB.databases(), delai(1500).then(() => [])]);
+        bases.filter((b) => /firestore/i.test(b.name || '')).forEach((b) => indexedDB.deleteDatabase(b.name));
+      }
+    } catch (e) { /* */ }
+    try { if (window.caches) { const k = await caches.keys(); await Promise.all(k.map((c) => caches.delete(c))); } } catch (e) { /* */ }
+    location.reload();
   },
 
   messageErreur(e) {

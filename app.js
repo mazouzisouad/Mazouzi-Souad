@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · copie des cartes de RDV + historique des envois';
+const APP_VERSION = '2026-12-15 · connexion bloquée : réparation automatique';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -526,7 +526,7 @@ function majMenu() {
 }
 
 function viewConnexion() {
-  if (Cloud.user && !Cloud.ready) return `<div class="card empty">${Cloud.error ? `<div class="alert bad">${esc(Cloud.error)}</div><button class="btn" data-action="cloudLogout">Se déconnecter</button>` : '⏳ Chargement du planning en ligne…'}</div>`;
+  if (Cloud.user && !Cloud.ready) return `<div class="card empty">${Cloud.error ? `<div class="alert bad">${esc(Cloud.error)}</div><div class="row" style="justify-content:center"><button class="btn primary" data-action="cloudReparer">🔧 Réparer l'appli</button> <button class="btn" data-action="cloudLogout">Se déconnecter</button></div>` : '⏳ Chargement du planning en ligne…'}</div>`;
   if (Cloud.user && Cloud.empty) {
     return `<div class="card" style="max-width:560px;margin:30px auto">
       <h2>Mise en service du planning partagé</h2>
@@ -545,6 +545,7 @@ function viewConnexion() {
       <label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn primary" data-action="cloudLogin">Se connecter</button>
       <button class="btn ghost small" data-action="cloudReset">Mot de passe oublié ?</button>
+      <button class="btn ghost small" data-action="cloudReparer" title="Si la connexion reste bloquée">🔧 Connexion bloquée ? Réparer l'appli</button>
     </form>
   </div>`;
 }
@@ -4178,6 +4179,11 @@ const ACTIONS = {
         : 'E-mail ou mot de passe incorrect.';
       render();
     } finally { clearTimeout(lent); if (!Cloud.user && bouton && bouton.isConnected) { bouton.disabled = false; bouton.textContent = 'Se connecter'; } }
+  },
+  cloudReparer() {
+    if (!confirm("Réparer l'appli ?\n\nLa mémoire de cet appareil est vidée puis l'appli redémarre. Les données en ligne (élèves, planning, paiements) ne sont pas touchées.")) return;
+    toast('🔧 Réparation… l\'appli redémarre');
+    if (Cloud.fs) Cloud.reparer(); else location.reload();
   },
   async cloudReset() {
     const email = $('#login-form [name=email]').value.trim();
