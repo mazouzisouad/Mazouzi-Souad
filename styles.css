@@ -1476,3 +1476,6 @@ tr.ex-annule td strong { text-decoration: line-through; }
 @media (prefers-reduced-motion: reduce) { .pa-carte-nouv { animation: none; } }
 .pe-seg button.on.nonexam { background: #7c2d12; border-color: #7c2d12; color: #fff; }
 select.presence.nonexam { background: #ffedd5; color: #7c2d12; }
+
+.seg-radio { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
+.seg-radio input { width: auto; margin: 0; }

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · résultat d’examen « non examinable »';
+const APP_VERSION = '2026-12-15 · ajout à la main : repassage / prêts pour l’examen';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -334,7 +334,12 @@ function repassages() {
       out.push({ eleve: e, type: t, dernier, resultat: st(dernier), numPassage: passes.length + 1, nbEchecs, programme });
     }
   }
-  return out.sort((a, b) => (!!a.programme - !!b.programme) || a.dernier.date.localeCompare(b.dernier.date));
+  for (const r of ajoutsListe('repassage')) {
+    if (out.some((x) => x.eleve.id === r.eleve.id && x.type === r.type)) continue;
+    out.push({ eleve: r.eleve, type: r.type, dernier: null, manuel: r.manuel, resultat: '', numPassage: null, nbEchecs: 0, programme: r.programme });
+  }
+  const dateCle = (r) => (r.dernier ? r.dernier.date : r.manuel.le || '');
+  return out.sort((a, b) => (!!a.programme - !!b.programme) || dateCle(a).localeCompare(dateCle(b)));
 }
 const ordinal = (n) => (n === 1 ? '1er' : `${n}e`);
 
@@ -383,6 +388,23 @@ function prepBadge(p) {
 function prochainExamen(eleveId, base) {
   return eleveSeances(eleveId).find((s) => s.type === 'exam_' + base && s.date >= todayISO() && statutDe(s, eleveId) === 'prevu') || null;
 }
+// Élèves ajoutés à la main dans « En attente de repassage » / « Prêts pour l'examen »
+// (ex. un repassage d'avant Go Moto, un élève prêt sans examen blanc noté dans l'appli).
+// Ils sortent tout seuls de la liste quand l'élève est admis à cette épreuve.
+function ajoutsListe(liste) {
+  const out = [];
+  for (const e of DB.eleves) {
+    if (e.statut === 'abandon') continue;
+    for (const x of e.listesExamen || []) {
+      if (x.liste !== liste) continue;
+      const exams = eleveSeances(e.id).filter((s) => s.type === 'exam_' + x.base);
+      if (exams.some((s) => statutDe(s, e.id) === 'admis')) continue;
+      const programme = exams.find((s) => !s.annule && s.date >= (x.le || '') && statutDe(s, e.id) === 'prevu') || null;
+      out.push({ eleve: e, base: x.base, type: 'exam_' + x.base, manuel: x, programme });
+    }
+  }
+  return out;
+}
 // Élèves qui ont validé leur examen blanc : à inscrire, ou déjà inscrits (avec leur préparation)
 function pretsPourExamen() {
   const out = [];
@@ -398,7 +420,12 @@ function pretsPourExamen() {
       out.push({ eleve: e, base, blanc, exam, prepa: exam ? preparation(e.id, exam) : null });
     }
   }
-  return out.sort((a, b) => (!!a.exam - !!b.exam) || a.blanc.date.localeCompare(b.blanc.date));
+  for (const r of ajoutsListe('prets')) {
+    if (out.some((x) => x.eleve.id === r.eleve.id && x.base === r.base)) continue;
+    out.push({ eleve: r.eleve, base: r.base, blanc: null, manuel: r.manuel, exam: r.programme, prepa: r.programme ? preparation(r.eleve.id, r.programme) : null });
+  }
+  const dateCle = (r) => (r.blanc ? r.blanc.date : r.manuel.le || '');
+  return out.sort((a, b) => (!!a.exam - !!b.exam) || dateCle(a).localeCompare(dateCle(b)));
 }
 
 function viewPrets() {
@@ -407,8 +434,9 @@ function viewPrets() {
     .filter((r) => !UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)
     .filter((r) => !q || `${r.eleve.nom} ${r.eleve.prenom} ${r.eleve.prenom} ${r.eleve.nom}`.toLowerCase().includes(q));
   const { min, max } = DB.settings.heuresPrepa;
-  if (!list.length) return `<div class="card empty">Aucun élève n'a encore validé d'examen blanc.<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>`;
-  return `<div class="table-wrap"><table>
+  const ajout = `<div class="row" style="margin-bottom:8px"><button class="btn" data-action="ajoutListeExamen" data-l="prets">+ Ajouter un élève à la main</button></div>`;
+  if (!list.length) return ajout + `<div class="card empty">Aucun élève n'a encore validé d'examen blanc.<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>`;
+  return `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Auto-école</th><th>Épreuve</th><th>Examen blanc</th><th>Examen</th><th>Préparation (${min} à ${max}h)</th></tr></thead>
     <tbody>${list.map((r) => {
       const e = r.eleve;
@@ -416,7 +444,7 @@ function viewPrets() {
         <td><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</td>
         <td>${agenceBadge(agenceDe(e))}</td>
         <td><span class="badge exam_${r.base}">${r.base === 'plateau' ? 'Plateau' : 'Circulation'}</span></td>
-        <td>✅ validé le ${fmtDate(r.blanc.date)}</td>
+        <td>${r.blanc ? `✅ validé le ${fmtDate(r.blanc.date)}` : manuelTag(r)}</td>
         <td>${r.exam ? `<span class="badge ok">le ${fmtDate(r.exam.date)} à ${r.exam.debut}</span>`
           : `<button class="btn small primary" data-action="placerRepassage" data-eleve="${e.id}" data-type="exam_${r.base}">🎓 Inscrire à l'examen</button>`}</td>
         <td>${r.exam ? prepBadge(r.prepa) : `<span class="muted small">à planifier après l'inscription</span>`}</td>
@@ -2356,6 +2384,21 @@ function viewExamens() {
     <p class="muted small" style="margin-top:8px">Cliquez sur un examen pour attribuer les places : les élèves en attente de repassage sont proposés en premier.</p>`;
 }
 
+// « ✍️ Ajouté à la main » (+ note), avec ✕ pour l'enlever de la liste
+const manuelTag = (r) => `<span class="badge">✍️ ajouté à la main${r.manuel.le ? ' le ' + fmtDate(r.manuel.le) : ''}</span>${r.manuel.note ? `<div class="small muted">${esc(r.manuel.note)}</div>` : ''} <button class="btn small ghost" data-action="retirerListeExamen" data-eleve="${r.eleve.id}" data-x="${esc(r.manuel.id)}" title="Retirer de la liste">✕</button>`;
+function openAjoutListe(liste) {
+  const titre = liste === 'repassage' ? 'En attente de repassage' : 'Prêts pour l\'examen';
+  openModal({
+    title: `+ Ajouter à « ${titre} »`,
+    body: `<form id="al-form" class="form-grid" onsubmit="return false">
+      <label class="field full"><span>Élève</span><select name="eleve" required><option value="">— Choisir —</option>${DB.eleves.filter((e) => e.statut !== 'abandon').slice().sort(triNom).map((e) => `<option value="${e.id}" ${UI.eleveSel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('')}</select></label>
+      <div class="field full"><span>Épreuve</span><div class="seg"><label class="seg-radio"><input type="radio" name="base" value="plateau" checked> 🅿️ Plateau</label><label class="seg-radio"><input type="radio" name="base" value="circulation"> 🛣️ Circulation</label></div></div>
+      <label class="field full"><span>Note (facultatif)</span><input name="note" placeholder="${liste === 'repassage' ? 'ex : ajourné le 12/11 (avant Go Moto)' : 'ex : prêt, examen blanc fait avec Karim'}"></label>
+    </form>
+    <p class="muted small">Il sortira tout seul de la liste quand il sera admis à cette épreuve. Vous pouvez aussi l'enlever avec ✕.</p>`,
+    foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="enregistrerAjoutListe" data-l="${liste}">Ajouter</button>`,
+  });
+}
 function viewRepassages() {
   const q = UI.rechercheEleve.toLowerCase();
   const list = repassages()
@@ -2368,20 +2411,21 @@ function viewRepassages() {
       <td><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</td>
       <td>${agenceBadge(agenceDe(e))}</td>
       <td><span class="badge ${r.type}">Repassage ${epreuve.toLowerCase()}</span></td>
-      <td>${ordinal(r.numPassage)} passage</td>
-      <td>${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? 'Non examinable' : 'Ajourné'} le ${fmtDate(r.dernier.date)}</td>
-      <td>${(() => { const b = blancValide(e.id, baseDe(r.type)); return b && finDe(b) > debutDe(r.dernier) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
+      <td>${r.numPassage ? ordinal(r.numPassage) + ' passage' : '—'}</td>
+      <td>${r.dernier ? `${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? 'Non examinable' : 'Ajourné'} le ${fmtDate(r.dernier.date)}` : manuelTag(r)}</td>
+      <td>${(() => { const b = blancValide(e.id, baseDe(r.type)); return b && (!r.dernier || finDe(b) > debutDe(r.dernier)) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
       <td>${r.programme
         ? `<span class="badge ok">Programmé le ${fmtDate(r.programme.date)} à ${r.programme.debut}</span>`
         : `<button class="btn small primary" data-action="placerRepassage" data-eleve="${e.id}" data-type="${r.type}">🎓 Programmer</button>`}</td>
     </tr>`;
   };
-  return list.length ? `<div class="table-wrap"><table>
+  const ajout = `<div class="row" style="margin-bottom:8px"><button class="btn" data-action="ajoutListeExamen" data-l="repassage">+ Ajouter un élève à la main</button></div>`;
+  return list.length ? `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Agence</th><th>Épreuve à repasser</th><th>Passage</th><th>Dernier examen</th><th>Examen blanc</th><th></th></tr></thead>
     <tbody>${list.map(ligne).join('')}</tbody></table></div>
     <p class="muted small" style="margin-top:8px"><button class="btn small" data-action="importExamens">📥 Importer des dates d'examen (RdvPermis)</button></p>
     <p class="muted small" style="margin-top:8px">Un élève apparaît ici dès qu'il est noté « Ajourné » ou « Absent » à un examen. Il disparaît quand il est admis au repassage.</p>`
-    : '<div class="card empty">Aucun élève en attente de repassage 👍</div>';
+    : ajout + '<div class="card empty">Aucun élève en attente de repassage 👍</div>';
 }
 
 function viewEleves() {
@@ -3589,6 +3633,23 @@ const ACTIONS = {
     }
     closeModal();
     go('eleves', { eleveOuvert: d.eleve, ongletFiche: 'lecons', retourPlanning: true });
+  },
+  ajoutListeExamen(d) { openAjoutListe(d.l); },
+  enregistrerAjoutListe(d) {
+    const f = $('#al-form'); const e = byId('eleves', f.elements.eleve.value);
+    if (!e) return toast('Choisissez un élève', true);
+    const base = f.elements.base.value || 'plateau';
+    const deja = (d.l === 'repassage' ? repassages().some((r) => r.eleve.id === e.id && r.type === 'exam_' + base)
+      : pretsPourExamen().some((r) => r.eleve.id === e.id && r.base === base));
+    if (deja) return toast(`${eleveNom(e)} est déjà dans cette liste pour le ${base}.`, true);
+    e.listesExamen = (e.listesExamen || []).concat({ id: uid(), liste: d.l, base, le: todayISO(), note: f.elements.note.value.trim() });
+    save(); closeModal(); render(); toast(`✍️ ${eleveNom(e)} ajouté (${base})`);
+  },
+  retirerListeExamen(d, el, ev) {
+    if (ev) ev.stopPropagation();
+    const e = byId('eleves', d.eleve); if (!e) return;
+    if (!confirm(`Retirer ${eleveNom(e)} de cette liste ?`)) return;
+    e.listesExamen = (e.listesExamen || []).filter((x) => x.id !== d.x); save(); render();
   },
   annulerExam() {
     const s = byId('seances', draft.id); if (!s) return;
