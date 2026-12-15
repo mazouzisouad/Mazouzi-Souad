@@ -136,6 +136,7 @@ function viewParamEmail() {
         <button class="btn small ghost" data-action="emailMode">${script ? 'Utiliser plutôt l\'extension Firebase' : 'Utiliser plutôt Google Apps Script (recommandé)'}</button>
         <div class="row" style="gap:8px">
           <button class="btn" data-action="emailTest">📨 M'envoyer un e-mail de test</button>
+          <button class="btn primary" data-action="emailTestCarte">📇 M'envoyer une carte de RDV d'essai</button>
           <button class="btn primary" data-action="emailSave">Enregistrer</button>
         </div>
       </div>
@@ -185,6 +186,36 @@ const EMAIL_ACTIONS = {
         foot: '<button class="btn" data-action="closeModal">Fermer</button>',
       });
     }
+  },
+  // Carte de RDV d'essai : exactement ce que reçoit un élève (même expéditeur, même texte, même PDF)
+  async emailTestCarte() {
+    if (!emailAutoPret()) return toast("L'envoi automatique n'est pas activé : les cartes partent par votre messagerie (bouton ✉️). Activez-le ici puis enregistrez.", true);
+    const to = prompt('Envoyer la carte d\'essai à quelle adresse ?', (Cloud.user && Cloud.user.email) || DB.entreprise.email || '');
+    if (!to || !/@/.test(to)) return;
+    const e = DB.eleves.find((x) => rdvAVenir(x.id).length) || DB.eleves[0];
+    if (!e) return toast('Ajoutez d\'abord un élève', true);
+    const seances = rdvAVenir(e.id);
+    const ec = ecoleDe(agenceDe(e));
+    const doc = buildCarteRdvPdf(e.id, seances);
+    const base64 = doc.output('datauristring').split(',')[1];
+    toast('📇 Envoi de la carte d\'essai…');
+    const r = await envoyerEmailAuto({
+      to, subject: `[ESSAI] Vos rendez-vous moto - ${ec.nom}`,
+      text: `⚠️ Carte d'essai envoyée depuis Go Moto (exemple avec la carte de ${eleveNom(e)}) : c'est exactement ce que reçoivent les élèves.\n\n————————————\n\n${texteCarteRdv(e.id, seances)}`,
+      ecole: ec, pj: { nom: `Carte-RDV-ESSAI.pdf`, base64 },
+    });
+    const m = messageResultat(r, to);
+    if (!m.ok) return toast(m.txt, true);
+    openModal({
+      title: '📇 Carte d\'essai envoyée',
+      body: `<p>✅ Envoyée à <b>${esc(to)}</b>${r.restant != null ? ` · encore ${r.restant} envois possibles aujourd'hui` : ''}.</p>
+        <ul class="small">
+          <li>Expéditeur affiché : <b>${esc(ec.nom)}</b> — l'adresse est celle du <b>Gmail où est installé le programme d'envoi</b>.</li>
+          <li>Si on répond : la réponse va à <b>${esc(ec.email || 'l\'adresse Gmail d\'envoi')}</b>.</li>
+          <li>Pas reçue dans 2 minutes ? Regardez dans les <b>courriers indésirables / spams</b>, et dans le dossier « Envoyés » du Gmail d'envoi.</li>
+        </ul>`,
+      foot: '<button class="btn primary" data-action="closeModal">OK</button>',
+    });
   },
   async emailTest() {
     if (!emailAutoPret()) return toast("Activez d'abord l'envoi automatique et enregistrez", true);

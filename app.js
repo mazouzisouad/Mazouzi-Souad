@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · examens : élèves illimités';
+const APP_VERSION = '2026-12-15 · carte de RDV d’essai';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
