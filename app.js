@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · connexion bloquée : réparation automatique';
+const APP_VERSION = '2026-12-15 · Ma journée moniteur + alerte heures avant examen';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -126,6 +126,7 @@ function defaultState() {
       numerotationParAgence: true, // une suite de numéros de facture par auto-école (sociétés différentes)
       fraisRepassage: { exam_plateau: 100, exam_circulation: 150 },
       heuresPrepa: { min: 4, max: 6 },
+      heuresMinExamen: { plateau: 10, circulation: 12 }, // en dessous : l'élève placé à l'examen passe en rouge
       rappel: JSON.parse(JSON.stringify(RAPPEL_DEFAUT)),
       sauvegarde: { actif: true, email: '', derniere: '' }, // sauvegarde automatique chaque semaine
       dureeDefaut: { plateau: 120, circulation: 120, blanc_plateau: 60, blanc_circulation: 60, exam_plateau: 180, exam_circulation: 180 },
@@ -186,7 +187,7 @@ function migrate(db) {
     db.settings.tarifExamen = { exam_plateau: 0, exam_circulation: 0 };
   }
   db.settings = Object.assign({}, def.settings, db.settings || {});
-  for (const k of ['capacite', 'tarifHeure', 'tarifExamen', 'fraisRepassage', 'heuresPrepa', 'dureeDefaut', 'rappel']) db.settings[k] = Object.assign({}, def.settings[k], db.settings[k] || {});
+  for (const k of ['capacite', 'tarifHeure', 'tarifExamen', 'fraisRepassage', 'heuresPrepa', 'heuresMinExamen', 'dureeDefaut', 'rappel']) db.settings[k] = Object.assign({}, def.settings[k], db.settings[k] || {});
   db.settings.rappel.documents = Object.assign({}, def.settings.rappel.documents, db.settings.rappel.documents || {});
   db.entreprise = Object.assign({}, def.entreprise, db.entreprise || {});
   for (const k of ['agences', 'moniteurs', 'prestations', 'eleves', 'seances', 'factures', 'paiements', 'contrats', 'suivi', 'motos', 'pleins']) db[k] = db[k] || [];
@@ -383,6 +384,26 @@ function prepBadge(p) {
   const autres = p.toutes - p.total;
   return `<span class="badge ${cls}" title="Leçons « 🎯 prépa examen » depuis l'examen blanc (${min} à ${max}h)">🎯 Prépa ${fmtH(h)}${detail} · ${txt}</span>`
     + ` <span class="badge" title="Toutes les leçons (normales + prépa) depuis l'examen blanc">Total ${fmtH(p.toutes)}${autres > 0 ? ` (dont ${fmtH(autres)} normales)` : ''}</span>`;
+}
+// Heures de leçon (plateau ou circulation) faites + prévues avant un examen, comparées au minimum réglé
+function heuresAvantExamen(eleveId, exam) {
+  const base = baseDe(exam.type);
+  const lim = debutDe(exam);
+  const r = { faites: 0, prevues: 0, total: 0, min: Number((DB.settings.heuresMinExamen || {})[base]) || 0, base };
+  for (const s of eleveSeances(eleveId)) {
+    if (isExam(s.type) || baseDe(s.type) !== base || debutDe(s) >= lim || s.annule) continue;
+    const p = s.eleves.find((q) => q.eleveId === eleveId);
+    if (!p || ['absent', 'excuse'].includes(p.statut)) continue;
+    if (p.statut === 'prevu') r.prevues += durP(s, p); else r.faites += durP(s, p);
+  }
+  r.total = r.faites + r.prevues;
+  r.manque = r.min > 0 && r.total + 1e-6 < r.min;
+  return r;
+}
+function alerteHeures(eleveId, exam) {
+  const r = heuresAvantExamen(eleveId, exam);
+  if (!r.manque) return '';
+  return `<span class="badge bad alerte-heures" title="${fmtH(r.faites)} faite(s)${r.prevues ? ` + ${fmtH(r.prevues)} prévue(s)` : ''} en ${r.base} avant l'examen — minimum ${r.min} h (Paramètres)">⚠️ ${fmtH(r.total)} de ${r.base} / ${r.min} h</span>`;
 }
 // Prochain examen d'un élève pour une épreuve (pour la fiche et le planning)
 function prochainExamen(eleveId, base) {
@@ -623,6 +644,8 @@ document.addEventListener('change', (e) => {
    --------------------------------------------------------------------- */
 function viewPlanning() {
   const moni = estMoniteur();
+  if (moni && !UI.journeeInit) { UI.journeeInit = true; if (window.innerWidth < 700) UI.mode = 'journee'; } // téléphone : « Ma journée » d'abord
+  if (UI.mode === 'journee') return viewMaJournee();
   if (moni && !UI.semaineMoniInit) { UI.moniteurSemaine = Cloud.monId; UI.semaineMoniInit = true; } // vue semaine : d'abord la sienne
   if (!UI.moniteurSemaine || (UI.moniteurSemaine !== 'tous' && !byId('moniteurs', UI.moniteurSemaine))) UI.moniteurSemaine = 'tous';
   // moniteur : tous les plannings, le sien en premier
@@ -650,10 +673,7 @@ function viewPlanning() {
 
   return `
   <div class="toolbar">
-    <div class="seg">
-      <button class="${!semaine ? 'on' : ''}" data-action="setMode" data-m="jour">Jour</button>
-      <button class="${semaine ? 'on' : ''}" data-action="setMode" data-m="semaine">Semaine</button>
-    </div>
+    ${segModesPlanning()}
     <div class="ag-datepill"><button class="btn" data-action="navPrev" aria-label="Précédent">◀</button>
       <input type="date" value="${UI.date}" data-on-change="navPick" aria-label="Date">
       <button class="btn" data-action="navNext" aria-label="Suivant">▶</button></div>
@@ -779,7 +799,7 @@ function placerDirect(o) {
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
   const s = l || nouvelle; const h = horaireP(s, p);
-  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}${nouvelle && isExam(nouvelle.type) ? ' · cliquez sur l’examen pour ajouter le centre' : ''}`, e.id);
+  toastAnnuler(`✅ ${eleveNom(e)} : ${fmtDayHead(s.date)} ${h.debut} – ${h.fin} · ${TYPES[s.type].label}${!isExam(s.type) && modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)] : ''}${nouvelle && isExam(nouvelle.type) ? ' · cliquez sur l’examen pour ajouter le centre' : ''}${(() => { if (!isExam(s.type)) return ''; const r = heuresAvantExamen(e.id, s); return r.manque ? ` · ⚠️ seulement ${fmtH(r.total)} de ${r.base} (minimum ${r.min} h)` : ''; })()}`, e.id);
 }
 
 // Créneau sélectionné (élève choisi à gauche) : il reste en surbrillance ; double-clic dessus = rendez-vous posé
@@ -1023,11 +1043,13 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
     const m = categorie(s.type) === 'lecon' ? modeP(s, p) : '';
     const hz = horaireP(s, p);
     const ICO = { lecon: '⏱', blanc: '📝', prepa: '🎯', evaluation: '🧭' };
+    const hx = isExam(s.type) && !s.annule && p.statut === 'prevu' ? heuresAvantExamen(p.eleveId, s) : null;
+    const manque = hx && hx.manque ? `<span class="tag-manque" title="Seulement ${fmtH(hx.total)} de ${hx.base} avant l'examen (minimum ${hx.min} h)">⚠️ ${fmtH(hx.total)}/${hx.min}h</span>` : '';
     const tag = hz.partiel ? `<span class="tag-el ${m} tag-heure" title="${esc(MODES_ELEVE[m] || '')} de ${hz.debut} à ${hz.fin}">${ICO[m] || '⏱'} ${{ evaluation: 'Éval ', prepa: 'Prépa ', blanc: 'Blanc ' }[m] || ''}${heureCourte(hz.debut)}-${heureCourte(hz.fin)}</span>`
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${manque ? 'heures-manque' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}${manque}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -2378,7 +2400,7 @@ function viewExamens() {
         <td><span class="badge ${x.type}">${TYPES[x.type].label}</span></td>
         <td>${esc(x.lieu || '—')}</td>
         <td>${esc(moniteurNom(byId('moniteurs', x.moniteurId)))}</td>
-        <td>${x.eleves.map((p) => `<div>${esc(eleveNom(byId('eleves', p.eleveId)))} ${p.statut === 'prevu' && !x.annule ? prepBadge(preparation(p.eleveId, x)) : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
+        <td>${x.eleves.map((p) => `<div>${esc(eleveNom(byId('eleves', p.eleveId)))} ${p.statut === 'prevu' && !x.annule ? alerteHeures(p.eleveId, x) + ' ' + prepBadge(preparation(p.eleveId, x)) : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
         <td>${x.annule ? `<span class="badge bad">${x.eleves.length} à replacer</span>` : libres > 0 ? `<span class="badge warn">${libres} à attribuer</span>` : '<span class="badge ok">complet</span>'} <span class="muted small">${x.eleves.length}/${cap}</span></td>
       </tr>`;
     }).join('')}</tbody></table></div>
@@ -2573,7 +2595,7 @@ function viewFiche(id) {
       ${h.aNoter ? `<div title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites"><span>⚠️ Présence à noter</span><strong style="color:var(--warn)">${fmtH(h.aNoter)}</strong></div>` : ''}
       <div><span>Examen plateau</span><strong class="exam-res ${ex.exam_plateau.cls}">${ex.exam_plateau.txt}</strong></div>
       <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
-      ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
+      ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${alerteHeures(id, ex)} ${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
       ${(() => { const c = compteEleve(id); return `<div class="clickable" data-action="ongletFiche" data-o="compte"><span>${c.forfait ? '📦 ' + esc(c.forfait.libelle) : 'Sans forfait'}</span><strong style="color:${c.reste > 0.005 || c.montantNonPaye > 0.005 ? 'var(--bad)' : 'var(--ok)'}">${c.montantNonPaye > 0.005 ? '⚠️ ' + eur(c.montantNonPaye) + ' à encaisser' : c.reste > 0.005 ? 'Reste ' + eur(c.reste) : 'À jour ✅'}</strong></div>`; })()}
     </div>
     <div class="seg" style="margin:14px 0 12px">
@@ -3276,6 +3298,8 @@ function viewParametres() {
         <label class="field"><span>Frais de repassage circulation (€)</span><input type="number" step="0.01" min="0" name="repC" value="${s.fraisRepassage.exam_circulation}"></label>
         <label class="field"><span>Préparation examen : heures minimum</span><input type="number" min="0" name="prepaMin" value="${s.heuresPrepa.min}"></label>
         <label class="field"><span>Préparation examen : heures maximum</span><input type="number" min="0" name="prepaMax" value="${s.heuresPrepa.max}"></label>
+        <label class="field"><span>⚠️ Minimum d'heures de plateau avant l'examen plateau</span><input type="number" min="0" step="0.5" name="minExP" value="${(s.heuresMinExamen || {}).plateau ?? 10}"></label>
+        <label class="field"><span>⚠️ Minimum d'heures de circulation avant l'examen circulation</span><input type="number" min="0" step="0.5" name="minExC" value="${(s.heuresMinExamen || {}).circulation ?? 12}"></label>
         <label class="field"><span>Planning de</span><input type="time" step="1800" name="heureMin" value="${s.heureMin}"></label>
         <label class="field"><span>à</span><input type="time" step="1800" name="heureMax" value="${s.heureMax}"></label>
         <label class="field full"><span>Texte en bas de la carte de RDV</span><textarea name="conditionsRdv">${esc(s.conditionsRdv)}</textarea></label>
@@ -4013,6 +4037,7 @@ const ACTIONS = {
     s.fraisRepassage.exam_circulation = Number(f.repC) || 0;
     s.heuresPrepa.min = parseInt(f.prepaMin, 10) || 0;
     s.heuresPrepa.max = Math.max(s.heuresPrepa.min, parseInt(f.prepaMax, 10) || 0);
+    s.heuresMinExamen = { plateau: Math.max(0, Number(f.minExP) || 0), circulation: Math.max(0, Number(f.minExC) || 0) };
     if (f.heureMin && f.heureMax && toMin(f.heureMax) > toMin(f.heureMin)) { s.heureMin = f.heureMin; s.heureMax = f.heureMax; }
     s.conditionsRdv = f.conditionsRdv;
     s.mentionsFacture = f.mentionsFacture;
@@ -4259,7 +4284,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
