@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · fiche élève : bouton repassage / prêt';
+const APP_VERSION = '2026-12-15 · « Il nous doit… » (repassage à payer plus tard)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2459,10 +2459,11 @@ function openAjoutListe(liste, eleveId) {
     title: depuisFiche ? `🎓 ${esc(eleveNom(byId('eleves', eleveId)))} : repassage ou prêt` : `+ Ajouter à « ${titre} »`,
     body: `<form id="al-form" class="form-grid" onsubmit="return false">
       ${depuisFiche ? `<div class="field full"><span>Mettre dans</span><div class="seg">
-        <label class="seg-radio"><input type="radio" name="liste" value="repassage" ${liste === 'repassage' ? 'checked' : ''} onchange="document.getElementById('al-rate').hidden=false"> 🔁 En attente de repassage</label>
-        <label class="seg-radio"><input type="radio" name="liste" value="prets" ${liste === 'prets' ? 'checked' : ''} onchange="document.getElementById('al-rate').hidden=true"> ✅ Prêt pour l'examen</label></div></div>
+        <label class="seg-radio"><input type="radio" name="liste" value="repassage" ${liste === 'repassage' ? 'checked' : ''} onchange="document.querySelectorAll('#al-rate,.al-frais').forEach((x) => { x.hidden = false; })"> 🔁 En attente de repassage</label>
+        <label class="seg-radio"><input type="radio" name="liste" value="prets" ${liste === 'prets' ? 'checked' : ''} onchange="document.querySelectorAll('#al-rate,.al-frais').forEach((x) => { x.hidden = true; })"> ✅ Prêt pour l'examen</label></div></div>
       <input type="hidden" name="eleve" value="${eleveId}">
-      <label class="field full" id="al-rate" ${liste === 'repassage' ? '' : 'hidden'}><span>Raté le (facultatif)</span><input type="date" name="rate"></label>` : ''}
+      <label class="field full" id="al-rate" ${liste === 'repassage' ? '' : 'hidden'}><span>Raté le (facultatif)</span><input type="date" name="rate"></label>
+      <label class="field full al-frais" ${liste === 'repassage' ? '' : 'hidden'}><span><input type="checkbox" name="frais" style="width:auto"> 💸 Il nous doit les frais de repassage (à encaisser plus tard)</span></label>` : ''}
       <label class="field full" ${depuisFiche ? 'hidden' : ''}><span>Élève</span><select ${depuisFiche ? 'disabled' : 'name="eleve" required'}><option value="">— Choisir —</option>${DB.eleves.filter((e) => e.statut !== 'abandon').slice().sort(triNom).map((e) => `<option value="${e.id}" ${sel === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)} (${esc(agenceDe(e)?.nom || '')})</option>`).join('')}</select></label>
       <div class="field full"><span>Épreuve</span><div class="seg"><label class="seg-radio"><input type="radio" name="base" value="plateau" checked> 🅿️ Plateau</label><label class="seg-radio"><input type="radio" name="base" value="circulation"> 🛣️ Circulation</label></div></div>
       <label class="field full"><span>Note (facultatif)</span><input name="note" placeholder="${liste === 'repassage' ? 'ex : ajourné le 12/11 (avant Go Moto)' : 'ex : prêt, examen blanc fait avec Karim'}"></label>
@@ -3764,6 +3765,7 @@ const ACTIONS = {
     if (deja) return toast(`${eleveNom(e)} est déjà dans cette liste pour le ${base}.`, true);
     const note = [rate ? `raté le ${fmtDate(rate)}` : '', f.elements.note.value.trim()].filter(Boolean).join(' · ');
     e.listesExamen = (e.listesExamen || []).concat({ id: uid(), liste: d.l, base, le: todayISO(), note, ...(rate ? { rate } : {}) });
+    if (d.l === 'repassage' && f.elements.frais && f.elements.frais.checked) ajouterFraisDu(e.id, `Repassage examen ${base}`, (DB.settings.fraisRepassage || {})['exam_' + base] || 0);
     save(); closeModal(); render(); toast(`✍️ ${eleveNom(e)} ajouté (${base})`);
   },
   retirerListeExamen(d, el, ev) {

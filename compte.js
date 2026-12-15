@@ -135,6 +135,18 @@ function compteEleve(eid, ajout) {
 }
 
 // Ce que l'élève doit encore, poste par poste (les paiements couvrent d'abord l'évaluation, puis les examens, les frais, puis les heures)
+// Ce qu'il doit encore sur les frais ajoutés à la main (« il nous doit un repassage »).
+// Les paiements couvrent les frais les plus anciens d'abord : ce qui reste dû, ce sont les plus récents.
+function fraisDus(eid, resteAutres) {
+  const e = byId('eleves', eid);
+  const liste = ((e && e.fraisManuels) || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let r = resteAutres; const out = [];
+  for (let i = liste.length - 1; i >= 0 && r > 0.005; i--) {
+    const m = Math.min(r, Number(liste[i].montant) || 0); r = round2(r - m);
+    if (m > 0.005) out.unshift({ x: liste[i], reste: round2(m) });
+  }
+  return { dus: out, autre: round2(r) };
+}
 function postesAEncaisser(eid) {
   const c = compteEleve(eid);
   let paye = c.paye;
@@ -147,7 +159,8 @@ function postesAEncaisser(eid) {
   const postes = [
     { k: 'evaluation', lib: '🧭 Évaluation de départ', m: evaluation },
     { k: 'examens', lib: "🎓 Frais d'examen", m: examens },
-    { k: 'autres', lib: '🧾 Frais (dossier, code…)', m: autres },
+    ...fraisDus(eid, autres).dus.map((d) => ({ k: 'fm_' + d.x.id, lib: `💸 ${d.x.libelle}${d.x.du ? ` (dû depuis le ${fmtDate(d.x.date)})` : ''}`, m: d.reste })),
+    { k: 'autres', lib: '🧾 Frais (dossier, code…)', m: fraisDus(eid, autres).autre },
     { k: 'faites', lib: '🏍️ Heures déjà faites, non payées', m: faites },
     { k: 'prevues', lib: '📅 Heures déjà posées, à venir', m: prevues },
   ];
@@ -203,10 +216,15 @@ function blocCompte(eid) {
       ${c.examens - c.evaluations > 0.005 ? chip('🎓', 'Examens', round2(c.examens - c.evaluations)) : ''}
       ${c.autres ? chip('🧾', 'Frais', c.autres) : ''}
     </div>
+    ${(() => {
+      const fd = fraisDus(eid, postesAEncaisser(eid).filter((p) => p.k === 'autres' || p.k.startsWith('fm_')).reduce((t, p) => t + p.m, 0)).dus;
+      return fd.length ? `<div class="cl-dus"><b>💸 Il nous doit :</b> ${fd.map((d) => `<span class="cl-du">${esc(d.x.libelle)} <b>${eur(d.reste)}</b>${d.x.du ? ` <span class="muted small">depuis le ${fmtDate(d.x.date)}</span>` : ''}${d.x.du && Math.abs(d.reste - d.x.montant) < 0.01 ? `<button class="cl-x" data-action="retirerFraisDu" data-id="${eid}" data-f="${esc(d.x.id)}" title="Retirer">✕</button>` : ''}</span>`).join('')}</div>` : '';
+    })()}
 
     <div class="cl-actions">
       <button class="btn primary" data-action="encaisserCompte" data-id="${eid}" data-montant="${c.montantNonPaye > 0.005 ? c.montantNonPaye : ''}">💶 Encaisser</button>
       <button class="btn" data-action="ajouterHeures" data-id="${eid}">➕ Ajouter des heures</button>
+      <button class="btn" data-action="fraisDu" data-id="${eid}" title="Ex. un repassage : il le paiera plus tard">💸 Il nous doit…</button>
       ${e && !e.echeancier ? `<button class="btn" data-action="ouvrirEcheancier" data-id="${eid}">📅 Payer en 3x / 4x</button>` : ''}
       <button class="btn ${forfaitBase(e) ? '' : 'cl-forfait-manque'}" data-action="choisirForfait" data-id="${eid}">${forfaitBase(e) ? '✏️ Forfait' : '📦 Choisir son forfait'}</button>
     </div>
@@ -290,7 +308,53 @@ function openForfait(eid) {
   });
 }
 
+// « Il nous doit… » : un frais à payer plus tard (repassage…), à cocher au moment d'encaisser
+function choixFraisDu() {
+  const fr = DB.settings.fraisRepassage || {}; const tx = DB.settings.tarifExamen || {};
+  return [
+    { lib: 'Repassage examen plateau', m: fr.exam_plateau || 0, ico: '🔁' },
+    { lib: 'Repassage examen circulation', m: fr.exam_circulation || 0, ico: '🔁' },
+    { lib: 'Examen plateau', m: tx.exam_plateau || 0, ico: '🎓' },
+    { lib: 'Examen circulation', m: tx.exam_circulation || 0, ico: '🎓' },
+  ];
+}
+function ajouterFraisDu(eid, libelle, montant, date) {
+  const e = byId('eleves', eid); if (!e || !(montant > 0)) return false;
+  e.fraisManuels = (e.fraisManuels || []).concat({ id: uid(), libelle, montant: round2(montant), date: date || todayISO(), du: true });
+  return true;
+}
+function openFraisDu(eid) {
+  const e = byId('eleves', eid);
+  openModal({
+    title: `💸 ${esc(eleveNom(e))} nous doit…`,
+    body: `<div class="fd-choix">${choixFraisDu().map((x, i) => `<button type="button" class="tag-btn ${i === 0 ? 'on' : ''}" data-action="fraisDuChoix" data-lib="${esc(x.lib)}" data-m="${x.m}">${x.ico} ${esc(x.lib)}</button>`).join('')}<button type="button" class="tag-btn" data-action="fraisDuChoix" data-lib="" data-m="">✏️ Autre</button></div>
+      <form id="fd-form" class="form-grid" onsubmit="return false">
+        <label class="field full"><span>Quoi</span><input name="lib" value="${esc(choixFraisDu()[0].lib)}" required></label>
+        <label class="field"><span>Montant (€)</span><input name="m" type="number" step="0.01" min="0.01" value="${choixFraisDu()[0].m || ''}" required></label>
+        <label class="field"><span>Date</span><input name="date" type="date" value="${todayISO()}"></label>
+      </form>
+      <p class="muted small">Ce n'est pas encaissé : ça s'ajoute à ce qu'il doit. Quand il paiera, cochez-le dans 💶 Encaisser.</p>`,
+    foot: `<button class="btn" data-action="closeModal">Annuler</button><button class="btn primary" data-action="enregistrerFraisDu" data-id="${eid}">Ajouter</button>`,
+  });
+}
 const COMPTE_ACTIONS = {
+  fraisDu(d) { openFraisDu(d.id); },
+  fraisDuChoix(d, el) {
+    $$('.fd-choix .tag-btn').forEach((b) => b.classList.toggle('on', b === el));
+    const f = $('#fd-form'); f.elements.lib.value = d.lib || ''; f.elements.m.value = d.m || '';
+    (d.lib ? f.elements.m : f.elements.lib).focus();
+  },
+  enregistrerFraisDu(d) {
+    const f = $('#fd-form'); if (!f.reportValidity()) return;
+    if (!ajouterFraisDu(d.id, f.elements.lib.value.trim(), Number(f.elements.m.value), f.elements.date.value)) return toast('Montant ?', true);
+    save(); closeModal(); render(); toast('💸 Ajouté à ce qu\'il doit');
+  },
+  retirerFraisDu(d) {
+    const e = byId('eleves', d.id); if (!e) return;
+    const x = (e.fraisManuels || []).find((y) => y.id === d.f); if (!x) return;
+    if (!confirm(`Retirer « ${x.libelle} » (${eur(x.montant)}) de ce qu'il doit ?`)) return;
+    e.fraisManuels = e.fraisManuels.filter((y) => y.id !== d.f); save(); render();
+  },
   ajouterHeures(d) { openAjoutHeures(d.id); },
   ajoutGenre(d) {
     AJOUT_GENRE.g = d.g;
