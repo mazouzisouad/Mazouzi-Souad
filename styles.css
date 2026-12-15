@@ -1587,3 +1587,5 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 .fd-choix { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .cl-dus { margin: 8px 0; padding: 8px 10px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cl-du { background: #fff; border: 1px solid #fed7aa; border-radius: 999px; padding: 3px 10px; display: inline-flex; gap: 6px; align-items: center; }
+
+.debut-comptes { width: auto; margin-top: 4px; font-weight: 600; }

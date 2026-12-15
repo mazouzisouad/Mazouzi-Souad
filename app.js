@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · fiche : bouton « Repassage / prêt » retiré';
+const APP_VERSION = '2026-12-15 · paiements comptés à partir du 1er décembre';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -205,6 +205,7 @@ function migrate(db) {
     db.settings.tarifExamen = { exam_plateau: 0, exam_circulation: 0 };
   }
   db.settings = Object.assign({}, def.settings, db.settings || {});
+  if (db.settings && !('debutComptes' in db.settings)) db.settings.debutComptes = '2026-12-01'; // les paiements sont suivis dans Go Moto depuis décembre
   for (const k of ['capacite', 'tarifHeure', 'tarifExamen', 'fraisRepassage', 'heuresPrepa', 'heuresMinExamen', 'dureeDefaut', 'rappel']) db.settings[k] = Object.assign({}, def.settings[k], db.settings[k] || {});
   db.settings.rappel.documents = Object.assign({}, def.settings.rappel.documents, db.settings.rappel.documents || {});
   db.entreprise = Object.assign({}, def.entreprise, db.entreprise || {});
@@ -2771,7 +2772,12 @@ function viewPaiements() {
   const factures = DB.factures.filter((f) => okAgence(f.eleveId)).sort((a, b) => (b.date + b.numero).localeCompare(a.date + a.numero));
   const paiements = DB.paiements.filter((p) => okAgence(p.eleveId)).sort((a, b) => b.date.localeCompare(a.date));
   const encMois = paiements.filter((p) => p.date.startsWith(todayISO().slice(0, 7))).reduce((s, p) => s + Number(p.montant || 0), 0);
-  const comptes = DB.eleves.filter((e) => !UI.filtreAgence || e.agenceId === UI.filtreAgence).map((e) => ({ e, c: compteEleve(e.id) }));
+  // on ne compte que les élèves suivis depuis la date choisie (avant : dans AGX)
+  const debut = DB.settings.debutComptes || '';
+  const actifDepuis = (e) => !debut || (e.inscription || '') >= debut
+    || DB.paiements.some((p) => p.eleveId === e.id && p.date >= debut && !p.reprise)
+    || eleveSeances(e.id).some((s) => s.date >= debut && s.eleves.some((q) => q.eleveId === e.id && q.statut !== 'excuse'));
+  const comptes = DB.eleves.filter((e) => (!UI.filtreAgence || e.agenceId === UI.filtreAgence) && actifDepuis(e)).map((e) => ({ e, c: compteEleve(e.id) }));
   const impayes = comptes.reduce((s, r) => s + Math.max(0, r.c.reste), 0);
   const nonPayees = comptes.reduce((s, r) => s + r.c.montantNonPaye, 0);
   const o = UI.ongletPaiements;
@@ -2818,6 +2824,7 @@ function viewPaiements() {
     <div><span>Encaissé ce mois</span><strong>${eur(encMois)}</strong></div>
     <div><span>Reste à encaisser</span><strong style="color:var(--bad)">${eur(impayes)}</strong></div>
     <div><span>Heures posées non payées</span><strong style="color:var(--bad)">${eur(nonPayees)}</strong></div>
+    <div><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut)}" data-on-change="debutComptes" title="Seuls les élèves qui ont eu une leçon, un examen ou un paiement depuis cette date sont comptés"></div>
   </div>
   <div class="seg" style="margin-bottom:12px">
     <button class="${o === 'factures' ? 'on' : ''}" data-action="ongletPaiements" data-o="factures">Factures</button>
@@ -4086,6 +4093,7 @@ const ACTIONS = {
   /* Paiements */
   ongletPaiements(d) { UI.ongletPaiements = d.o; render(); },
   moisEnc(d, el) { if (el.value) { UI.moisEnc = el.value; render(); } },
+  debutComptes(d, el) { DB.settings.debutComptes = el.value || ''; save(); render(); },
   newPaiement(d) { openPaiement({ eleveId: d.eleve || '', mode: 'CB' }); },
   editPaiement(d) { openPaiement(byId('paiements', d.id)); },
   deletePaiement(d) {
