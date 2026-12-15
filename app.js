@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · paiements comptés à partir du 1er décembre';
+const APP_VERSION = '2026-12-15 · anciens élèves (ne conduisent plus) pas comptés';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2535,7 +2535,7 @@ function viewEleves() {
         <td>${agenceBadge(agenceDe(e))}</td>
         <td>${esc(e.tel || '')}</td>
         <td>${next ? `${fmtDate(next.date)} ${next.debut} · ${TYPES[next.type].short}` : '<span class="muted">—</span>'}</td>
-        <td class="num">${cpt.montantNonPaye > 0.005 ? `<span class="badge ${cpt.nonPayeFait > 0 ? 'bad' : 'warn'}" title="Heures posées non payées">⚠️ ${eur(cpt.montantNonPaye)} à encaisser</span>` : cpt.reste > 0.005 ? `<span class="txt-bad" title="Reste à payer sur le forfait">${eur(cpt.reste)}</span>` : '<span class="muted">—</span>'}${!cpt.forfait && e.statut === 'en_cours' ? ' <span class="badge" title="Aucun forfait choisi">sans forfait</span>' : ''}</td>
+        <td class="num">${!actifDepuis(e) ? '<span class="muted small" title="Ne conduit plus depuis le début du suivi dans Go Moto : pas compté">ancien</span>' : cpt.montantNonPaye > 0.005 ? `<span class="badge ${cpt.nonPayeFait > 0 ? 'bad' : 'warn'}" title="Heures posées non payées">⚠️ ${eur(cpt.montantNonPaye)} à encaisser</span>` : cpt.reste > 0.005 ? `<span class="txt-bad" title="Reste à payer sur le forfait">${eur(cpt.reste)}</span>` : '<span class="muted">—</span>'}${!cpt.forfait && e.statut === 'en_cours' ? ' <span class="badge" title="Aucun forfait choisi">sans forfait</span>' : ''}</td>
       </tr>`;
     }).join('')}
     <tr class="rien-trouve" ${q && !list.some((e) => texteRecherche(e).includes(nrmTxt(q))) ? '' : 'hidden'}><td colspan="5" class="muted">Aucun élève ne correspond à « <span class="rq">${esc(UI.rechercheEleve)}</span> ».</td></tr>
@@ -2767,6 +2767,14 @@ function paiementsTable(list, withEleve = true) {
       </tr>`).join('')}</tbody></table></div>`;
 }
 
+// Élève suivi dans Go Moto : il conduit (leçon, examen), paie ou s'est inscrit depuis la date « Compté à partir du ».
+// Ceux-là : tout leur compte est compté, même avant. Les anciens qui ne conduisent plus : pas comptés.
+function actifDepuis(e) {
+  const debut = DB.settings.debutComptes || '';
+  return !debut || (e.inscription || '') >= debut
+    || DB.paiements.some((p) => p.eleveId === e.id && p.date >= debut && !p.reprise)
+    || eleveSeances(e.id).some((s) => s.date >= debut && s.eleves.some((q) => q.eleveId === e.id && q.statut !== 'excuse'));
+}
 function viewPaiements() {
   const okAgence = (eid) => !UI.filtreAgence || byId('eleves', eid)?.agenceId === UI.filtreAgence;
   const factures = DB.factures.filter((f) => okAgence(f.eleveId)).sort((a, b) => (b.date + b.numero).localeCompare(a.date + a.numero));
@@ -2774,9 +2782,6 @@ function viewPaiements() {
   const encMois = paiements.filter((p) => p.date.startsWith(todayISO().slice(0, 7))).reduce((s, p) => s + Number(p.montant || 0), 0);
   // on ne compte que les élèves suivis depuis la date choisie (avant : dans AGX)
   const debut = DB.settings.debutComptes || '';
-  const actifDepuis = (e) => !debut || (e.inscription || '') >= debut
-    || DB.paiements.some((p) => p.eleveId === e.id && p.date >= debut && !p.reprise)
-    || eleveSeances(e.id).some((s) => s.date >= debut && s.eleves.some((q) => q.eleveId === e.id && q.statut !== 'excuse'));
   const comptes = DB.eleves.filter((e) => (!UI.filtreAgence || e.agenceId === UI.filtreAgence) && actifDepuis(e)).map((e) => ({ e, c: compteEleve(e.id) }));
   const impayes = comptes.reduce((s, r) => s + Math.max(0, r.c.reste), 0);
   const nonPayees = comptes.reduce((s, r) => s + r.c.montantNonPaye, 0);
@@ -2824,7 +2829,7 @@ function viewPaiements() {
     <div><span>Encaissé ce mois</span><strong>${eur(encMois)}</strong></div>
     <div><span>Reste à encaisser</span><strong style="color:var(--bad)">${eur(impayes)}</strong></div>
     <div><span>Heures posées non payées</span><strong style="color:var(--bad)">${eur(nonPayees)}</strong></div>
-    <div><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut)}" data-on-change="debutComptes" title="Seuls les élèves qui ont eu une leçon, un examen ou un paiement depuis cette date sont comptés"></div>
+    <div><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut)}" data-on-change="debutComptes" title="Les élèves qui conduisent depuis cette date sont comptés en entier (même avant) ; les anciens qui ne conduisent plus ne sont pas comptés"></div>
   </div>
   <div class="seg" style="margin-bottom:12px">
     <button class="${o === 'factures' ? 'on' : ''}" data-action="ongletPaiements" data-o="factures">Factures</button>
