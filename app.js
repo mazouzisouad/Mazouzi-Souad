@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · compte : bouton « Payer en 3x / 4x » retiré';
+const APP_VERSION = '2026-12-15 · fiche : bouton « Repassage / prêt » retiré';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2636,7 +2636,6 @@ function viewFiche(id) {
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
-        <button class="btn" data-action="ajoutListeExamen" data-l="repassage" data-eleve="${id}" title="Le mettre en attente de repassage ou prêt pour l'examen">🎓 Repassage / prêt</button>
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
     </div>
