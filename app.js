@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · heures moniteurs : sans double compte + détail jour par jour';
+const APP_VERSION = '2026-12-15 · ville remplie avec le code postal';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2650,7 +2650,7 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
         <summary class="muted">Plus d'informations (adresse, NEPH, code…)</summary>
         <div class="form-grid" style="margin-top:10px">
           <label class="field full"><span>Adresse</span><input name="adresse" value="${esc(e.adresse || '')}"></label>
-          <label class="field"><span>Code postal</span><input name="cp" value="${esc(e.cp || '')}"></label>
+          <label class="field"><span>Code postal</span><input name="cp" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(e.cp || '')}"></label>
           <label class="field"><span>Ville</span><input name="ville" value="${esc(e.ville || '')}"></label>
           <label class="field"><span>Date de naissance</span><input name="naissance" type="date" value="${esc(e.naissance || '')}"></label>
           <label class="field"><span>N° NEPH</span><input name="neph" value="${esc(e.neph || '')}"></label>
