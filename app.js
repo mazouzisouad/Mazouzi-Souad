@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · rappels en un clic, paiement en 3x/4x, export Excel';
+const APP_VERSION = '2026-12-15 · examens annulés / non examinables : retour dans les listes';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -308,7 +308,7 @@ function eleveExamens(eid) {
     const list = eleveSeances(eid).filter((s) => s.type === t);
     const st = (s) => s.eleves.find((p) => p.eleveId === eid).statut;
     const admis = list.find((s) => st(s) === 'admis');
-    const prevu = list.find((s) => s.date >= todayISO() && st(s) === 'prevu');
+    const prevu = list.find((s) => !s.annule && s.date >= todayISO() && st(s) === 'prevu');
     const nbAjourne = list.filter((s) => ['ajourne', 'nonexam', 'absent'].includes(st(s))).length;
     if (admis) out[t] = { cls: 'ok', txt: `Admis le ${fmtDate(admis.date)}` };
     else if (prevu) out[t] = { cls: 'warn', txt: `Le ${fmtDate(prevu.date)} à ${prevu.debut}` };
@@ -319,6 +319,19 @@ function eleveExamens(eid) {
 }
 // Élèves qui ont raté (ajourné ou absent) un examen et doivent le repasser.
 // Pour chaque élève et chaque épreuve, on regarde le dernier examen avec un résultat.
+// Dernier passage d'un élève à une épreuve (examen annulé par la préfecture compris).
+// Annulé ou « non examinable » au 1er passage : il retourne dans « Prêts pour l'examen » ;
+// s'il avait déjà échoué avant : « En attente de repassage ».
+function dernierPassage(eid, base) {
+  const t = 'exam_' + base;
+  const ev = eleveSeances(eid).filter((s) => s.type === t && (s.annule || statutDe(s, eid) !== 'prevu'));
+  if (!ev.length) return null;
+  const d = ev[ev.length - 1];
+  const raison = d.annule && statutDe(d, eid) === 'prevu' ? 'annule' : statutDe(d, eid);
+  const echecsAvant = ev.slice(0, -1).filter((s) => !s.annule && ['ajourne', 'absent', 'nonexam'].includes(statutDe(s, eid))).length;
+  const programme = eleveSeances(eid).find((s) => s.type === t && !s.annule && statutDe(s, eid) === 'prevu' && debutDe(s) > debutDe(d)) || null;
+  return { dernier: d, raison, echecsAvant, programme, aReplacer: raison === 'annule' || raison === 'nonexam' };
+}
 function repassages() {
   const out = [];
   for (const e of DB.eleves) {
@@ -326,13 +339,12 @@ function repassages() {
     for (const t of ['exam_plateau', 'exam_circulation']) {
       const list = eleveSeances(e.id).filter((s) => s.type === t);
       const st = (s) => s.eleves.find((p) => p.eleveId === e.id).statut;
-      const passes = list.filter((s) => st(s) !== 'prevu');
-      if (!passes.length) continue;
-      const dernier = passes[passes.length - 1];
-      if (!['ajourne', 'nonexam', 'absent'].includes(st(dernier))) continue;
+      const x = dernierPassage(e.id, baseDe(t));
+      if (!x || !['ajourne', 'nonexam', 'absent', 'annule'].includes(x.raison)) continue;
+      if (x.aReplacer && !x.echecsAvant) continue; // 1er passage annulé / non examinable : « Prêts pour l'examen »
+      const passes = list.filter((s) => !s.annule && st(s) !== 'prevu');
       const nbEchecs = passes.filter((s) => ['ajourne', 'nonexam', 'absent'].includes(st(s))).length;
-      const programme = list.find((s) => st(s) === 'prevu' && (s.date + s.debut) > (dernier.date + dernier.debut));
-      out.push({ eleve: e, type: t, dernier, resultat: st(dernier), numPassage: passes.length + 1, nbEchecs, programme });
+      out.push({ eleve: e, type: t, dernier: x.dernier, resultat: x.raison, numPassage: passes.length + 1, nbEchecs, programme: x.programme });
     }
   }
   for (const r of ajoutsListe('repassage')) {
@@ -407,7 +419,7 @@ function alerteHeures(eleveId, exam) {
 }
 // Prochain examen d'un élève pour une épreuve (pour la fiche et le planning)
 function prochainExamen(eleveId, base) {
-  return eleveSeances(eleveId).find((s) => s.type === 'exam_' + base && s.date >= todayISO() && statutDe(s, eleveId) === 'prevu') || null;
+  return eleveSeances(eleveId).find((s) => s.type === 'exam_' + base && !s.annule && s.date >= todayISO() && statutDe(s, eleveId) === 'prevu') || null;
 }
 // Élèves ajoutés à la main dans « En attente de repassage » / « Prêts pour l'examen »
 // (ex. un repassage d'avant Go Moto, un élève prêt sans examen blanc noté dans l'appli).
@@ -434,18 +446,21 @@ function pretsPourExamen() {
       const exams = eleveSeances(e.id).filter((s) => s.type === 'exam_' + base);
       if (exams.some((s) => statutDe(s, e.id) === 'admis')) continue;
       const blanc = blancValide(e.id, base);
-      if (!blanc) continue;
-      // un échec à l'examen après ce blanc : il faut refaire un examen blanc
-      if (exams.some((s) => debutDe(s) > finDe(blanc) && ['ajourne', 'nonexam', 'absent'].includes(statutDe(s, e.id)))) continue;
-      const exam = exams.find((s) => debutDe(s) > finDe(blanc) && statutDe(s, e.id) === 'prevu') || null;
-      out.push({ eleve: e, base, blanc, exam, prepa: exam ? preparation(e.id, exam) : null });
+      const x = dernierPassage(e.id, base);
+      const replacer = x && x.aReplacer && !x.echecsAvant ? x : null; // 1er passage annulé / non examinable
+      if (!blanc && !replacer) continue;
+      // un échec à l'examen après ce blanc : il faut refaire un examen blanc (sauf annulé / non examinable au 1er passage)
+      if (!replacer && x && x.aReplacer) continue; // déjà échoué avant, puis annulé / non examinable : « En attente de repassage »
+      if (blanc && !replacer && exams.some((s) => !s.annule && debutDe(s) > finDe(blanc) && ['ajourne', 'nonexam', 'absent'].includes(statutDe(s, e.id)))) continue;
+      const exam = replacer ? replacer.programme : exams.find((s) => !s.annule && debutDe(s) > finDe(blanc) && statutDe(s, e.id) === 'prevu') || null;
+      out.push({ eleve: e, base, blanc, replacer, exam, prepa: exam ? preparation(e.id, exam) : null });
     }
   }
   for (const r of ajoutsListe('prets')) {
     if (out.some((x) => x.eleve.id === r.eleve.id && x.base === r.base)) continue;
     out.push({ eleve: r.eleve, base: r.base, blanc: null, manuel: r.manuel, exam: r.programme, prepa: r.programme ? preparation(r.eleve.id, r.programme) : null });
   }
-  const dateCle = (r) => (r.blanc ? r.blanc.date : r.manuel.le || '');
+  const dateCle = (r) => (r.replacer ? r.replacer.dernier.date : r.blanc ? r.blanc.date : r.manuel.le || '');
   return out.sort((a, b) => (!!a.exam - !!b.exam) || dateCle(a).localeCompare(dateCle(b)));
 }
 
@@ -465,7 +480,7 @@ function viewPrets() {
         <td><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</td>
         <td>${agenceBadge(agenceDe(e))}</td>
         <td><span class="badge exam_${r.base}">${r.base === 'plateau' ? 'Plateau' : 'Circulation'}</span></td>
-        <td>${r.blanc ? `✅ validé le ${fmtDate(r.blanc.date)}` : manuelTag(r)}</td>
+        <td>${r.blanc ? `✅ validé le ${fmtDate(r.blanc.date)}` : r.replacer ? '<span class="muted small">—</span>' : manuelTag(r)}${r.replacer ? `<div><span class="badge ${r.replacer.raison === 'annule' ? 'warn' : 'bad'}">${r.replacer.raison === 'annule' ? '🚫 Examen annulé (préfecture)' : '⛔ Non examinable'} le ${fmtDate(r.replacer.dernier.date)}${r.exam ? '' : ' · à replacer'}</span></div>` : ''}</td>
         <td>${r.exam ? `<span class="badge ok">le ${fmtDate(r.exam.date)} à ${r.exam.debut}</span>`
           : `<button class="btn small primary" data-action="placerRepassage" data-eleve="${e.id}" data-type="exam_${r.base}">🎓 Inscrire à l'examen</button>`}</td>
         <td>${r.exam ? prepBadge(r.prepa) : `<span class="muted small">à planifier après l'inscription</span>`}</td>
@@ -2265,8 +2280,8 @@ function renderResults() {
   if (q) list = list.filter((e) => `${e.nom} ${e.prenom} ${e.prenom} ${e.nom} ${e.tel}`.toLowerCase().includes(q));
   const tags = new Map();
   if (isExam(draft.type)) {
-    for (const r of pretsPourExamen()) if (!r.exam && 'exam_' + r.base === draft.type) tags.set(r.eleve.id, 'examen blanc ✅');
-    for (const r of repassages()) if (r.type === draft.type && !tags.has(r.eleve.id)) tags.set(r.eleve.id, `repassage ${r.type === 'exam_plateau' ? 'plateau' : 'circulation'} · blanc à refaire`);
+    for (const r of pretsPourExamen()) if (!r.exam && 'exam_' + r.base === draft.type) tags.set(r.eleve.id, r.replacer ? (r.replacer.raison === 'annule' ? 'à replacer (examen annulé)' : 'à replacer (non examinable)') : 'examen blanc ✅');
+    for (const r of repassages()) if (r.type === draft.type && !tags.has(r.eleve.id)) tags.set(r.eleve.id, `repassage ${r.type === 'exam_plateau' ? 'plateau' : 'circulation'}${r.resultat === 'annule' ? ' · examen annulé' : ' · blanc à refaire'}`);
     if (draft.type === 'exam_circulation') {
       for (const e of list) if (!tags.has(e.id) && eleveExamens(e.id).exam_plateau.cls === 'ok' && eleveExamens(e.id).exam_circulation.cls !== 'warn') tags.set(e.id, 'plateau ✅');
     }
@@ -2438,8 +2453,8 @@ function viewRepassages() {
       <td>${agenceBadge(agenceDe(e))}</td>
       <td><span class="badge ${r.type}">Repassage ${epreuve.toLowerCase()}</span></td>
       <td>${r.numPassage ? ordinal(r.numPassage) + ' passage' : '—'}</td>
-      <td>${r.dernier ? `${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? 'Non examinable' : 'Ajourné'} le ${fmtDate(r.dernier.date)}` : manuelTag(r)}</td>
-      <td>${(() => { const b = blancValide(e.id, baseDe(r.type)); return b && (!r.dernier || finDe(b) > debutDe(r.dernier)) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
+      <td>${r.dernier ? `${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? '⛔ Non examinable' : r.resultat === 'annule' ? '🚫 Annulé (préfecture)' : 'Ajourné'} le ${fmtDate(r.dernier.date)}` : manuelTag(r)}</td>
+      <td>${(() => { if (r.resultat === 'annule') return '<span class="muted small">pas à refaire</span>'; const b = blancValide(e.id, baseDe(r.type)); return b && (!r.dernier || finDe(b) > debutDe(r.dernier)) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
       <td>${r.programme
         ? `<span class="badge ok">Programmé le ${fmtDate(r.programme.date)} à ${r.programme.debut}</span>`
         : `<button class="btn small primary" data-action="placerRepassage" data-eleve="${e.id}" data-type="${r.type}">🎓 Programmer</button>`}</td>
