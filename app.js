@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · ville remplie avec le code postal';
+const APP_VERSION = '2026-12-15 · heures moniteur : leçons en même temps comptées une fois partout';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -86,6 +86,19 @@ function fmtDayLong(iso) { return parseISO(iso).toLocaleDateString('fr-FR', { we
 function toMin(hhmm) { const [h, m] = (hhmm || '0:0').split(':').map(Number); return h * 60 + m; }
 function fromMin(m) { return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`; }
 function durH(s) { return Math.max(0, (toMin(s.fin) - toMin(s.debut)) / 60); }
+// Temps réel passé par un moniteur : les leçons qui se chevauchent ne comptent qu'une fois (jour par jour)
+function heuresReelles(seances) {
+  const parJour = new Map();
+  for (const s of seances) { if (!parJour.has(s.date)) parJour.set(s.date, []); parJour.get(s.date).push([toMin(s.debut), toMin(s.fin)]); }
+  let min = 0;
+  for (const l of parJour.values()) {
+    l.sort((a, b) => a[0] - b[0]);
+    let [a, b] = l[0];
+    for (const [x, y] of l.slice(1)) { if (x <= b) b = Math.max(b, y); else { min += b - a; [a, b] = [x, y]; } }
+    min += Math.max(0, b - a);
+  }
+  return min / 60;
+}
 function fmtH(h) { const t = Math.round((Number(h) || 0) * 60); const hh = Math.floor(t / 60), mm = t - hh * 60; return mm ? `${hh}h${pad(mm)}` : `${hh}h`; } // arrondi à la minute (jamais « 1h60 »)
 function overlaps(a, b) { return a.date === b.date && toMin(a.debut) < toMin(b.fin) && toMin(b.debut) < toMin(a.fin); }
 /* Horaire propre à un élève dans une leçon (ex. évaluation d'1h pendant un plateau de 2h).
@@ -947,7 +960,7 @@ function agendaGrid(cols) {
       <div class="ag-corner"></div>
       ${cols.map((c) => {
         const ss = DB.seances.filter((s) => s.date === c.date && s.moniteurId === c.mon);
-        const h = ss.reduce((n, s) => n + durH(s), 0);
+        const h = heuresReelles(ss.filter((s) => !s.annule)); // en même temps : compté une fois
         return `<div class="ag-colhead ${c.today ? 'today' : ''} ${c.debutJour ? 'debut-jour' : ''} ${c.jour ? 'mini' : ''} ${c.vide ? 'vide' : ''}" title="${esc(c.titre || '')}">
           ${c.couleur && !c.jour ? `<div class="ag-moni" style="--c:${esc(c.couleur)}" ${estMoniteur() ? '' : `data-action="absencesMoniteur" data-id="${c.mon}" title="Absences de ce moniteur"`}><span class="ag-av">${esc((String(c.titre).trim()[0] || '?').toUpperCase())}</span>
             <div><strong class="cap">${esc(c.titre)}</strong><div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : 'aucune leçon'}</div>

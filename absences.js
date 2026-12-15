@@ -146,7 +146,7 @@ function absenceDepuisPlanning(monId, date, a, b) {
 
 /* ---------- Onglet « Moniteurs » : congés et absences de chacun ---------- */
 function heuresMoniteur(monId, du, au) {
-  return DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au).reduce((t, s) => t + (toMin(s.fin) - toMin(s.debut)) / 60, 0);
+  return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && !s.annule)); // en même temps : compté une fois
 }
 function viewMoniteurs() {
   const auj = todayISO(), mois = auj.slice(0, 7);
