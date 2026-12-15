@@ -59,6 +59,38 @@ function transparent(doc, opacite, dessin) {
   doc.restoreGraphicsState();
 }
 // Pastille de texte arrondie ; renvoie sa largeur
+// Émoji (ex. 🛵) dessiné en image : les polices du PDF n'ont pas les émojis
+const EMOJI_PNG = {};
+function emojiPng(ch) {
+  if (ch in EMOJI_PNG) return EMOJI_PNG[ch];
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '80px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.fillText(ch, 48, 54);
+    const px = g.getImageData(0, 0, 96, 96).data; let vu = false;
+    for (let i = 3; i < px.length; i += 4) if (px[i]) { vu = true; break; }
+    EMOJI_PNG[ch] = vu ? c.toDataURL('image/png') : null;
+  } catch (err) { EMOJI_PNG[ch] = null; }
+  return EMOJI_PNG[ch];
+}
+function emojiPdf(doc, ch, x, y, taille) {
+  const img = emojiPng(ch); if (!img) return false;
+  try { doc.addImage(img, 'PNG', x, y, taille, taille); return true; } catch (err) { return false; }
+}
+// Pastille « 🛵 Maxi scooter » (à droite de x)
+function pastilleScooter(doc, f, x, y, droite = true) {
+  f.semi(); doc.setFontSize(6.5);
+  const icone = !!emojiPng('🛵');
+  const txt = 'Maxi scooter';
+  const w = doc.getTextWidth(txt) + 5 + (icone ? 4.2 : 0);
+  const h = 6.5 * 0.55 + 2.6;
+  const x0 = droite ? x - w : x;
+  doc.setFillColor(250, 232, 255); doc.roundedRect(x0, y - h + 1.4, w, h, h / 2, h / 2, 'F');
+  if (icone) emojiPdf(doc, '🛵', x0 + 2.2, y - h + 2.3, h - 1.8);
+  doc.setTextColor(162, 28, 175); doc.text(txt, x0 + 2.5 + (icone ? 4.2 : 0), y);
+  return w;
+}
 function pastille(doc, f, x, y, texte, fond, couleur, { taille = 7.5, droite = false } = {}) {
   f.semi(); doc.setFontSize(taille);
   const w = doc.getTextWidth(texte) + 5;
@@ -161,6 +193,7 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       const ctAff = categorie(s.type) === 'lecon' && modeEl === 'blanc' ? COULEURS_TYPE.blanc : ct;
       px -= pastille(doc, f, px, y + 7.6, f.t(libType), ctAff.fond, ctAff.texte, { taille: 7, droite: true }) + 1.5;
       if (modeEl === 'prepa') pastille(doc, f, px, y + 7.6, 'Prépa examen', pl.clair, (pl.encre || pl.fonce), { taille: 6.5, droite: true });
+      if (vehiculeDe(s, eleveId) === 'scooter') pastilleScooter(doc, f, M + w - 3, y + 15.4);
       // détails
       f.reg(); doc.setFontSize(8); doc.setTextColor(...GRIS);
       const m = byId('moniteurs', s.moniteurId);
@@ -550,6 +583,11 @@ function buildCarteRdvPdfClassique(eleveId, seances) {
       const d = parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
       doc.setFont('helvetica', 'bold'); doc.text(pdfText(d), M + 2, y);
       doc.setFont('helvetica', 'normal');
+      if (vehiculeDe(s, eleveId) === 'scooter') {
+        const ic = emojiPdf(doc, '🛵', M + 30, y - 3, 3.6);
+        doc.setFontSize(6.5); doc.setTextColor(162, 28, 175); doc.text('Maxi scooter', M + 30 + (ic ? 4.2 : 0), y);
+        doc.setFontSize(8); doc.setTextColor(15, 23, 42);
+      }
       const hz = horaireDe(s, eleveId);
       doc.text(`${hz.debut} - ${hz.fin}`, M + 52, y);
       doc.text(pdfText(isExam(s.type) ? 'Examen ' + (s.type === 'exam_plateau' ? 'plateau' : 'circu') : TYPES[s.type].label), M + 75, y);

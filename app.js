@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · fiche élève : moto ou maxi scooter';
+const APP_VERSION = '2026-12-15 · carte de RDV : 🛵 maxi scooter';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -40,6 +40,7 @@ const statutLabel = (type, st) => statutsPour(type)[st] || st;
 // Véhicule de l'élève pendant la leçon / l'examen : moto (par défaut) ou maxi scooter (en nombre limité)
 const VEHICULES = { moto: '🏍️ Moto', scooter: '🛵 Maxi scooter' };
 const vehiculeP = (p) => (p && p.vehicule === 'scooter' ? 'scooter' : 'moto');
+const vehiculeDe = (s, eid) => vehiculeP(s && s.eleves.find((q) => q.eleveId === eid));
 const nbScooters = () => Math.max(0, parseInt(DB.settings.nbScooters ?? 1, 10) || 0);
 // le véhicule qu'il a pris la dernière fois (pour ne pas le rechoisir à chaque leçon)
 function vehiculeHabituel(eid) {
@@ -3123,7 +3124,7 @@ function texteCarteRdv(eleveId, seances) {
   const e = byId('eleves', eleveId);
   const ent = DB.entreprise;
   const ag = agenceDe(e);
-  const lignes = seances.map((s) => `- ${parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${s.lieu ? ' (' + s.lieu + ')' : ''}`);
+  const lignes = seances.map((s) => `- ${parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}${s.lieu ? ' (' + s.lieu + ')' : ''}`);
   const ec = ecoleDe(ag);
   return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
 }
