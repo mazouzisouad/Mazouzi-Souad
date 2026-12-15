@@ -1571,3 +1571,6 @@ input.ville-auto { background: #dcfce7 !important; transition: background .3s; }
 .ex-tete { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ex-echec { margin-top: 6px; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; background: #fef2f2; border-radius: 8px; padding: 6px 8px; }
 .ex-echec .badge { margin: 2px 2px 0 0; }
+
+/* fiche : examen annulé par la préfecture */
+tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-decoration: none; }

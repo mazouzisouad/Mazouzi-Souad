@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · suivi : examens ratés (jour, où il a raté)';
+const APP_VERSION = '2026-12-15 · fiche : examen annulé par la préfecture affiché';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -327,7 +327,10 @@ function eleveExamens(eid) {
     const nbAjourne = list.filter((s) => ['ajourne', 'nonexam', 'absent'].includes(st(s))).length;
     if (admis) out[t] = { cls: 'ok', txt: `Admis le ${fmtDate(admis.date)}` };
     else if (prevu) out[t] = { cls: 'warn', txt: `Le ${fmtDate(prevu.date)} à ${prevu.debut}` };
-    else if (nbAjourne) out[t] = { cls: 'bad', txt: `Repassage à programmer (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''})` };
+    else if (list.length && list[list.length - 1].annule && st(list[list.length - 1]) === 'prevu') {
+      const an = list[list.length - 1];
+      out[t] = { cls: 'warn', txt: `🚫 Examen du ${fmtDate(an.date)} annulé par la préfecture · à replacer${nbAjourne ? ` (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''} avant)` : ''}` };
+    } else if (nbAjourne) out[t] = { cls: 'bad', txt: `Repassage à programmer (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''})` };
     else out[t] = { cls: '', txt: '—' };
   }
   return out;
@@ -2559,11 +2562,12 @@ function viewFiche(id) {
       <tbody>${ss.map((s) => {
         const p = s.eleves.find((x) => x.eleveId === id);
         const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonexam: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
-        return `<tr class="clickable ${p.statut === 'excuse' ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
+        const annPref = s.annule && p.statut === 'prevu'; // examen annulé par la préfecture : il ne l'a pas passé
+        return `<tr class="clickable ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
           <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
-          <td><span class="badge ${cls}">${statutLabelEleve(s, p)}</span></td>
+          <td>${annPref ? `<span class="badge warn" title="Il ne l'a pas passé">🚫 Annulé par la préfecture</span>${s.annule.le ? `<div class="small muted">annulé le ${fmtDate(s.annule.le)} · pas passé</div>` : ''}` : `<span class="badge ${cls}">${statutLabelEleve(s, p)}</span>`}</td>
           ${cumul.get(s.id)?.eval ? `<td class="num" colspan="2"><span class="muted small" title="Hors forfait : pas comptée dans les heures">hors forfait (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
             : `<td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b>` : '<span class="muted">—</span>'}</td>
           <td class="num">${cumul.has(s.id) ? cumul.get(s.id).nb : '<span class="muted">—</span>'}</td></tr>`}`;
