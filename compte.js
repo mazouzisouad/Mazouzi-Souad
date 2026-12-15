@@ -65,7 +65,7 @@ function compteEleve(eid, ajout) {
   for (const s of seances) {
     const p = s.eleves.find((x) => x.eleveId === eid);
     if (isExam(s.type)) {
-      if (!['admis', 'ajourne', 'absent'].includes(p.statut)) continue;
+      if (!['admis', 'ajourne', 'nonexam', 'absent'].includes(p.statut)) continue;
       const l = ligneSeance(s, eid);
       if (l.pu > 0) res.examens += l.pu;
       continue;

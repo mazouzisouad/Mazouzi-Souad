@@ -1474,3 +1474,5 @@ tr.ex-annule td strong { text-decoration: line-through; }
 .pa-carte-nouv:hover { background: #ffedd5; }
 @keyframes carteNouv { 50% { box-shadow: 0 0 0 4px rgba(249,115,22,.25); } }
 @media (prefers-reduced-motion: reduce) { .pa-carte-nouv { animation: none; } }
+.pe-seg button.on.nonexam { background: #7c2d12; border-color: #7c2d12; color: #fff; }
+select.presence.nonexam { background: #ffedd5; color: #7c2d12; }

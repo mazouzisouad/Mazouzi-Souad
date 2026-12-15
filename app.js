@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-14 · carte de RDV proposée dès qu’un RDV est posé';
+const APP_VERSION = '2026-12-15 · résultat d’examen « non examinable »';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -29,7 +29,7 @@ const capDe = (s) => (isExam(s.type) && Number(s.places) > 0 ? Number(s.places) 
 const placesAffichees = (s) => (isExam(s.type) ? (Number(s.places) > 0 ? Math.max(Number(s.places), s.eleves.length) : s.eleves.length) : capDe(s));
 const dureeDe = (type) => DB.settings.dureeDefaut[type] || DB.settings.dureeDefaut[baseDe(type)] || 120;
 const STATUTS_PRESENCE = { prevu: 'Prévu', present: 'Présent', absent: 'Absent (dû)', excuse: 'Excusé' };
-const STATUTS_EXAMEN = { prevu: 'Prévu', admis: 'Admis ✅', ajourne: 'Ajourné ❌', absent: 'Absent' };
+const STATUTS_EXAMEN = { prevu: 'Prévu', admis: 'Admis ✅', ajourne: 'Ajourné ❌', nonexam: 'Non examinable ⛔', absent: 'Absent' };
 const STATUTS_BLANC = { prevu: 'Prévu', valide: 'Validé ✅', nonvalide: 'Non validé ❌', absent: 'Absent (dû)', excuse: 'Excusé' };
 const statutsPour = (type) => (isExam(type) ? STATUTS_EXAMEN : isBlanc(type) ? STATUTS_BLANC : STATUTS_PRESENCE);
 const statutLabel = (type, st) => statutsPour(type)[st] || st;
@@ -308,7 +308,7 @@ function eleveExamens(eid) {
     const st = (s) => s.eleves.find((p) => p.eleveId === eid).statut;
     const admis = list.find((s) => st(s) === 'admis');
     const prevu = list.find((s) => s.date >= todayISO() && st(s) === 'prevu');
-    const nbAjourne = list.filter((s) => ['ajourne', 'absent'].includes(st(s))).length;
+    const nbAjourne = list.filter((s) => ['ajourne', 'nonexam', 'absent'].includes(st(s))).length;
     if (admis) out[t] = { cls: 'ok', txt: `Admis le ${fmtDate(admis.date)}` };
     else if (prevu) out[t] = { cls: 'warn', txt: `Le ${fmtDate(prevu.date)} à ${prevu.debut}` };
     else if (nbAjourne) out[t] = { cls: 'bad', txt: `Repassage à programmer (${nbAjourne} échec${nbAjourne > 1 ? 's' : ''})` };
@@ -328,8 +328,8 @@ function repassages() {
       const passes = list.filter((s) => st(s) !== 'prevu');
       if (!passes.length) continue;
       const dernier = passes[passes.length - 1];
-      if (!['ajourne', 'absent'].includes(st(dernier))) continue;
-      const nbEchecs = passes.filter((s) => ['ajourne', 'absent'].includes(st(s))).length;
+      if (!['ajourne', 'nonexam', 'absent'].includes(st(dernier))) continue;
+      const nbEchecs = passes.filter((s) => ['ajourne', 'nonexam', 'absent'].includes(st(s))).length;
       const programme = list.find((s) => st(s) === 'prevu' && (s.date + s.debut) > (dernier.date + dernier.debut));
       out.push({ eleve: e, type: t, dernier, resultat: st(dernier), numPassage: passes.length + 1, nbEchecs, programme });
     }
@@ -393,7 +393,7 @@ function pretsPourExamen() {
       const blanc = blancValide(e.id, base);
       if (!blanc) continue;
       // un échec à l'examen après ce blanc : il faut refaire un examen blanc
-      if (exams.some((s) => debutDe(s) > finDe(blanc) && ['ajourne', 'absent'].includes(statutDe(s, e.id)))) continue;
+      if (exams.some((s) => debutDe(s) > finDe(blanc) && ['ajourne', 'nonexam', 'absent'].includes(statutDe(s, e.id)))) continue;
       const exam = exams.find((s) => debutDe(s) > finDe(blanc) && statutDe(s, e.id) === 'prevu') || null;
       out.push({ eleve: e, base, blanc, exam, prepa: exam ? preparation(e.id, exam) : null });
     }
@@ -990,7 +990,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
     const e = byId('eleves', p.eleveId);
     const a = agenceDe(e);
     const barre = p.statut === 'absent' || p.statut === 'excuse';
-    const res = ['admis', 'valide'].includes(p.statut) ? ' ✅' : ['ajourne', 'nonvalide'].includes(p.statut) ? ' ❌' : '';
+    const res = ['admis', 'valide'].includes(p.statut) ? ' ✅' : ['ajourne', 'nonvalide'].includes(p.statut) ? ' ❌' : p.statut === 'nonexam' ? ' ⛔' : '';
     const m = categorie(s.type) === 'lecon' ? modeP(s, p) : '';
     const hz = horaireP(s, p);
     const ICO = { lecon: '⏱', blanc: '📝', prepa: '🎯', evaluation: '🧭' };
@@ -1029,7 +1029,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const hz = horaireP(s, p);
     const m = modeP(s, p);
     const barre = p.statut === 'absent' || p.statut === 'excuse';
-    const res = ['valide', 'admis'].includes(p.statut) ? ' ✅' : ['nonvalide', 'ajourne'].includes(p.statut) ? ' ❌' : '';
+    const res = ['valide', 'admis'].includes(p.statut) ? ' ✅' : ['nonvalide', 'ajourne'].includes(p.statut) ? ' ❌' : p.statut === 'nonexam' ? ' ⛔' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
     if (isExam(s.type)) {
@@ -2369,7 +2369,7 @@ function viewRepassages() {
       <td>${agenceBadge(agenceDe(e))}</td>
       <td><span class="badge ${r.type}">Repassage ${epreuve.toLowerCase()}</span></td>
       <td>${ordinal(r.numPassage)} passage</td>
-      <td>${r.resultat === 'absent' ? 'Absent' : 'Ajourné'} le ${fmtDate(r.dernier.date)}</td>
+      <td>${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? 'Non examinable' : 'Ajourné'} le ${fmtDate(r.dernier.date)}</td>
       <td>${(() => { const b = blancValide(e.id, baseDe(r.type)); return b && finDe(b) > debutDe(r.dernier) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
       <td>${r.programme
         ? `<span class="badge ok">Programmé le ${fmtDate(r.programme.date)} à ${r.programme.debut}</span>`
@@ -2459,7 +2459,7 @@ function viewFiche(id) {
       <thead><tr><th>Date</th><th>Heure</th><th>Type</th><th>Moniteur</th><th>Présence / résultat</th><th class="num">Heures</th><th class="num">Leçons</th></tr></thead>
       <tbody>${ss.map((s) => {
         const p = s.eleves.find((x) => x.eleveId === id);
-        const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
+        const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonexam: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
         return `<tr class="clickable ${p.statut === 'excuse' ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
           <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
@@ -2705,7 +2705,7 @@ let draftFacture = null;
 // Numéro de passage d'un élève à une épreuve : 1 = premier passage, 2 = 1er repassage…
 function numeroPassage(eleveId, s) {
   const avant = DB.seances.filter((x) => x.type === s.type && x.id !== s.id && (x.date + x.debut) < (s.date + s.debut)
-    && x.eleves.some((p) => p.eleveId === eleveId && ['admis', 'ajourne', 'absent'].includes(p.statut)));
+    && x.eleves.some((p) => p.eleveId === eleveId && ['admis', 'ajourne', 'nonexam', 'absent'].includes(p.statut)));
   return avant.length + 1;
 }
 

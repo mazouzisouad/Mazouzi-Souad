@@ -174,7 +174,7 @@ function statsReussite() {
     for (const p of s.eleves) {
       const e = byId('eleves', p.eleveId);
       const cibles = [total, parAg.get(e?.agenceId || '') || parAg.set(e?.agenceId || '', vide()).get(e?.agenceId || ''), parMon.get(s.moniteurId) || parMon.set(s.moniteurId, vide()).get(s.moniteurId)];
-      if (p.statut === 'absent') { cibles.forEach((c) => c.absents++); continue; }
+      if (p.statut === 'absent' || p.statut === 'nonexam') { cibles.forEach((c) => c.absents++); continue; } // non examinable : comme un absent
       if (!['admis', 'ajourne'].includes(p.statut)) continue;
       const premier = numeroPassage(p.eleveId, s) === 1;
       for (const c of cibles) {
@@ -202,7 +202,7 @@ function puceTaux(x) {
 function blocReussite() {
   const { parAg, parMon, total } = statsReussite();
   const per = periodeStats();
-  const ligne = (nom, couleur, x) => `<div class="rang"><span><span class="rcp-pastille" style="--c:${esc(couleur)}"></span>${nom}</span>${puceTaux(x.plateau)}${puceTaux(x.circulation)}<span class="muted small">${x.absents ? x.absents + ' abs.' : ''}</span></div>`;
+  const ligne = (nom, couleur, x) => `<div class="rang"><span><span class="rcp-pastille" style="--c:${esc(couleur)}"></span>${nom}</span>${puceTaux(x.plateau)}${puceTaux(x.circulation)}<span class="muted small">${x.absents ? x.absents + ' abs. / non exam.' : ''}</span></div>`;
   const ags = DB.agences.filter((a) => parAg.has(a.id));
   const mons = DB.moniteurs.filter((m) => parMon.has(m.id));
   return `
@@ -217,7 +217,7 @@ function blocReussite() {
         ${mons.length ? `<div class="rang tete" style="margin-top:6px"><span>Par moniteur accompagnateur</span><span></span><span></span><span></span></div>${mons.map((m) => ligne(esc(moniteurNom(m)), m.couleur || '#64748b', parMon.get(m.id))).join('')}` : ''}
       </div>
     </div>
-    <p class="small muted">Examens notés « Admis » ou « Ajourné » ; les absents sont comptés à part. Le moniteur est celui qui a accompagné l'élève à l'examen.</p>
+    <p class="small muted">Examens notés « Admis » ou « Ajourné » ; les absents et « non examinables » sont comptés à part. Le moniteur est celui qui a accompagné l'élève à l'examen.</p>
   </div>`;
 }
 
