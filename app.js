@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · compte : bouton « Il nous doit » retiré';
+const APP_VERSION = '2026-12-15 · compte : bouton « Payer en 3x / 4x » retiré';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
