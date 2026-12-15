@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · ajout à la main : repassage / prêts pour l’examen';
+const APP_VERSION = '2026-12-15 · copie des cartes de RDV + historique des envois';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3074,13 +3074,13 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody = '', onEnvoi = null }) {
+function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody = '', onEnvoi = null, copie = '' }) {
   const blob = doc.output('blob');
   const file = new File([blob], filename, { type: 'application/pdf' });
   const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   const email = eleve?.email || '';
   const tel = eleve?.tel || '';
-  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const mailto = `mailto:${encodeURIComponent(email)}?${copie ? `cc=${encodeURIComponent(copie)}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   const sms = `sms:${encodeURIComponent(tel)}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(text)}`;
   const wa = `https://wa.me/${phoneIntl(tel)}?text=${encodeURIComponent(text)}`;
 
@@ -3091,7 +3091,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
       <p class="muted small">Pour : <strong>${esc(eleveNom(eleve))}</strong>${email ? ' · ' + esc(email) : ''}${tel ? ' · ' + esc(tel) : ''}</p>
       ${emailAutoPret() ? `<div class="envoi-auto">
         <button class="btn primary big" data-send="auto" ${email ? '' : 'disabled title="Pas d\'e-mail sur la fiche"'}>📧 Envoyer par e-mail (PDF joint)</button>
-        <div class="small muted" id="envoi-etat">${email ? `Part tout de suite à ${esc(email)}, avec le PDF en pièce jointe.` : "Ajoutez l'e-mail de l'élève sur sa fiche pour l'envoi automatique."}</div>
+        <div class="small muted" id="envoi-etat">${email ? `Part tout de suite à ${esc(email)}, avec le PDF en pièce jointe.${copie ? ` Copie à <b>${esc(copie)}</b>.` : ''}` : "Ajoutez l'e-mail de l'élève sur sa fiche pour l'envoi automatique."}</div>
       </div>` : ''}
       <div class="send-options">
         ${canShareFile ? `<button class="btn ${emailAutoPret() ? '' : 'primary'}" data-send="share">📲 Envoyer le PDF (mail, WhatsApp…)</button>` : ''}
@@ -3107,7 +3107,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
         const b = ev.target.closest('[data-send]');
         if (!b) return;
         const k = b.dataset.send;
-        if (onEnvoi) onEnvoi(k);
+        if (onEnvoi && k !== 'auto') onEnvoi(k, { copie: k === 'mail' ? copie : '' });
         try {
           if (k === 'auto') {
             b.disabled = true;
@@ -3115,6 +3115,15 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
             const base64 = doc.output('datauristring').split(',')[1];
             const r = await envoyerEmailAuto({ to: email, subject, text, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
             const m = messageResultat(r, email);
+            // copie pour l'auto-école (preuve de l'envoi), seulement si l'e-mail de l'élève est parti
+            let copieOk = false;
+            if (copie && r.etat !== 'erreur') {
+              const quand = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+              const rc = await envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)}`, text: `Copie de l'e-mail envoyé à ${eleveNom(eleve)} (${email}) le ${quand}.\n\n————————————\n\n${text}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
+              copieOk = rc.etat !== 'erreur';
+              if (copieOk) m.txt += ` · copie envoyée à ${copie}`;
+            }
+            if (onEnvoi && r.etat !== 'erreur') onEnvoi('auto', { copie: copieOk ? copie : '' });
             $('#envoi-etat').textContent = m.txt;
             b.disabled = false;
             if (m.ok && r.etat === 'ok') b.textContent = '✅ Envoyé — renvoyer ?';
@@ -3180,6 +3189,19 @@ function prixEvaluation(eleveId) {
   const a = agenceDe(byId('eleves', eleveId));
   return a && a.prixEvaluation != null && a.prixEvaluation !== '' ? Number(a.prixEvaluation) || 0 : (DB.settings.tarifEvaluation ?? 50);
 }
+// Journal des cartes de RDV envoyées (preuve : quand, comment, quels RDV, copie à qui)
+const CANAUX = { auto: '📧 e-mail', mail: '✉️ e-mail', sms: '💬 SMS', wa: '🟢 WhatsApp', share: '📲 partage', download: '⬇️ PDF téléchargé', open: '🖨️ imprimé' };
+function noterEnvoiCarte(eleveId, canal, seances, copie) {
+  const e = byId('eleves', eleveId); if (!e) return;
+  const j = (e.envoisCartes || []).slice(-29);
+  j.push({ le: new Date().toISOString(), canal, rdv: seances.map((s) => `${s.date} ${horaireDe(s, eleveId).debut}`), copie: copie || '' });
+  e.envoisCartes = j; save();
+}
+function historiqueCartes(e) {
+  const j = (e.envoisCartes || []).slice(-4).reverse();
+  if (!j.length) return '';
+  return `<div class="hist-cartes"><div class="lbl" style="margin:0 0 4px">📨 Cartes déjà envoyées</div>${j.map((x) => `<div class="small">${new Date(x.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${CANAUX[x.canal] || x.canal} · ${x.rdv.length} RDV${x.copie ? ` · <span class="txt-ok">copie à ${esc(x.copie)}</span>` : ''}</div>`).join('')}</div>`;
+}
 function sendCarteRdv(eleveId, tous = false) {
   const e = byId('eleves', eleveId);
   const avenir = rdvAVenir(eleveId), nouveaux = rdvNouveaux(eleveId);
@@ -3197,8 +3219,9 @@ function sendCarteRdv(eleveId, tous = false) {
     extraBody: (!e.email && !e.tel ? `<div class="alert bad carte-manque"><b>📵 Impossible d'envoyer : pas d'e-mail ni de téléphone</b> sur la fiche de ${esc(e.prenom || eleveNom(e))}.<br><button class="btn small primary" data-action="carteCompleter" data-id="${e.id}">✏️ Ajouter son téléphone / e-mail</button> <span class="small muted">ou « Télécharger » / « Imprimer » pour la donner en main propre.</span></div>` : '')
       + (seances.length
       ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Déjà tous envoyés — la carte reprend ses ${seances.length} prochains RDV (aucun RDV passé).` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
-      : `<div class="alert warn"><b>📅 Aucun rendez-vous à venir</b> : la carte serait vide. Placez d'abord ses leçons sur le planning.<br><button class="btn small primary" data-action="planifierEleve" data-id="${e.id}">📅 Planifier ${esc(e.prenom || '')}</button></div>`),
-    onEnvoi: () => marquerRdvEnvoyes(eleveId, seances),
+      : `<div class="alert warn"><b>📅 Aucun rendez-vous à venir</b> : la carte serait vide. Placez d'abord ses leçons sur le planning.<br><button class="btn small primary" data-action="planifierEleve" data-id="${e.id}">📅 Planifier ${esc(e.prenom || '')}</button></div>`) + historiqueCartes(e),
+    copie: adresseCopie(ecoleDe(agenceDe(e))),
+    onEnvoi: (canal, x) => { marquerRdvEnvoyes(eleveId, seances); noterEnvoiCarte(eleveId, canal, seances, x && x.copie); },
   });
 }
 

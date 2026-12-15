@@ -94,6 +94,12 @@ async function envoyerEmailAuto({ to, subject, text, ecole, pj }) {
   });
 }
 
+// Adresse qui reçoit la copie des cartes de RDV : celle réglée, sinon l'e-mail de l'auto-école de l'élève
+function adresseCopie(ecole) {
+  const c = cfgEmail();
+  if (c.copieCartes === false) return '';
+  return c.copieA || (ecole && ecole.email) || DB.entreprise.email || '';
+}
 function messageResultat(r, to) {
   if (r.etat === 'ok') return { ok: true, txt: `E-mail envoyé à ${to} ✅` };
   if (r.etat === 'erreur') return { ok: false, txt: `L'e-mail n'est pas parti : ${r.erreur}` };
@@ -121,6 +127,10 @@ function viewParamEmail() {
           ? `<label class="field full"><span>URL du programme d'envoi (se termine par /exec)</span><input name="url" value="${esc(c.url || '')}" placeholder="https://script.google.com/macros/s/…/exec"></label>`
           : `<label class="field full"><span>Adresse configurée dans l'extension Firebase</span><input name="expediteur" type="email" value="${esc(c.expediteur || '')}"></label>`}
         <label class="row small" style="gap:8px"><input type="checkbox" name="actif" style="width:auto" ${c.actif ? 'checked' : ''}> Activer l'envoi automatique</label>
+        <div class="field full copie-reglage"><span>📇 Copie des cartes de RDV (comme AGX : la preuve de l'envoi)</span>
+          <label class="row small" style="gap:8px"><input type="checkbox" name="copieCartes" style="width:auto" ${c.copieCartes !== false ? 'checked' : ''}> M'envoyer une copie de chaque carte de RDV envoyée par e-mail</label>
+          <input name="copieA" type="email" value="${esc(c.copieA || '')}" placeholder="Vide = l'e-mail de l'auto-école de l'élève">
+        </div>
       </form>
       <div class="row" style="justify-content:space-between;gap:8px;margin-top:8px">
         <button class="btn small ghost" data-action="emailMode">${script ? 'Utiliser plutôt l\'extension Firebase' : 'Utiliser plutôt Google Apps Script (recommandé)'}</button>
@@ -144,6 +154,8 @@ const EMAIL_ACTIONS = {
     const c = Object.assign({}, cfgEmail());
     c.mode = modeEmail();
     c.actif = !!f.actif;
+    c.copieCartes = !!f.copieCartes;
+    c.copieA = (f.copieA || '').trim().toLowerCase();
     if (c.mode === 'script') {
       c.url = (f.url || '').trim();
       if (c.actif && !/^https:\/\/script\.google(usercontent)?\.com\//.test(c.url)) return toast("Collez l'URL du programme (https://script.google.com/macros/s/…/exec)", true);
