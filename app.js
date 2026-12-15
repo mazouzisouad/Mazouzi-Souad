@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · copie des cartes : chaque auto-école sur son adresse';
+const APP_VERSION = '2026-12-15 · suivi : examens ratés (jour, où il a raté)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2467,7 +2467,7 @@ function viewRepassages() {
       <td>${agenceBadge(agenceDe(e))}</td>
       <td><span class="badge ${r.type}">Repassage ${epreuve.toLowerCase()}</span></td>
       <td>${r.numPassage ? ordinal(r.numPassage) + ' passage' : '—'}</td>
-      <td>${r.dernier ? `${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? '⛔ Non examinable' : r.resultat === 'annule' ? '🚫 Annulé (préfecture)' : 'Ajourné'} le ${fmtDate(r.dernier.date)}` : manuelTag(r)}</td>
+      <td>${r.dernier ? `${r.resultat === 'absent' ? 'Absent' : r.resultat === 'nonexam' ? '⛔ Non examinable' : r.resultat === 'annule' ? '🚫 Annulé (préfecture)' : 'Ajourné'} le ${fmtDate(r.dernier.date)}${resumeEchec(r.dernier, e.id)}` : manuelTag(r)}</td>
       <td>${(() => { if (r.resultat === 'annule') return '<span class="muted small">pas à refaire</span>'; const b = blancValide(e.id, baseDe(r.type)); return b && (!r.dernier || finDe(b) > debutDe(r.dernier)) ? `<span class="badge ok">✅ validé le ${fmtDate(b.date)}</span>` : '<span class="badge warn">📝 à refaire</span>'; })()}</td>
       <td>${r.programme
         ? `<span class="badge ok">Programmé le ${fmtDate(r.programme.date)} à ${r.programme.debut}</span>`

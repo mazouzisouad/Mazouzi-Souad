@@ -15,6 +15,68 @@ const POINTS_TRAVAILLES = {
   plateau: ['Équipement / vérifications', 'Déplacement sans moteur', 'Maniabilité lente', 'Maniabilité rapide', 'Freinage', 'Évitement', 'Slalom', 'Huit'],
   circulation: ['Installation / départ', 'Regards / contrôles', 'Positionnement', 'Intersections / priorités', 'Insertion', 'Dépassement', 'Virages', 'Autonomie / itinéraire'],
 };
+// Où l'élève a raté l'examen (à cocher)
+const POINTS_ECHEC = {
+  plateau: ['Interrogation orale / fiche', 'Équipement', 'Maniabilité moteur arrêté', 'Parcours lent (slalom, huit)', 'Parcours rapide (freinage)', 'Parcours rapide (évitement)', 'Chute / pied à terre', 'Stress', 'Autre'],
+  circulation: ['Interrogation orale', 'Intersections / priorités', 'Feu / stop / signalisation', 'Vitesse', 'Positionnement / ligne franchie', 'Contrôles / regards', 'Insertion / changement de direction', 'Dépassement', "Intervention de l'inspecteur", 'Stress', 'Autre'],
+};
+const RES_EXAM = {
+  prevu: ['📅 Prévu', ''], admis: ['✅ Admis', 'ok'], ajourne: ['❌ Ajourné', 'bad'], absent: ['🚷 Absent', 'bad'], nonexam: ['⛔ Non examinable', 'bad'], annule: ['🚫 Annulé (préfecture)', 'warn'],
+};
+// Tous les passages de l'élève, avec le résultat et où il a raté
+function examensSuivi(eid) {
+  const list = eleveSeances(eid).filter((s) => isExam(s.type));
+  if (!list.length) return '';
+  const nPassage = { plateau: 0, circulation: 0 };
+  const lignes = list.map((s) => {
+    const p = s.eleves.find((x) => x.eleveId === eid);
+    const base = baseDe(s.type);
+    const res = s.annule && p.statut === 'prevu' ? 'annule' : p.statut;
+    if (!s.annule && res !== 'prevu') nPassage[base]++;
+    const num = !s.annule && res !== 'prevu' ? nPassage[base] : null;
+    const rate = ['ajourne', 'absent', 'nonexam'].includes(res);
+    const ec = p.echec || {};
+    const peut = !estMoniteur() || seanceAMoi(s);
+    return { s, p, base, res, num, rate, ec, peut };
+  }).reverse();
+  return `<div class="ex-suivi">
+    <h3 style="margin:0 0 6px">🎓 Examens</h3>
+    ${lignes.map((l) => `<div class="ex-l ${RES_EXAM[l.res]?.[1] || ''}">
+      <div class="ex-tete"><span class="badge exam_${l.base}">${l.base === 'plateau' ? 'Plateau' : 'Circulation'}</span>
+        <b>${esc(fmtDayLong(l.s.date))}</b> à ${l.s.debut}
+        <span class="badge ${RES_EXAM[l.res]?.[1] || ''}">${RES_EXAM[l.res]?.[0] || esc(l.res)}</span>
+        ${l.num ? `<span class="muted small">${ordinal(l.num)} passage</span>` : ''}</div>
+      <div class="small muted">${l.s.lieu ? `📍 ${esc(l.s.lieu)} · ` : ''}🏍️ ${esc(moniteurNom(byId('moniteurs', l.s.moniteurId)))}${l.s.annule ? ` · annulé le ${fmtDate(l.s.annule.le || l.s.date)}` : ''}</div>
+      ${l.rate ? `<div class="ex-echec">
+        ${l.ec.points?.length || l.ec.texte ? `<div><b>Où il a raté :</b> ${(l.ec.points || []).map((x) => `<span class="badge bad">${esc(x)}</span>`).join(' ')}${l.ec.texte ? `<div class="suivi-texte-lu">${esc(l.ec.texte).replace(/\n/g, '<br>')}</div>` : ''}</div>` : '<span class="small txt-bad">Où a-t-il raté ? Pas encore noté.</span>'}
+        ${l.peut ? `<button class="btn small" data-action="noterEchec" data-id="${l.s.id}" data-eleve="${eid}">✏️ ${l.ec.points?.length || l.ec.texte ? 'Modifier' : 'Noter où il a raté'}</button>` : ''}
+      </div>` : ''}
+    </div>`).join('')}
+  </div>`;
+}
+function openEchec(seanceId, eleveId) {
+  const s = byId('seances', seanceId); const p = s && s.eleves.find((x) => x.eleveId === eleveId);
+  if (!p) return;
+  const base = baseDe(s.type); const ec = p.echec || {}; const coches = new Set(ec.points || []);
+  openModal({
+    title: `❌ Examen ${base} du ${fmtDate(s.date)} — ${esc(eleveNom(byId('eleves', eleveId)))}`,
+    body: `<div class="lbl" style="margin-top:0">Où a-t-il raté ?</div>
+      <div class="tags-choix" id="echec-points">${POINTS_ECHEC[base].map((x) => `<button class="tag-btn ${coches.has(x) ? 'on' : ''}" data-action="suiviTag" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <textarea id="echec-texte" placeholder="Ce qui s'est passé : à quel moment, quelle faute, ce que l'inspecteur a dit, ce qu'il faut retravailler…">${esc(ec.texte || '')}</textarea>`,
+    foot: `<button class="btn" data-action="echecRetour" data-eleve="${eleveId}">Annuler</button><button class="btn primary" data-action="enregistrerEchec" data-id="${seanceId}" data-eleve="${eleveId}">Enregistrer</button>`,
+  });
+}
+// petit résumé pour les listes (repassage) : « ❌ Parcours lent · Stress »
+function resumeEchec(s, eleveId) {
+  if (!s) return '';
+  const aEchec = (x) => { const p = x.eleves.find((y) => y.eleveId === eleveId); return p && p.echec && (p.echec.points?.length || p.echec.texte) ? p.echec : null; };
+  // le dernier examen raté noté (même épreuve), au plus tard ce jour-là (ex : annulé après un échec)
+  const src = [...eleveSeances(eleveId)].reverse().find((x) => x.type === s.type && x.date <= s.date && aEchec(x));
+  if (!src) return '';
+  const ec = aEchec(src);
+  return `<div class="small txt-bad" title="${esc(ec.texte || '')}">❌ ${src !== s ? `${fmtDate(src.date)} : ` : ''}${esc((ec.points || []).join(' · ') || ec.texte.slice(0, 60))}</div>`;
+}
+
 const typeBase = (type) => (String(type || '').includes('plateau') ? 'plateau' : 'circulation');
 
 function suiviDe(eleveId) {
@@ -77,7 +139,7 @@ function historiqueSuivi(eleveId) {
 
 // Onglet « Suivi » de la fiche élève (direction)
 function viewSuiviEleve(eid) {
-  return `<div class="card" style="background:#f8fafc;margin-bottom:12px">${formSuivi({ eleveId: eid })}</div>
+  return `${examensSuivi(eid)}<div class="card" style="background:#f8fafc;margin-bottom:12px">${formSuivi({ eleveId: eid })}</div>
     <div id="suivi-historique">${historiqueSuivi(eid)}</div>`;
 }
 
@@ -94,6 +156,7 @@ function openSuivi(eleveId, seanceId, retour) {
     body: `
       ${s ? `<p class="muted small">Leçon du ${fmtDate(s.date)} à ${s.debut} · ${TYPES[s.type].label}</p>` : ''}
       ${formSuivi({ eleveId, seance: s, existant: dejaFait })}
+      ${examensSuivi(eleveId) ? `<hr>${examensSuivi(eleveId)}` : ''}
       <hr>
       <h3>Historique</h3>
       <div id="suivi-historique">${historiqueSuivi(eleveId)}</div>`,
@@ -109,11 +172,24 @@ function rafraichirSuivi(eleveId) {
   } else render();
 }
 
+const UI_ECHEC = { modal: false };
 const SUIVI_ACTIONS = {
   openSuivi(d, el, ev) {
     ev.stopPropagation();
     const retour = d.seance ? () => { const s = byId('seances', d.seance); if (s) (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s)); } : null;
     openSuivi(d.eleve, d.seance || null, retour);
+  },
+  noterEchec(d) { UI_ECHEC.modal = !!$('#modal-root .suivi-form'); openEchec(d.id, d.eleve); },
+  echecRetour(d) { if (UI_ECHEC.modal) openSuivi(d.eleve, null, suiviRetour); else closeModal(); },
+  enregistrerEchec(d) {
+    const s = byId('seances', d.id); const p = s && s.eleves.find((x) => x.eleveId === d.eleve);
+    if (!p) return closeModal();
+    if (estMoniteur() && !seanceAMoi(s)) return closeModal();
+    const points = $$('#echec-points .tag-btn.on').map((b) => b.dataset.p);
+    const texte = $('#echec-texte').value.trim();
+    if (points.length || texte) p.echec = { points, texte, le: todayISO() }; else delete p.echec;
+    save(); toast('Noté ✅');
+    if (UI_ECHEC.modal) openSuivi(d.eleve, null, suiviRetour); else { closeModal(); render(); }
   },
   suiviRetour() { const r = suiviRetour; suiviRetour = null; if (r) r(); else closeModal(); },
   suiviAvis(d, el) {

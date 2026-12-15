@@ -1561,3 +1561,13 @@ select.presence.nonexam { background: #ffedd5; color: #7c2d12; }
 input.ville-auto { background: #dcfce7 !important; transition: background .3s; }
 .copie-ecoles { margin: 2px 0 6px 26px; display: flex; flex-direction: column; gap: 2px; }
 .copie-ecoles .dot { margin-right: 4px; }
+
+/* ---------- Suivi : examens passés ---------- */
+.ex-suivi { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.ex-l { border: 1px solid var(--line, #e2e8f0); border-left: 5px solid #94a3b8; border-radius: 10px; padding: 8px 10px; background: var(--card, #fff); }
+.ex-l.ok { border-left-color: #16a34a; }
+.ex-l.bad { border-left-color: #dc2626; }
+.ex-l.warn { border-left-color: #f59e0b; }
+.ex-tete { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ex-echec { margin-top: 6px; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; background: #fef2f2; border-radius: 8px; padding: 6px 8px; }
+.ex-echec .badge { margin: 2px 2px 0 0; }
