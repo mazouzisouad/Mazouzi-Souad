@@ -1548,3 +1548,13 @@ select.presence.nonexam { background: #ffedd5; color: #7c2d12; }
 .file-sms { display: flex; flex-direction: column; gap: 8px; }
 .file-sms-qui strong { font-size: 18px; }
 .file-sms-go { min-height: 52px; font-size: 17px; }
+
+/* ---------- Récap : détail jour par jour ---------- */
+.rcp-jours { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.rcp-jour { border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 6px 10px; background: var(--bg2, #f8fafc); }
+.rcp-jour summary { cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rcp-jour summary .d { min-width: 110px; }
+.rcp-jour.chev { border-color: #fbbf24; background: #fffbeb; }
+.rcp-l { padding: 3px 0 3px 12px; cursor: pointer; }
+.rcp-l:hover { text-decoration: underline; }
+.rcp-jour-total { text-align: right; padding: 6px 10px; }

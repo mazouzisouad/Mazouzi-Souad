@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-15 · examens annulés / non examinables : retour dans les listes';
+const APP_VERSION = '2026-12-15 · heures moniteurs : sans double compte + détail jour par jour';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

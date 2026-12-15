@@ -27,14 +27,38 @@ const seanceCompte = (s) => !s.annule && (!s.eleves.length || participants(s).le
 
 function recapMois(mois) {
   const seances = DB.seances.filter((s) => s.date.startsWith(mois)).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
-  const parMon = new Map(DB.moniteurs.map((m) => [m.id, { m, faites: 0, prevues: 0, lecons: [], parAgence: new Map() }]));
+  const parMon = new Map(DB.moniteurs.map((m) => [m.id, { m, faites: 0, prevues: 0, lecons: [], parAgence: new Map(), parJour: new Map() }]));
   const parAg = new Map(DB.agences.map((a) => [a.id, { a, eleves: new Set(), hPlateau: 0, hCirculation: 0, hMoniteur: 0, cout: 0, examens: 0, blancs: 0, evaluations: 0, encaisse: 0 }]));
   const agSans = { a: { id: '', nom: 'Sans auto-école' }, eleves: new Set(), hPlateau: 0, hCirculation: 0, hMoniteur: 0, cout: 0, examens: 0, blancs: 0, evaluations: 0, encaisse: 0 };
   const ag = (id) => parAg.get(id) || agSans;
+  // Temps réel du moniteur : deux leçons au même moment ne comptent qu'une fois
+  // (le temps commun est partagé entre elles). eff = heures comptées pour chaque leçon.
+  const eff = new Map();
+  const groupes = new Map();
+  for (const s of seances) {
+    if (!parMon.has(s.moniteurId) || !seanceCompte(s)) continue;
+    const k = s.moniteurId + '|' + s.date;
+    if (!groupes.has(k)) groupes.set(k, []);
+    groupes.get(k).push(s);
+  }
+  for (const [k, l] of groupes) {
+    const [monId, date] = k.split('|');
+    const pts = [...new Set(l.flatMap((s) => [toMin(s.debut), toMin(s.fin)]))].sort((a, b) => a - b);
+    let chevauche = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const act = l.filter((s) => toMin(s.debut) <= a && toMin(s.fin) >= b);
+      if (act.length > 1) chevauche += (b - a) * (act.length - 1) / 60;
+      act.forEach((s) => eff.set(s.id, (eff.get(s.id) || 0) + (b - a) / 60 / act.length));
+    }
+    const j = { faites: 0, prevues: 0, nb: l.length, chevauche };
+    for (const s of l) j[seancePassee(s) ? 'faites' : 'prevues'] += eff.get(s.id) || 0;
+    parMon.get(monId).parJour.set(date, j);
+  }
   for (const s of seances) {
     const r = parMon.get(s.moniteurId); if (!r) continue;
     if (!seanceCompte(s)) continue;
-    const h = durH(s);
+    const h = eff.get(s.id) || 0;
     if (!seancePassee(s)) { r.prevues += h; continue; }
     r.faites += h;
     r.lecons.push(s);
@@ -66,6 +90,20 @@ function recapMois(mois) {
   return { moniteurs, agences };
 }
 
+// Détail jour par jour (comme un tableau d'heures) : total du jour, puis ses leçons
+function detailJours(r) {
+  const jours = [...r.parJour.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!jours.length) return '<p class="muted">Aucune leçon ce mois-ci.</p>';
+  const lecons = DB.seances.filter((s) => s.moniteurId === r.m.id && seanceCompte(s));
+  return `<div class="rcp-jours">${jours.map(([d, j]) => {
+    const l = lecons.filter((s) => s.date === d).sort((a, b) => a.debut.localeCompare(b.debut));
+    return `<details class="rcp-jour ${j.chevauche > 0.01 ? 'chev' : ''}"><summary><span class="d">${esc(fmtDayHead(d))}</span>
+      <b>${fmtH(j.faites + j.prevues)}</b>${j.prevues > 0.01 ? ` <span class="muted small">(${fmtH(j.prevues)} à venir)</span>` : ''}
+      ${j.chevauche > 0.01 ? `<span class="badge warn" title="Des leçons de ce moniteur se superposent : le temps commun n'est compté qu'une fois">⚠️ ${fmtH(j.chevauche)} en même temps</span>` : ''}</summary>
+      ${l.map((x) => `<div class="small rcp-l" data-action="recapVoirJour" data-date="${x.date}">${x.debut}–${x.fin} · ${TYPES[x.type].short} · ${participants(x).length} élève${participants(x).length > 1 ? 's' : ''} · ${fmtH(durH(x))}</div>`).join('')}
+    </details>`;
+  }).join('')}<div class="rcp-jour-total">Total : <b>${fmtH(r.faites)}</b> faites${r.prevues ? ` + ${fmtH(r.prevues)} à venir` : ''}</div></div>`;
+}
 const nomCourtAg = (a) => String(a?.nom || '').replace(/^\s*(my\s+)?auto[\s-]*[ée]cole\s+|^\s*(familys|french)\s+permis\s+/i, '').trim() || a?.nom || '';
 function animerRecap() {
   $$('.rcp-anneau circle.p').forEach((c) => { c.style.strokeDashoffset = c.dataset.off; });
@@ -106,8 +144,8 @@ function viewRecap() {
       ${parts.length ? `<div class="rcp-repart"><div class="lbl">Ses heures par auto-école</div>
         <div class="rcp-pile">${parts.map(([aid, h]) => `<span style="width:${(h / r.faites) * 100}%;background:${esc(byId('agences', aid)?.couleur || '#94a3b8')}" title="${esc(aid ? byId('agences', aid)?.nom : 'Sans élève')} : ${fmtH(h)}"></span>`).join('')}</div>
         <div class="rcp-leg">${parts.map(([aid, h]) => `<span><i style="background:${esc(byId('agences', aid)?.couleur || '#94a3b8')}"></i>${esc(aid ? nomCourtAg(byId('agences', aid)) : 'Sans élève')} ${fmtH(h)}${r.taux ? ' · ' + eur(h * r.taux) : ''}</span>`).join('')}</div></div>` : ''}
-      <button class="btn small ghost" data-action="recapDetail" data-id="${r.m.id}">${UI_RECAP.ouvert === r.m.id ? '▲ Masquer les leçons' : `▼ Voir ses ${r.lecons.length} leçon${r.lecons.length > 1 ? 's' : ''}`}</button>
-      ${UI_RECAP.ouvert === r.m.id ? `<div class="recap-lecons">${r.lecons.map((x) => `<div class="small"><strong>${fmtDate(x.date)}</strong> ${x.debut}–${x.fin} · ${TYPES[x.type].short} · ${participants(x).length} élève${participants(x).length > 1 ? 's' : ''} · ${fmtH(durH(x))}</div>`).join('') || '<p class="muted">Aucune leçon faite.</p>'}</div>` : ''}
+      <button class="btn small ghost" data-action="recapDetail" data-id="${r.m.id}">${UI_RECAP.ouvert === r.m.id ? '▲ Masquer le détail' : `▼ Détail jour par jour (${r.lecons.length} leçon${r.lecons.length > 1 ? 's' : ''})`}</button>
+      ${UI_RECAP.ouvert === r.m.id ? detailJours(r) : ''}
     </div>`;
   };
 
@@ -146,7 +184,7 @@ function viewRecap() {
 
   <div class="card rcp-carte"><h2>👨‍🏫 Moniteurs</h2>
     ${moniteurs.length ? `<div class="rcp-mons">${moniteurs.map(carteMon).join('')}</div>` : '<p class="muted">Ajoutez vos moniteurs dans Paramètres.</p>'}
-    <p class="small muted">Le moniteur est payé <strong>à l'heure</strong> : durée des leçons × son taux, quel que soit le nombre d'élèves (un plateau de 2 h avec 5 élèves = 2 h). Une leçon compte dès qu'elle est passée et qu'au moins un élève n'était pas excusé. Les accompagnements d'examen comptent pour leur durée.</p>
+    <p class="small muted">Le moniteur est payé <strong>à l'heure</strong> : durée des leçons × son taux, quel que soit le nombre d'élèves (un plateau de 2 h avec 5 élèves = 2 h). Une leçon compte dès qu'elle est passée et qu'au moins un élève n'était pas excusé. Les accompagnements d'examen comptent pour leur durée. Deux leçons du même moniteur au même moment ne comptent qu'une fois.</p>
   </div>
 
   <div class="card rcp-carte"><h2>🏢 Auto-écoles</h2>
@@ -303,6 +341,7 @@ function openExportComptable() {
 const RECAP_ACTIONS = {
   recapMois(d) { const x = parseISO(UI_RECAP.mois + '-01'); x.setMonth(x.getMonth() + Number(d.d)); UI_RECAP.mois = toISODate(x).slice(0, 7); render(); },
   recapMoisChoisi(d, el) { if (el.value) { UI_RECAP.mois = el.value; render(); } },
+  recapVoirJour(d) { UI.date = d.date; UI.mode = 'jour'; go('planning'); },
   recapDetail(d) { UI_RECAP.ouvert = UI_RECAP.ouvert === d.id ? null : d.id; render(); },
   recapPayer(d) {
     const m = byId('moniteurs', d.id); if (!m) return;
