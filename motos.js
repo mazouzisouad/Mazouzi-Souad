@@ -270,6 +270,8 @@ function viewMotos() {
     <div class="card plan-card"><div class="plan-tete"><h2>📍 Où sont les motos ?</h2><span class="small muted" id="plan-aide">Touchez une moto, puis l'endroit où elle va.</span></div><div id="plan-motos">${planMotos()}</div></div>`
     : `<div class="card empty">Aucune moto pour l'instant.${estMoniteur() ? '' : '<br><br><button class="btn primary" data-action="editMoto">+ Ajouter votre première moto</button>'}</div>`}
 
+  ${cardEntretien()}
+
   <div class="grid cols-2" style="margin-top:16px">
     <div class="card">
       <h2>Dépenses d'essence (6 mois)</h2>
@@ -330,6 +332,7 @@ function carteMoto(m) {
         <div><span class="ic">🌱</span><dt>Conso</dt><dd>${conso ? fmtNombre(conso) + ' L/100' : '—'}</dd></div>
       </dl>
     </div>
+    ${blocEntretienMoto(m)}
     <div class="moto-actions">
       <button class="btn primary" data-action="nouveauPlein" data-moto="${m.id}">⛽ Plein</button>
       <button class="btn" data-action="ouEstElle" data-id="${m.id}">📍 Où est-elle ?</button>
@@ -347,7 +350,7 @@ function tuileMoto(m) {
       ${m.photo ? `<img src="${m.photo}" alt="${esc(nomMoto(m))}">` : `<div class="soleil"></div>${decor()}<div class="route"></div>${motoSVG(m.couleur || '#3b82f6')}`}
     </button>
     <button class="tu-info" data-action="ficheMoto" data-id="${m.id}" title="Voir la fiche de ${esc(nomMoto(m))}">
-      <b class="tu-nom">${esc(nomMoto(m))}</b>
+      <b class="tu-nom">${esc(nomMoto(m))}${(() => { const al = alertesEntretien().filter((x) => x.m === m); return al.length ? ` <span class="tu-ent ${al.some((x) => x.e.etat === 'depasse') ? 'bad' : ''}" title="${esc(al.map((x) => x.e.r.lib + ' : ' + x.e.txt).join(' · '))}">🔧</span>` : ''; })()}</b>
       <span class="plaque mini"><span class="plaque-f">F</span><span class="plaque-n">${esc(fmtPlaque(m.plaque))}</span><span class="plaque-d"></span></span>
       <span class="tu-lieu ${aRendre(m) ? 'loin' : ''}">${l.emoji} ${esc(emplacementDe(m).type === 'agence' ? nomCourt(byId('agences', emplacementDe(m).ref)) || l.txt : l.txt)}${aRendre(m) ? ' ↩︎' : ''}</span>
     </button>
