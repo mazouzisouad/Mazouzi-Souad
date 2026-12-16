@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes prières</title>
+<meta name="theme-color" content="#f6d9e4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Prières">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Reem+Kufi:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday and devotional: warm, crafted, quiet
+   IDEA a prayer niche (mihrab) for each salat, and a hand-knotted rug that grows one knot per prayer
+   PICTURE five arches filled with the sky of their hour; the history view is the woven rug itself
+   COLOUR soft pastels: blush and lilac band, powder rose, sage for prayed, apricot for late, mauve for missed
+   TYPE Reem Kufi for titles and times + Figtree for text + Amiri for Arabic
+   LAYOUT laptop: band with title + countdown, five arches in a row, panels below; phone: arches become stacked rows */
+:root{color-scheme:light dark;--bg:light-dark(#fffafc,#1c1620);--ink:light-dark(#4a3550,#f3e8f2);--mute:light-dark(#8f7a93,#bba9be);--line:light-dark(#f0e2ea,#33283a);--card:light-dark(#fbf1f6,#251d2a);--madder:light-dark(#b07cb8,#c99bd0);--b1:light-dark(#fadbe5,#3a2740);--b2:light-dark(#e6dcf7,#2c2645);--b3:light-dark(#d9ecf2,#1f2e38);--bandink:light-dark(#4a3550,#f6ecf6);--bandmute:light-dark(#7f6787,#cbb9cf);--ok:#8cc5a8;--late:#f5bf8e;--miss:#b9a2b8;--rose:#f3a9c4;--empty:light-dark(#f3e7ee,#2e2533);--onp:#3b2a3f;--rugf:light-dark(#f5c9d8,#5b3b5c);--rugi:light-dark(#fff6fa,#2a2030);--rugk:light-dark(#eedde8,#3a2d40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+.band{padding-block:clamp(20px,3vw,36px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.top{padding-top:max(clamp(20px,3vw,36px),env(safe-area-inset-top));background:linear-gradient(120deg,var(--b1),var(--b2) 55%,var(--b3));color:var(--bandink);padding-bottom:0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 24px}
+h1,h2,h3,.kufi{font-family:"Reem Kufi",Figtree,sans-serif;font-weight:700;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;margin:0}
+.dates{color:var(--bandmute);margin-top:4px}
+.cd{text-align:right}
+.cd b{display:block;font-family:"Reem Kufi",sans-serif;font-size:clamp(30px,5vw,46px);line-height:1;color:var(--madder);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cd span{color:var(--bandmute);font-size:15px}
+.tabs{display:flex;gap:4px;margin-top:22px}
+.tabs a{padding:12px 22px;border-radius:20px 20px 0 0;color:var(--bandink);text-decoration:none;font-weight:600;min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabs a:focus-visible{outline:3px solid var(--madder);outline-offset:-3px}
+.view[hidden]{display:none}
+.nav{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.nav h2{flex:1;margin:0;font-size:clamp(22px,3vw,28px);text-align:center;line-height:1.15}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:20px;flex:none}
+.ib:hover{border-color:var(--madder)}
+.arches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1.4vw,18px)}
+.pr{display:grid;gap:10px;align-content:start}
+.arch{position:relative;aspect-ratio:3/4;border-radius:50% 50% 22px 22px/32% 32% 22px 22px;background:linear-gradient(var(--s1),var(--s2));color:var(--tx);padding:18% 10px 14px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;overflow:hidden;box-shadow:inset 0 0 0 5px #ffffff55}
+.arch::before{content:"";position:absolute;inset:9px 9px auto;height:46%;border-radius:50% 50% 0 0/62% 62% 0 0;border:1.5px solid color-mix(in srgb,var(--tx) 35%,transparent);border-bottom:0}
+.arch .ar{font-family:Amiri,serif;font-size:clamp(24px,3vw,34px);line-height:1;margin-bottom:auto;position:relative;margin-top:6%}
+.arch .tm{font-family:"Reem Kufi",sans-serif;font-size:clamp(24px,3.2vw,38px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.arch .fr{font-weight:600;font-size:15px}
+.arch .nt{font-size:13px;opacity:.85;min-height:20px}
+.arch .seal{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;display:none;place-items:center;font-size:15px;font-weight:700;background:var(--sc);color:var(--onp);box-shadow:0 0 0 3px #ffffffaa}
+.pr[data-s] .seal{display:grid}
+.pr.now .arch{box-shadow:inset 0 0 0 5px #ffffff55,0 0 0 3px var(--rose),0 12px 30px -12px #f3a9c4cc}
+.pr.now .nt{font-weight:700;opacity:1}
+.pr.exempt .arch{filter:saturate(.4);opacity:.75}
+.btns{display:grid;gap:5px}
+.btns button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;font-weight:500}
+.btns button:hover{border-color:var(--mute)}
+.btns button[aria-pressed=true][data-v=ok]{background:var(--ok);border-color:var(--ok);color:var(--onp)}
+.btns button[aria-pressed=true][data-v=late]{background:var(--late);border-color:var(--late);color:var(--onp)}
+.btns button[aria-pressed=true][data-v=miss]{background:var(--miss);border-color:var(--miss);color:var(--onp)}
+.exn{display:none;text-align:center;color:var(--rose);font-weight:600;font-size:14px;padding:10px 0}
+.pr.exempt .btns{display:none}.pr.exempt .exn{display:block}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--madder);outline-offset:2px}
+.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:28px;align-items:start}
+.panel{padding:22px;border-radius:26px;background:var(--card);border:1px solid var(--line);display:grid;gap:14px;align-content:start}
+.panel h3{margin:0;font-size:20px}
+.panel p{margin:0;color:var(--mute);font-size:15px}
+.swr{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sw{position:relative;width:58px;height:34px;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .2s}
+.sw[aria-checked=true]{background:var(--rose)}.sw[aria-checked=true]::after{left:28px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:var(--onp)}
+.lab{font-weight:600;display:block;margin-bottom:6px}
+.set{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+.set label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 10px;color:var(--ink);max-width:100%}
+.btn{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--madder);color:#fff;font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;border:1px solid var(--madder);color:var(--ink)}
+.msg{font-size:14px;color:var(--madder);min-height:20px}
+.save{font-size:13px;color:var(--mute);margin-top:10px}
+.inst{margin-top:18px;border-color:var(--rose)}
+/* tapis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-bottom:26px}
+.kpi{padding:14px 18px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.kpi b{display:block;font-family:"Reem Kufi",sans-serif;font-size:clamp(28px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.big{background:var(--ok);border-color:var(--ok);color:var(--onp)}.kpi.big span{color:#3b2a3fcc}
+.rugs{display:grid;gap:22px}
+.rugw{cursor:pointer;border:0;background:none;padding:0;text-align:left;width:100%}
+.rugh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.rugh b{font-family:"Reem Kufi",sans-serif;font-size:20px}
+.rugh span{color:var(--mute);font-size:14px}
+.rug{position:relative;padding:12px;background:var(--rugf);border-radius:10px;margin:0 14px;box-shadow:inset 0 0 0 4px #ffffff99,inset 0 0 0 7px var(--rugf),inset 0 0 0 8px #e6dcf7}
+.rug::before,.rug::after{content:"";position:absolute;top:6px;bottom:6px;width:12px;background:repeating-linear-gradient(var(--rugf) 0 2px,transparent 2px 5px)}
+.rug::before{left:-12px}.rug::after{right:-12px}
+.rugw.sel .rug{outline:3px solid var(--ink);outline-offset:4px}
+.knots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(5,auto);gap:2px;background:var(--rugi);padding:6px;border-radius:6px}
+.knots i{display:block;aspect-ratio:1;border-radius:3px;background:var(--rugk)}
+.knots i.ok{background:var(--ok)}.knots i.late{background:var(--late)}.knots i.ex{background:var(--rose)}
+.knots i.miss{background:var(--miss)}.knots i.fu{background:var(--rugk);opacity:.45}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:14px 0 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.tapis{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+.perp{display:grid;gap:10px;margin-bottom:24px}
+.perp div{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.perp .tr{height:12px;border-radius:6px;background:var(--empty);overflow:hidden;display:flex}
+.perp .tr i{height:100%}
+.perp em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.jour h3{margin:0 0 8px;font-size:20px}
+.log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.log li{border-bottom:1px solid var(--line)}
+.log button{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 12px;align-items:center;width:100%;padding:10px 4px;background:none;border:0;cursor:pointer;text-align:left}
+.log button:hover{background:var(--card)}
+.log .dt{font-weight:600;font-size:15px}
+.log .dt small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.log .ps{display:flex;flex-wrap:wrap;gap:4px}
+.log .ps span{font-size:13px;padding:2px 8px;border-radius:999px;background:var(--empty);color:var(--mute);white-space:nowrap}
+.log .ps span.ok{background:var(--ok);color:var(--onp)}.log .ps span.late{background:var(--late);color:var(--onp)}.log .ps span.miss{background:var(--miss);color:var(--onp)}.log .ps span.ex{background:var(--rose);color:var(--onp)}.log .ps span.f{background:none;border:1px solid var(--late);color:var(--ink)}
+.empty{color:var(--mute);padding:16px 0}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:860px){.panels,.tapis{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+ .cd{text-align:left}
+ .arches{grid-template-columns:minmax(0,1fr);gap:10px}
+ .pr{grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px}
+ .arch{aspect-ratio:auto;height:132px;padding:30px 6px 10px}
+ .arch .ar{font-size:22px;margin-top:0}.arch .tm{font-size:24px}.arch .fr{font-size:14px}.arch .nt{display:none}
+ .arch::before{inset:6px 6px auto}
+ .arch .seal{top:8px;right:8px;width:22px;height:22px;font-size:12px}
+ .btns{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .btns button{font-size:13px;padding:0 4px}
+ .pr .nt2{display:block}
+ .rug{margin:0 10px;padding:8px}.knots{gap:1px;padding:4px}
+ .log button{grid-template-columns:minmax(0,1fr)}
+}
+.nt2{display:none;grid-column:2;font-size:13px;color:var(--mute);margin-top:-6px}
+@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="head">
+      <div><h1>Mes prières</h1><div class="dates" id="dates">Paris</div></div>
+      <div class="cd" id="cd"><span>Prochaine prière</span><b>--</b></div>
+    </div>
+    <nav class="tabs" aria-label="Vues">
+      <a href="#jour" id="tJour">Ma journée</a>
+      <a href="#tapis" id="tTapis">Mon tapis</a>
+    </nav>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section class="view" id="vJour" aria-labelledby="dayTitle">
+      <div class="nav">
+        <button class="ib" id="prevD" aria-label="Jour précédent">‹</button>
+        <h2 id="dayTitle">Aujourd'hui</h2>
+        <button class="ib" id="nextD" aria-label="Jour suivant">›</button>
+      </div>
+      <div class="arches" id="arches"></div>
+      <div class="save" id="save"></div>
+      <div class="panel inst" id="install" hidden><h3>Installer l'appli</h3><p>Dans Safari, appuie sur le bouton Partager <b>⬆︎</b>, puis sur <b>« Sur l'écran d'accueil »</b>. L'appli « Prières » apparaît avec son icône, et marche même sans internet.</p></div>
+      <div class="panels">
+        <div class="panel">
+          <div class="swr">
+            <div><span class="lab" id="rl">J'ai mes règles ce jour-là</span><p>Les prières sont dispensées et ne se rattrapent pas.</p></div>
+            <button class="sw" id="regles" role="switch" aria-checked="false" aria-labelledby="rl"></button>
+          </div>
+          <div><span class="lab">Jeûne</span><div class="chips" id="fast"></div><p id="fastHint" style="margin-top:6px"></p></div>
+        </div>
+        <div class="panel">
+          <h3>Rappels à l'heure de la prière</h3>
+          <p>Ajoute les horaires à ton calendrier : chaque prière devient un rendez-vous avec une alarme, et ton iPhone sonne à l'heure, même verrouillé.</p>
+          <div class="set">
+            <label for="icsLen">Période<select id="icsLen"><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option></select></label>
+            <label for="icsBefore">Alarme<select id="icsBefore"><option value="0">À l'heure exacte</option><option value="5">5 min avant</option><option value="10">10 min avant</option><option value="15">15 min avant</option></select></label>
+            <button class="btn" id="icsBtn">Ajouter à mon calendrier</button>
+          </div>
+          <div class="msg" id="remMsg" role="status"></div>
+          <div class="set">
+            <label for="method">Méthode de calcul<select id="method"><option value="12,12">France, UOIF (12° / 12°)</option><option value="15,15">France 15°</option><option value="18,17">Ligue islamique mondiale (18° / 17°)</option></select></label>
+            <label for="asr">Asr<select id="asr"><option value="1">Standard (chafiite, malikite, hanbalite)</option><option value="2">Hanafite</option></select></label>
+          </div>
+          <details><summary class="lab" style="cursor:pointer">Sauvegarde</summary>
+            <p style="margin:6px 0 10px">Tes coches restent sur ce téléphone. Garde une sauvegarde pour les retrouver si tu changes de téléphone.</p>
+            <div class="set"><button class="btn alt" id="expBtn">Copier ma sauvegarde</button><button class="btn alt" id="impBtn">Restaurer</button></div>
+            <textarea id="bak" rows="3" style="width:100%;margin-top:10px;font:13px monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px" placeholder="Colle ici une sauvegarde puis appuie sur Restaurer"></textarea>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="vTapis" aria-labelledby="tapTitle" hidden>
+      <h2 id="tapTitle" style="font-size:clamp(24px,3.4vw,32px);margin:0 0 6px">Toutes mes prières faites</h2>
+      <p style="margin:0 0 20px;color:var(--mute)">Chaque prière accomplie ajoute un nœud à ton tapis : une colonne par jour, de Fajr en haut à Isha en bas.</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="tapis">
+        <div>
+          <div class="rugs" id="rugs"></div>
+          <div class="legend"><span style="--c:var(--ok)">À l'heure</span><span style="--c:var(--late)">En retard</span><span style="--c:var(--miss)">Manquée</span><span style="--c:var(--rose)">Règles</span><span style="--c:var(--rugk)">Pas cochée</span></div>
+        </div>
+        <div class="jour">
+          <h3>Par prière</h3>
+          <div class="perp" id="perp"></div>
+          <h3 id="logTitle">Journal</h3>
+          <ul class="log" id="log"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="band foot"><div class="wrap">Horaires calculés pour Paris (48,86° N, 2,35° E), heure de Paris, été comme hiver. Ils peuvent différer de quelques minutes de ceux de ta mosquée : choisis la méthode qui s'en approche le plus.</div></footer>
+
+<script>
+{
+const TZ='Europe/Paris',LAT=48.8566,LNG=2.3522;
+const P=[{k:'fajr',fr:'Fajr',ar:'الفجر',s1:'#cfc3f2',s2:'#ffdcd2',tx:'#3b2a3f'},{k:'dhuhr',fr:'Dhuhr',ar:'الظهر',s1:'#bfe1f3',s2:'#eef8fc',tx:'#2c3a4a'},{k:'asr',fr:'Asr',ar:'العصر',s1:'#f9dfa4',s2:'#fff6dc',tx:'#4a3a22'},{k:'maghrib',fr:'Maghrib',ar:'المغرب',s1:'#f6b5b5',s2:'#ffe2cf',tx:'#4a2a33'},{k:'isha',fr:'Isha',ar:'العشاء',s1:'#a99fde',s2:'#d8d1f4',tx:'#2e2650'}];
+const ST=[['ok',"À l'heure"],['late','En retard'],['miss','Manquée']];
+const SEAL={ok:'✓',late:'~',miss:'×'};
+const FAST=[['','Pas de jeûne'],['fast','Jeûné'],['qada','Rattrapage fait'],['owed','À rattraper']];
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI,pad=n=>String(n).padStart(2,'0');
+const ymd=(y,m,d)=>y+'-'+pad(m)+'-'+pad(d);
+const parisParts=dt=>{const o={};for(const p of new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(dt))o[p.type]=p.value;return{y:+o.year,m:+o.month,d:+o.day}};
+const hhmm=dt=>new Intl.DateTimeFormat('fr-FR',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}).format(dt);
+const $=id=>document.getElementById(id);
+
+/* horaires */
+function jdOf(y,m,d){if(m<=2){y--;m+=12}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5}
+function sunPos(jd){const D=jd-2451545,g=(357.529+0.98560028*D)%360,q=(280.459+0.98564736*D)%360,L=(q+1.915*Math.sin(rad(g))+0.02*Math.sin(rad(2*g)))%360,e=23.439-0.00000036*D;let RA=deg(Math.atan2(Math.cos(rad(e))*Math.sin(rad(L)),Math.cos(rad(L))))/15;RA=((RA%24)+24)%24;let eqt=q/15-RA;eqt-=24*Math.round(eqt/24);return{decl:deg(Math.asin(Math.sin(rad(e))*Math.sin(rad(L)))),eqt}}
+function times(y,m,d,cfg){
+  const s=sunPos(jdOf(y,m,d)+0.5),noon=12-s.eqt-LNG/15;
+  const ha=a=>deg(Math.acos((-Math.sin(rad(a))-Math.sin(rad(s.decl))*Math.sin(rad(LAT)))/(Math.cos(rad(s.decl))*Math.cos(rad(LAT)))))/15;
+  const rise=noon-ha(.833),set=noon+ha(.833),night=24-(set-rise);
+  const safe=(v,ang,base,dir)=>base+dir*(isNaN(v)?night*ang/60:Math.min(Math.abs(v-base),night*ang/60));
+  const [fa,ia]=cfg.method.split(',').map(Number);
+  const asrA=deg(Math.atan(1/(cfg.asr+Math.tan(rad(Math.abs(LAT-s.decl))))));
+  const base=Date.UTC(y,m-1,d),D=h=>new Date(base+h*3600e3);
+  return{fajr:D(safe(noon-ha(fa),fa,rise,-1)),sunrise:D(rise),dhuhr:D(noon+1/60),asr:D(noon+ha(-asrA)),maghrib:D(set+1/60),isha:D(safe(noon+ha(ia),ia,set,1))};
+}
+
+/* état */
+const now0=parisParts(new Date());
+let todayKey=ymd(now0.y,now0.m,now0.d);
+let sel={y:now0.y,m:now0.m,d:now0.d};
+let cfg={method:'12,12',asr:1};
+let months={};
+let rugSel=now0.y+'-'+pad(now0.m);
+
+const LS='prieres-v1';
+try{const l=JSON.parse(localStorage.getItem(LS)||'{}');if(l.months)months=l.months;if(l.cfg)cfg=Object.assign(cfg,l.cfg)}catch(e){}
+const lsPut=()=>{try{localStorage.setItem(LS,JSON.stringify({months,cfg}))}catch(e){}};
+const mKey=(y,m)=>y+'-'+pad(m);
+const dayRec=(y,m,d,make)=>{const mk=mKey(y,m);if(!months[mk]){if(!make)return null;months[mk]={days:{}}}const ds=months[mk].days||(months[mk].days={});if(!ds[pad(d)]){if(!make)return null;ds[pad(d)]={p:{},r:false,j:''}}return ds[pad(d)]};
+const fmtDay=(y,m,d,o)=>new Intl.DateTimeFormat('fr-FR',Object.assign({timeZone:'UTC'},o)).format(new Date(Date.UTC(y,m-1,d,12)));
+const hijri=(y,m,d)=>{try{return new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(Date.UTC(y,m-1,d,12)))}catch(e){return''}};
+const hijriMonth=(y,m,d)=>{try{return +new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{timeZone:'UTC',month:'numeric'}).format(new Date(Date.UTC(y,m-1,d,12)))}catch(e){return 0}};
+const cap=s=>s.replace(/^./,c=>c.toUpperCase());
+
+function nextPrayer(){const n=new Date(),T=times(now0.y,now0.m,now0.d,cfg);for(const p of P)if(T[p.k]>n)return{fr:p.fr,t:T[p.k]};const q=parisParts(new Date(Date.now()+864e5));return{fr:'Fajr',t:times(q.y,q.m,q.d,cfg).fajr,tomorrow:true}}
+function currentKey(){const n=new Date(),T=times(now0.y,now0.m,now0.d,cfg);let c=null;for(const p of P)if(T[p.k]<=n)c=p.k;return c}
+
+function renderHead(){
+  $('dates').textContent=cap(fmtDay(now0.y,now0.m,now0.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' · '+hijri(now0.y,now0.m,now0.d);
+  const np=nextPrayer(),mins=Math.max(0,Math.round((np.t-new Date())/60e3)),h=Math.floor(mins/60),mi=mins%60;
+  $('cd').innerHTML=`<span>${np.fr}${np.tomorrow?' demain':''} à ${hhmm(np.t)}, dans</span><b>${h?h+' h '+pad(mi):mi+' min'}</b>`;
+}
+
+function renderDay(){
+  const {y,m,d}=sel,k=ymd(y,m,d),T=times(y,m,d,cfg),rec=dayRec(y,m,d)||{p:{},r:false,j:''};
+  const isToday=k===todayKey,future=k>todayKey,cur=isToday?currentKey():null,n=new Date();
+  $('dayTitle').textContent=(isToday?"Aujourd'hui, ":'')+fmtDay(y,m,d,{weekday:'long',day:'numeric',month:'long'});
+  $('arches').innerHTML=P.map(p=>{const v=rec.p[p.k]||'',up=future||(isToday&&T[p.k]>n);
+    const note=cur===p.k?'en ce moment':up?'à venir':p.k==='fajr'?'lever '+hhmm(T.sunrise):'';
+    return `<div class="pr${rec.r?' exempt':''}${cur===p.k?' now':''}" ${v&&!rec.r?'data-s="'+v+'"':''}>
+      <div class="arch" style="--s1:${p.s1};--s2:${p.s2};--tx:${p.tx};--sc:var(--${v||'ok'})"><span class="seal" aria-hidden="true">${SEAL[v]||''}</span><span class="ar" lang="ar">${p.ar}</span><span class="tm">${hhmm(T[p.k])}</span><span class="fr">${p.fr}</span><span class="nt">${note}</span></div>
+      <div class="btns" role="group" aria-label="${p.fr}">${ST.map(([sv,sl])=>`<button data-p="${p.k}" data-v="${sv}" aria-pressed="${v===sv}">${sl}</button>`).join('')}</div>
+      <div class="exn">Dispensée</div>${note?`<div class="nt2">${note}</div>`:''}</div>`}).join('');
+  $('regles').setAttribute('aria-checked',rec.r?'true':'false');
+  $('fast').innerHTML=FAST.map(([fv,fl])=>`<button data-j="${fv}" aria-pressed="${rec.j===fv}">${fl}</button>`).join('');
+  const ram=hijriMonth(y,m,d)===9;
+  $('fastHint').textContent=ram?(rec.r?'Ramadan et règles : ce jour est à rattraper.':'Nous sommes en Ramadan.'):"Jeûne surérogatoire, rattrapage d'un jour de Ramadan ou jour à rattraper.";
+}
+
+/* vue tapis */
+function allDays(){const out=[];for(const mk of Object.keys(months).sort()){if(!/^\d{4}-\d{2}$/.test(mk))continue;const ds=months[mk].days||{};for(const dd of Object.keys(ds).sort()){const k=mk+'-'+dd;if(k<=todayKey)out.push([k,ds[dd]])}}return out}
+const dayDone=r=>r&&(r.r||P.every(p=>r.p[p.k]==='ok'||r.p[p.k]==='late'));
+function streaks(){
+  let cur=0,best=0,run=0;const get=k=>{const[y,m,d]=k.split('-');return dayRec(+y,+m,+d)};
+  let t=new Date(Date.UTC(now0.y,now0.m-1,now0.d));
+  if(!dayDone(get(todayKey)))t=new Date(t.getTime()-864e5);
+  for(;;){const k=t.toISOString().slice(0,10);if(!dayDone(get(k)))break;cur++;t=new Date(t.getTime()-864e5)}
+  const days=allDays();let prev=null;
+  for(const[k,r]of days){if(dayDone(r)){const pk=prev&&new Date(Date.parse(prev)+864e5).toISOString().slice(0,10);run=pk===k?run+1:1;prev=k;best=Math.max(best,run)}else{run=0;prev=null}}
+  return{cur,best:Math.max(best,cur)};
+}
+function renderTapis(){
+  const days=allDays();const c={ok:0,late:0,miss:0,ex:0,f:0};const per={};P.forEach(p=>per[p.k]={ok:0,late:0,miss:0,n:0});
+  for(const[,r]of days){if(r.j==='fast'||r.j==='qada')c.f++;for(const p of P){if(r.r){c.ex++;continue}const v=r.p[p.k];per[p.k].n++;if(v){c[v]++;per[p.k][v]++}}}
+  const done=c.ok+c.late,s=streaks();
+  $('kpis').innerHTML=[[done,'prières faites',1],[done?Math.round(c.ok/done*100)+' %':'–',"faites à l'heure"],[s.cur+' j','série en cours (5 sur 5)'],[s.best+' j','meilleure série'],[c.miss,'manquées, à rattraper'],[c.f,'jours jeûnés']].map(([a,b,big])=>`<div class="kpi${big?' big':''}"><b>${a}</b><span>${b}</span></div>`).join('');
+  const mks=new Set(Object.keys(months).filter(x=>/^\d{4}-\d{2}$/.test(x)));mks.add(mKey(now0.y,now0.m));
+  const list=[...mks].sort().reverse();
+  $('rugs').innerHTML=list.map(mk=>{const[y,m]=mk.split('-').map(Number),nd=new Date(Date.UTC(y,m,0)).getUTCDate();let kn='',dn=0;
+    for(let d=1;d<=nd;d++){const r=dayRec(y,m,d),k=ymd(y,m,d),fu=k>todayKey;for(const p of P){let cl=fu?'fu':r&&r.r?'ex':(r&&r.p[p.k])||'';if(cl==='ok'||cl==='late')dn++;kn+=`<i class="${cl}"></i>`}}
+    return `<button class="rugw${mk===rugSel?' sel':''}" data-mk="${mk}" aria-label="Voir le journal de ${fmtDay(y,m,1,{month:'long',year:'numeric'})}"><div class="rugh"><b>${cap(fmtDay(y,m,1,{month:'long',year:'numeric'}))}</b><span>${dn} prière${dn>1?'s':''} faite${dn>1?'s':''}</span></div><div class="rug"><div class="knots" style="--n:${nd}">${kn}</div></div></button>`}).join('');
+  $('perp').innerHTML=P.map(p=>{const q=per[p.k],t=Math.max(1,q.n),d=q.ok+q.late;return `<div><span>${p.fr}</span><span class="tr"><i style="width:${q.ok/t*100}%;background:var(--ok)"></i><i style="width:${q.late/t*100}%;background:var(--late)"></i><i style="width:${q.miss/t*100}%;background:var(--miss)"></i></span><em>${d} / ${q.n}</em></div>`}).join('');
+  const[ry,rm]=rugSel.split('-').map(Number);
+  $('logTitle').textContent='Journal de '+fmtDay(ry,rm,1,{month:'long',year:'numeric'});
+  const ds=(months[rugSel]&&months[rugSel].days)||{};
+  const keys=Object.keys(ds).filter(dd=>rugSel+'-'+dd<=todayKey).sort().reverse();
+  $('log').innerHTML=keys.length?keys.map(dd=>{const r=ds[dd],d=+dd;
+    const chips=P.map(p=>{const v=r.r?'ex':r.p[p.k]||'';return `<span class="${v}">${p.fr}${v==='late'?' (retard)':v==='miss'?' (manquée)':''}</span>`}).join('')+(r.j?`<span class="f">${FAST.find(f=>f[0]===r.j)[1]}</span>`:'');
+    return `<li><button data-day="${d}"><span class="dt">${cap(fmtDay(ry,rm,d,{weekday:'long',day:'numeric'}))}<small>${r.r?'Règles':dayDone(r)?'5 sur 5':P.filter(p=>r.p[p.k]==='ok'||r.p[p.k]==='late').length+' sur 5'}</small></span><span class="ps">${chips}</span></button></li>`}).join(''):'<li class="empty">Rien de coché ce mois-ci pour l\'instant.</li>';
+}
+
+/* routage */
+function route(){const t=location.hash==='#tapis'?'tapis':'jour';$('vJour').hidden=t!=='jour';$('vTapis').hidden=t!=='tapis';$('tJour').setAttribute('aria-current',t==='jour'?'page':'false');$('tTapis').setAttribute('aria-current',t==='tapis'?'page':'false');if(t==='tapis')renderTapis()}
+window.addEventListener('hashchange',route);
+function renderAll(){renderHead();renderDay();if(!$('vTapis').hidden)renderTapis()}
+
+/* sauvegarde */
+const status=t=>{$('save').textContent=t};
+function persist(){lsPut();status('Enregistré sur ce téléphone.')}
+function persistCfg(){lsPut()}
+const changed=()=>{renderDay();if(!$('vTapis').hidden)renderTapis();persist(mKey(sel.y,sel.m))};
+
+$('arches').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true);r.p[b.dataset.p]=r.p[b.dataset.p]===b.dataset.v?'':b.dataset.v;changed()});
+$('regles').addEventListener('click',()=>{const r=dayRec(sel.y,sel.m,sel.d,true);r.r=!r.r;if(r.r&&hijriMonth(sel.y,sel.m,sel.d)===9&&!r.j)r.j='owed';changed()});
+$('fast').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true);r.j=b.dataset.j;changed()});
+const shift=n=>{const t=new Date(Date.UTC(sel.y,sel.m-1,sel.d+n));sel={y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()};renderDay()};
+$('prevD').onclick=()=>shift(-1);$('nextD').onclick=()=>shift(1);
+$('rugs').addEventListener('click',e=>{const b=e.target.closest('.rugw');if(!b)return;rugSel=b.dataset.mk;renderTapis()});
+$('log').addEventListener('click',e=>{const b=e.target.closest('button[data-day]');if(!b)return;const[y,m]=rugSel.split('-').map(Number);sel={y,m,d:+b.dataset.day};location.hash='#jour';renderDay();scrollTo(0,0)});
+$('method').onchange=e=>{cfg.method=e.target.value;renderAll();persistCfg()};
+$('asr').onchange=e=>{cfg.asr=+e.target.value;renderAll();persistCfg()};
+$('method').value=cfg.method;$('asr').value=String(cfg.asr);
+
+/* calendrier .ics */
+const APPURL=location.href.split('#')[0];
+const icsT=dt=>new Date(Math.floor(dt.getTime()/60e3)*60e3).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function buildIcs(nm,before){
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mes prieres//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Prières (Paris)','X-WR-TIMEZONE:Europe/Paris'],st=icsT(new Date());
+  const start=new Date(Date.UTC(now0.y,now0.m-1,now0.d)),end=new Date(Date.UTC(now0.y,now0.m-1+nm,now0.d));
+  for(let t=start;t<end;t=new Date(t.getTime()+864e5)){const y=t.getUTCFullYear(),m=t.getUTCMonth()+1,d=t.getUTCDate(),T=times(y,m,d,cfg);
+    for(const p of P)L.push('BEGIN:VEVENT','UID:'+ymd(y,m,d)+'-'+p.k+'@mes-prieres','DTSTAMP:'+st,'DTSTART:'+icsT(T[p.k]),'DURATION:PT15M','SUMMARY:'+p.fr+' '+p.ar,'DESCRIPTION:Coche ta prière : '+APPURL,'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+p.fr+(before?' dans '+before+' min':" : c'est l'heure"),'TRIGGER:'+(before?'-PT'+before+'M':'PT0M'),'END:VALARM','END:VEVENT')}
+  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
+}
+const remMsg=t=>{$('remMsg').textContent=t};
+$('expBtn').onclick=async()=>{const txt=JSON.stringify({months,cfg});$('bak').value=txt;try{await navigator.clipboard.writeText(txt);remMsg('Sauvegarde copiée : colle-la dans tes notes ou envoie-la-toi par e-mail.')}catch(e){$('bak').select();remMsg('Sauvegarde affichée ci-dessous : copie-la.')}};
+$('impBtn').onclick=()=>{try{const o=JSON.parse($('bak').value);if(!o||typeof o.months!=='object')throw 0;months=o.months;if(o.cfg)cfg=Object.assign(cfg,o.cfg);lsPut();renderAll();remMsg('Sauvegarde restaurée.')}catch(e){remMsg("Ce texte n'est pas une sauvegarde valide.")}};
+$('icsBtn').onclick=()=>{
+  const data=buildIcs(+$('icsLen').value,+$('icsBefore').value);
+  try{const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='prieres-paris.ics';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    remMsg("Choisis « Ajouter tout » (ou ouvre le fichier puis « Ajouter tout ») pour mettre les prières dans ton calendrier.");
+  }catch(e){remMsg("Impossible de créer le calendrier sur cet appareil.")}
+};
+
+setInterval(()=>{const p=parisParts(new Date()),k=ymd(p.y,p.m,p.d);if(k!==todayKey){Object.assign(now0,p);todayKey=k}renderHead();if(ymd(sel.y,sel.m,sel.d)===todayKey&&!document.activeElement.closest('.btns'))renderDay()},30000);
+route();renderAll();
+
+status('Enregistré sur ce téléphone.');
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(!standalone&&/iPhone|iPad/.test(navigator.userAgent))$('install').hidden=false;
+}
+</script>
+</body>
+</html>
