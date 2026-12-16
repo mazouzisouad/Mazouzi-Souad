@@ -162,6 +162,12 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
     doc.text(f.t(`Bonjour ${e.prenom} !`), M, 50);
     f.reg(); doc.setFontSize(9); doc.setTextColor(...GRIS);
     doc.text(f.t(`Voici vos prochains rendez-vous moto${e.formation ? '  ·  ' + e.formation : ''}`), M, 56);
+    // lien cliquable « Ajouter à mon agenda »
+    const lienAg = seances.length ? lienAgenda(eleveId, seances) : '';
+    if (lienAg) {
+      const wl = pastille(doc, f, W - M, 49.5, '+ Ajouter à mon agenda', pl.accent, surAccent(), { taille: 7.5, droite: true });
+      doc.link(W - M - wl, 44.5, wl, 7, { url: lienAg });
+    }
 
     // Tickets
     let y = 62;
@@ -594,6 +600,12 @@ function buildCarteRdvPdfClassique(eleveId, seances) {
       doc.text(pdfText(moniteurNom(byId('moniteurs', s.moniteurId))), M + 96, y);
       doc.setDrawColor(226, 232, 240); doc.line(M, y + 2, W - M, y + 2);
       y += 6.6;
+    }
+    const lienAgC = seances.length ? lienAgenda(eleveId, seances) : '';
+    if (lienAgC && pg === 0) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(234, 88, 12);
+      doc.textWithLink(pdfText('> Ajouter ces rendez-vous à mon agenda (cliquez ici)'), M, y + 2, { url: lienAgC });
+      doc.setFont('helvetica', 'normal');
     }
     doc.setFontSize(6.5); doc.setTextColor(100, 116, 139);
     const cond = doc.splitTextToSize(pdfText(DB.settings.conditionsRdv || ''), W - 2 * M);

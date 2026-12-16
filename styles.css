@@ -1626,3 +1626,58 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 @keyframes ent-clign { 50% { opacity: .35; } }
 .mj-km { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px; border-radius: 12px; background: #f1f5f9; }
 .mj-km > span { font-weight: 700; width: 100%; }
+
+/* ---------- Recherche rapide (barre du haut) ---------- */
+.rg { position: relative; margin-left: auto; }
+.rg[hidden] { display: none; }
+.rg input { width: 260px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: #fff; border-radius: 10px; padding: 7px 12px; font-size: 14px; }
+.rg input::placeholder { color: #cbd5e1; }
+.rg input:focus { background: #fff; color: var(--ink); outline: none; }
+.rg-loupe { display: none; background: transparent; border: 0; color: #fff; font-size: 18px; padding: 6px; cursor: pointer; }
+.rg-res { position: absolute; right: 0; top: calc(100% + 6px); width: min(440px, 92vw); max-height: 70vh; overflow: auto; background: #fff; color: var(--ink); border-radius: 12px; box-shadow: 0 12px 40px rgba(15,23,42,.25); padding: 6px; z-index: 60; }
+.rg-l { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 8px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.rg-l.on, .rg-l:hover { background: #fff7ed; }
+.rg-ico { font-size: 20px; }
+.rg-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rg-t small { color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-p { font-size: 11px; background: #f1f5f9; border-radius: 6px; padding: 2px 6px; }
+.rg-vide { padding: 12px; color: #64748b; text-align: center; }
+@media (max-width: 1100px) { .rg input { width: 170px; } }
+@media (max-width: 640px) {
+  .rg { position: absolute; right: 110px; top: 4px; margin: 0; }
+  .rg-loupe { display: block; }
+  .rg input { display: none; }
+  body.rg-ouverte .rg { position: fixed; left: 8px; right: 8px; top: 6px; z-index: 70; }
+  body.rg-ouverte .rg input { display: block; width: 100%; background: #fff; color: var(--ink); font-size: 16px; }
+  body.rg-ouverte .rg-loupe { display: none; }
+  .rg-res { width: 100%; }
+}
+
+/* ---------- Le point de la semaine ---------- */
+.rcp-vue { margin-left: 8px; }
+.sem-titre { font-weight: 600; padding: 0 8px; white-space: nowrap; }
+.sem-grille { margin-top: 16px; }
+.sem-bar { display: grid; grid-template-columns: 130px 1fr 54px; gap: 8px; align-items: center; margin: 8px 0; }
+.sem-nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sem-piste { display: flex; height: 16px; background: #f1f5f9; border-radius: 8px; overflow: hidden; }
+.sem-piste b { background: var(--c); }
+.sem-piste i { background: repeating-linear-gradient(45deg, var(--c) 0 4px, transparent 4px 8px); opacity: .55; }
+.sem-h { text-align: right; font-weight: 700; }
+.sem-ex { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line, #e2e8f0); }
+.sem-ex:first-of-type { border-top: 0; }
+.sem-ex-d { width: 76px; flex: none; display: flex; flex-direction: column; }
+.sem-ex-d span { color: #64748b; font-size: 13px; }
+.sem-ex-el { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 14px; }
+.sem-liste { display: flex; flex-direction: column; }
+.sem-l { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line, #e2e8f0); }
+.sem-l:first-child { border-top: 0; }
+.sem-act { display: flex; gap: 4px; }
+
+/* ---------- Félicitations / avis ---------- */
+.feli-ban { font-size: 54px; text-align: center; animation: feli-saut 1s ease-in-out 2; }
+@keyframes feli-saut { 50% { transform: translateY(-10px) rotate(-6deg); } }
+.feli-l { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 6px; }
+.feli-l.fait { background: #f0fdf4; border-color: #bbf7d0; }
+.feli-nom { display: flex; flex-direction: column; }
+.feli-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.feli-apercu { background: #f8fafc; border-radius: 8px; padding: 8px; margin-top: 6px; }

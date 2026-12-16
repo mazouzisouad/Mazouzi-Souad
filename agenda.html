@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Mes rendez-vous moto</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --fond: #f1f5f9; --carte: #fff; --encre: #0f172a; --gris: #64748b; --accent: #f97316; --bord: #e2e8f0; }
+    @media (prefers-color-scheme: dark) { :root { --fond: #0f172a; --carte: #1e293b; --encre: #f1f5f9; --gris: #94a3b8; --bord: #334155; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--encre); }
+    main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+    h1 { font-size: 22px; margin: 6px 0 2px; }
+    .ecole { color: var(--gris); margin: 0 0 18px; }
+    .gros { display: block; width: 100%; padding: 16px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; }
+    .aide { color: var(--gris); font-size: 13px; text-align: center; margin: 8px 0 22px; }
+    .rdv { display: flex; gap: 12px; align-items: center; background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+    .date { flex: none; width: 58px; text-align: center; background: var(--accent); color: #fff; border-radius: 10px; padding: 6px 0; line-height: 1.1; }
+    .date small { display: block; font-size: 11px; text-transform: uppercase; }
+    .date b { font-size: 22px; }
+    .info { flex: 1; min-width: 0; }
+    .info b { display: block; }
+    .info span { color: var(--gris); font-size: 13px; }
+    .g { flex: none; font-size: 12px; color: var(--accent); text-decoration: none; font-weight: 600; text-align: center; }
+    .erreur { background: var(--carte); border-radius: 14px; padding: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+'use strict';
+// Le lien contient les rendez-vous : #<données> (rien n'est envoyé à un serveur)
+function lire() {
+  try {
+    let b = location.hash.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    const bin = atob(b);
+    const octets = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(octets));
+  } catch (e) { return null; }
+}
+const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const icsEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+const jour = (d) => new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
+const d = lire();
+const m = document.getElementById('m');
+if (!d || !Array.isArray(d.v) || !d.v.length) {
+  m.innerHTML = '<div class="erreur">Ce lien ne contient pas de rendez-vous. Demandez une nouvelle carte de rendez-vous à votre auto-école.</div>';
+} else {
+  const titre = (r) => (r[3] || 'Leçon moto') + ' – ' + (d.e || 'Moto');
+  const ics = () => {
+    const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Go Moto//Carte RDV//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    d.v.forEach((r, i) => {
+      L.push('BEGIN:VEVENT', `UID:${r[0]}${r[1]}-${i}-${(d.e || '').replace(/\W/g, '')}@gomoto`, `DTSTAMP:${now}`,
+        `DTSTART;TZID=Europe/Paris:${r[0]}T${r[1]}00`, `DTEND;TZID=Europe/Paris:${r[0]}T${r[2]}00`,
+        `SUMMARY:${icsEsc(titre(r))}`);
+      if (r[4] || d.a) L.push(`LOCATION:${icsEsc(r[4] || d.a)}`);
+      if (r[5]) L.push(`DESCRIPTION:${icsEsc(r[5])}`);
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Rendez-vous moto', 'TRIGGER:-PT2H', 'END:VALARM', 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.join('\r\n');
+  };
+  const google = (r) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+    action: 'TEMPLATE', text: titre(r), dates: `${r[0]}T${r[1]}00/${r[0]}T${r[2]}00`, ctz: 'Europe/Paris', location: r[4] || d.a || '', details: r[5] || '',
+  });
+  m.innerHTML = `
+    <h1>🏍️ Mes rendez-vous moto</h1>
+    <p class="ecole">${esc(d.e)}${d.t ? ' · ' + esc(d.t) : ''}</p>
+    <a class="gros" id="ajout" href="#">📅 Ajouter à mon agenda</a>
+    <p class="aide">iPhone, Android ou Outlook : tous les rendez-vous d'un coup, avec un rappel 2 h avant.</p>
+    ${d.v.map((r) => { const j = jour(r[0]); return `<div class="rdv">
+      <div class="date"><small>${j.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</small><b>${j.getDate()}</b><small>${j.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</small></div>
+      <div class="info"><b>${esc(r[3] || 'Leçon moto')}</b><span>${r[1].slice(0, 2)}h${r[1].slice(2)} – ${r[2].slice(0, 2)}h${r[2].slice(2)}${r[4] ? ' · ' + esc(r[4]) : ''}</span>${r[5] ? `<span><br>${esc(r[5])}</span>` : ''}</div>
+      <a class="g" href="${google(r)}" target="_blank" rel="noopener">＋ Google<br>Agenda</a></div>`; }).join('')}`;
+  document.getElementById('ajout').addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const blob = new Blob([ics()], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'rendez-vous-moto.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+}
+</script>
+</body>
+</html>

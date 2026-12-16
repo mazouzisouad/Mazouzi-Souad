@@ -21,7 +21,7 @@ function emailAutoPret() {
   return !!(Cloud.actif && c.expediteur);
 }
 
-const texteEnHtml = (t) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#0f172a">${esc(t).replace(/\n/g, '<br>')}</div>`;
+const texteEnHtml = (t) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#0f172a">${esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#ea580c;font-weight:bold">${/agenda\.html#/.test(u) ? '📅 Ajouter à mon agenda' : u}</a>`).replace(/\n/g, '<br>')}</div>`;
 
 // Code du programme Apps Script, avec la clé secrète de l'appli
 function codeAppsScript(cle) {

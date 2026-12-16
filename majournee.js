@@ -85,6 +85,7 @@ const JOURNEE_ACTIONS = {
     p.statut = p.statut === d.st ? 'prevu' : d.st; // re-toucher le même bouton : on revient à « prévu »
     save(); render();
     if (p.statut !== 'prevu') toast(`${eleveNom(byId('eleves', p.eleveId))} : ${statutsEleve(s, p)[p.statut]}`);
+    if (p.statut === 'admis' && s.type === 'exam_circulation' && byId('eleves', p.eleveId)?.statut !== 'obtenu') { apresAdmisCirculation([p.eleveId]); render(); }
   },
   mjMoniteur(d) { UI.journeeMon = d.id; render(); },
   mjOuvrir(d) { const s = byId('seances', d.id); if (s) (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s)); },

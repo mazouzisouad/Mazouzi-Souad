@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-16 · motos : kilométrage et entretien';
+const APP_VERSION = '2026-12-16 · point de la semaine, recherche, agenda, avis Google';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -640,6 +640,7 @@ function ajusterHauteurPlanning() {
 }
 function render() {
   oublierIndexSeances();
+  if (typeof majRecherche === 'function') majRecherche();
   const v = $('#view');
   const bloque = Cloud.enabled && !Cloud.actif;
   $('#tabs').hidden = bloque;
@@ -725,7 +726,7 @@ function viewPlanning() {
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
-  ${moni ? '' : `<div class="bandeaux-fins">${bandeauRappels()}${bandeauEcheances()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
+  ${moni ? '' : `<div class="bandeaux-fins">${bandeauRappels()}${bandeauEcheances()}${bandeauSemaine()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
   ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
       ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
@@ -2637,6 +2638,7 @@ function viewFiche(id) {
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
+        ${e.statut === 'obtenu' && !e.avisDemande ? `<button class="btn" data-action="feliOuvrir" data-id="${id}" title="Félicitations + demander un avis Google">⭐ Avis</button>` : ''}
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
     </div>
@@ -3144,13 +3146,33 @@ function pdfText(s) {
 
 // buildFacturePdf et buildCarteRdvPdf : voir pdfdesign.js
 
+// Lien « Ajouter à mon agenda » : une petite page de l'appli (agenda.html) qui lit les RDV dans le lien
+// et crée le fichier agenda (iPhone, Android, Outlook) ou ouvre Google Agenda. Rien n'est envoyé à un serveur.
+function lienAgenda(eleveId, seances) {
+  if (!seances || !seances.length) return '';
+  const e = byId('eleves', eleveId); const ec = ecoleDe(agenceDe(e));
+  const hhmm = (h) => String(h || '').replace(':', '').padStart(4, '0');
+  const v = seances.map((s) => {
+    const hz = horaireDe(s, eleveId);
+    const exam = isExam(s.type);
+    const debut = exam ? heureRdv(s) : hz.debut;
+    const quoi = exam ? `${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' (maxi scooter)' : ''}` : `${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' · maxi scooter' : ''}`;
+    const lieu = exam ? (s.lieu || '') : (s.lieu || '');
+    const note = exam ? `Rendez-vous à ${heureRdv(s)}${s.rdvLieu ? ' : ' + s.rdvLieu : ''}, examen à ${s.debut}` : '';
+    return [s.date.replace(/-/g, ''), hhmm(debut), hhmm(hz.fin), quoi, lieu, note].map((x) => x || '').filter((x, i, a) => i < 4 || a.slice(i).some(Boolean));
+  });
+  const json = JSON.stringify({ e: ec.nom, a: [ec.adresse, ec.cp, ec.ville].filter(Boolean).join(' '), t: ec.tel || '', v });
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new URL('agenda.html', location.href.split('#')[0]).href + '#' + b64;
+}
 function texteCarteRdv(eleveId, seances) {
   const e = byId('eleves', eleveId);
   const ent = DB.entreprise;
   const ag = agenceDe(e);
   const lignes = seances.map((s) => `- ${parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}${s.lieu ? ' (' + s.lieu + ')' : ''}`);
   const ec = ecoleDe(ag);
-  return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
+  const lien = lienAgenda(eleveId, seances);
+  return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}${lien ? `\n\n📅 Ajoutez-les à votre agenda en un clic :\n${lien}` : ''}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
 }
 
 /* ---------------------------------------------------------------------
@@ -3902,14 +3924,11 @@ const ACTIONS = {
     if (errors.length) { refreshDraft(); return toast(errors[0], true); }
     if (!draft.eleves.length && !(isExam(draft.type) && draft.places) && !confirm('Aucun élève : placer quand même ce créneau ?')) return;
     // Admis à l'examen circulation → permis obtenu
-    if (draft.type === 'exam_circulation') {
-      const recus = draft.eleves.filter((p) => p.statut === 'admis').map((p) => byId('eleves', p.eleveId)).filter((e) => e && e.statut !== 'obtenu');
-      recus.forEach((e) => { e.statut = 'obtenu'; });
-      if (recus.length) setTimeout(() => toast(`🎉 Permis obtenu : ${recus.map(eleveNom).join(', ')}`), 600);
-    }
+    const recus = draft.type === 'exam_circulation' ? draft.eleves.filter((p) => p.statut === 'admis').map((p) => byId('eleves', p.eleveId)).filter((e) => e && e.statut !== 'obtenu').map((e) => e.id) : [];
     if (draft.id) Object.assign(byId('seances', draft.id), draft);
     else { draft.id = uid(); DB.seances.push(draft); }
     save(); closeModal(); render(); toast(isExam(draft.type) ? 'Examen enregistré' : isBlanc(draft.type) ? 'Examen blanc enregistré' : 'Leçon enregistrée');
+    if (recus.length) { apresAdmisCirculation(recus); render(); }
   },
   deleteSeance() {
     if (draft.eleves.some((p) => p.factureId)) return toast('Impossible : cette leçon est déjà facturée.', true);
@@ -4166,6 +4185,7 @@ const ACTIONS = {
         { name: 'adresse', label: 'Adresse', full: true },
         { name: 'cp', label: 'Code postal' }, { name: 'ville', label: 'Ville' },
         { name: 'tel', label: 'Téléphone', type: 'tel' }, { name: 'email', label: 'E-mail', type: 'email' },
+        { name: 'avisGoogle', label: '⭐ Lien « laisser un avis » Google (envoyé aux élèves qui ont leur permis)', type: 'url', full: true },
         { name: 'siret', label: 'SIRET' }, { name: 'exploitant', label: 'Représentée par (exploitant)' },
         { name: 'agrement', label: "N° d'agrément" }, { name: 'dateAgrement', label: "Date de l'agrément", type: 'date' },
         { name: 'assureur', label: 'Assureur (responsabilité civile)' }, { name: 'police', label: "N° de contrat d'assurance" },
@@ -4370,7 +4390,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
@@ -4414,6 +4434,7 @@ Cloud.onState = () => render();
    Démarrage
    --------------------------------------------------------------------- */
 Cloud.start();
+initRecherche();
 render();
 if (!Cloud.enabled) setTimeout(sauvegardeAuto, 4000);
 if (!Cloud.enabled) setTimeout(couleurCompiegne, 500);
