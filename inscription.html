@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Pré-inscription moto</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --bg: #f1f5f9; --card: #fff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --c: #f97316; --ok: #16a34a; --bad: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .wrap { max-width: 620px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); display: grid; gap: 14px; }
+    header { background: var(--card); border-radius: 16px; padding: 16px; border-top: 5px solid var(--c); }
+    header h1 { font-size: 21px; margin: 0; }
+    header p { margin: 2px 0 0; color: var(--muted); }
+    .carte { background: var(--card); border-radius: 16px; padding: 16px; }
+    .carte h2 { font-size: 16px; margin: 0 0 10px; }
+    .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .champ { display: grid; gap: 4px; margin-bottom: 12px; }
+    .champ.plein { grid-column: 1 / -1; }
+    .champ span { font-size: 13px; font-weight: 700; color: var(--muted); }
+    input, select, textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; width: 100%; background: #fff; color: var(--ink); }
+    textarea { min-height: 76px; resize: vertical; }
+    .choix { display: flex; flex-wrap: wrap; gap: 8px; }
+    .choix label { border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+    .choix input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .choix label:has(input:checked) { background: var(--c); border-color: var(--c); color: #fff; }
+    label.ok { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+    label.ok input { width: 22px; height: 22px; flex: none; accent-color: var(--c); margin-top: 1px; }
+    button.go { font: inherit; background: var(--c); color: #fff; border: 0; border-radius: 12px; font-weight: 800; padding: 15px; width: 100%; font-size: 17px; cursor: pointer; }
+    button.go:disabled { opacity: .55; cursor: wait; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--c); outline-offset: 1px; }
+    .err { color: var(--bad); font-weight: 600; font-size: 14px; min-height: 1.2em; margin: 8px 0 0; }
+    .msg { text-align: center; padding: 34px 18px; }
+    .msg .ico { font-size: 58px; }
+    .msg h2 { margin: 6px 0; font-size: 22px; }
+    .legal { color: var(--muted); font-size: 12px; text-align: center; }
+    @media (max-width: 480px) { .grille { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app"><div class="carte msg"><div class="ico">⏳</div><p>Chargement…</p></div></div>
+  <script src="vendor/firebase/firebase-app-compat.js"></script>
+  <script src="vendor/firebase/firebase-firestore-compat.js"></script>
+  <script src="config.js"></script>
+  <script>
+  'use strict';
+  (function () {
+    const app = document.getElementById('app');
+    const q = new URLSearchParams(location.search);
+    const agenceId = (q.get('ae') || '').replace(/[^\w-]/g, '').slice(0, 40);
+    const ecole = (q.get('n') || 'votre auto-école').slice(0, 80);
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const message = (ico, titre, txt) => { app.innerHTML = `<div class="carte msg"><div class="ico">${ico}</div><h2>${esc(titre)}</h2><p>${esc(txt)}</p></div>`; };
+    if (!window.firebase || !window.FIREBASE_CONFIG) return message('📶', 'Connexion impossible', 'Vérifiez votre connexion internet puis rechargez la page.');
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    const fs = firebase.firestore();
+    const emu = window.FIREBASE_CONFIG.emulator; // pour les tests
+    if (emu) { const [h, port] = emu.firestore.split(':'); fs.useEmulator(h, Number(port)); }
+
+    app.innerHTML = `
+      <header><h1>🏍️ Pré-inscription permis moto</h1><p>${esc(ecole)}</p></header>
+      <form class="carte" id="f" novalidate>
+        <h2>👤 Vous</h2>
+        <div class="grille">
+          <label class="champ"><span>Prénom *</span><input name="prenom" autocomplete="given-name" maxlength="60" required></label>
+          <label class="champ"><span>Nom *</span><input name="nom" autocomplete="family-name" maxlength="60" required></label>
+          <label class="champ"><span>Téléphone *</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required></label>
+          <label class="champ"><span>E-mail</span><input name="email" type="email" autocomplete="email" maxlength="100"></label>
+          <label class="champ"><span>Date de naissance</span><input name="naissance" type="date"></label>
+          <label class="champ"><span>N° NEPH (si vous l'avez)</span><input name="neph" inputmode="numeric" maxlength="20"></label>
+          <label class="champ plein"><span>Adresse</span><input name="adresse" autocomplete="street-address" maxlength="150"></label>
+          <label class="champ"><span>Code postal</span><input name="cp" inputmode="numeric" autocomplete="postal-code" maxlength="5"></label>
+          <label class="champ"><span>Ville</span><input name="ville" autocomplete="address-level2" maxlength="80"></label>
+        </div>
+        <h2>🏍️ Votre permis</h2>
+        <div class="choix" style="margin-bottom:12px">
+          ${['A2', 'Passerelle A2 → A', 'Formation 125 cm³', 'Je ne sais pas'].map((x, i) => `<label><input type="radio" name="formation" value="${x}" ${i === 0 ? 'checked' : ''}>${x}</label>`).join('')}
+        </div>
+        <label class="champ"><span>Quand êtes-vous disponible ?</span><input name="dispo" maxlength="200" placeholder="ex : mardi soir, samedi matin"></label>
+        <label class="champ"><span>Un message ? (facultatif)</span><textarea name="message" maxlength="500"></textarea></label>
+        <label class="ok"><input type="checkbox" name="accord"> J'accepte que ${esc(ecole)} utilise ces informations pour me recontacter et préparer mon inscription.</label>
+        <p class="err" id="err"></p>
+        <button class="go" id="go">Envoyer ma pré-inscription</button>
+      </form>
+      <p class="legal">Vos informations sont envoyées uniquement à ${esc(ecole)}.</p>`;
+
+    // code postal → ville
+    const f = document.getElementById('f');
+    f.cp.addEventListener('input', async () => {
+      const cp = f.cp.value.replace(/\D/g, '');
+      if (cp.length !== 5 || f.ville.value.trim()) return;
+      try {
+        const r = await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom&format=json`);
+        const l = await r.json();
+        if (l.length === 1 && !f.ville.value.trim()) f.ville.value = l[0].nom;
+      } catch (e) { /* pas grave */ }
+    });
+
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const err = document.getElementById('err'); err.textContent = '';
+      const v = (k) => String(f[k].value || '').trim();
+      if (!v('prenom') || !v('nom')) return (err.textContent = 'Indiquez votre prénom et votre nom.');
+      if (v('tel').replace(/\D/g, '').length < 9) return (err.textContent = 'Indiquez un numéro de téléphone valide.');
+      if (v('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email'))) return (err.textContent = 'L\'adresse e-mail ne semble pas correcte.');
+      if (!f.accord.checked) return (err.textContent = 'Cochez la case d\'accord pour envoyer.');
+      const go = document.getElementById('go'); go.disabled = true; go.textContent = 'Envoi…';
+      const doc = {
+        agenceId, ecole, statut: 'nouvelle',
+        prenom: v('prenom'), nom: v('nom'), tel: v('tel'), email: v('email'), naissance: v('naissance'), neph: v('neph'),
+        adresse: v('adresse'), cp: v('cp'), ville: v('ville'), formation: (f.querySelector('input[name=formation]:checked') || {}).value || '',
+        dispo: v('dispo'), message: v('message'), accord: true,
+        appareil: String(navigator.userAgent || '').slice(0, 250),
+        creeLe: firebase.firestore.FieldValue.serverTimestamp(),
+      };
+      try {
+        await fs.collection('preinscriptions').add(doc);
+        message('🎉', 'C\'est envoyé !', `Merci ${doc.prenom} ! ${ecole} va vous recontacter très vite pour finaliser votre inscription.`);
+      } catch (e) {
+        go.disabled = false; go.textContent = 'Envoyer ma pré-inscription';
+        err.textContent = navigator.onLine ? 'L\'envoi n\'a pas marché. Réessayez, ou appelez directement l\'auto-école.' : 'Pas de connexion internet : réessayez dans un instant.';
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

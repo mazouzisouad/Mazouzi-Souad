@@ -75,6 +75,21 @@ service cloud.firestore {
         && request.resource.data.appareil is string && request.resource.data.appareil.size() <= 250
         && request.resource.data.signeLe == request.time;
     }
+    // Pré-inscription par QR code : un futur élève, sans compte, dépose SA demande.
+    // Il ne peut ni la relire, ni la modifier, ni voir celles des autres.
+    function texte(c, max) { return !(c in request.resource.data) || (request.resource.data[c] is string && request.resource.data[c].size() <= max); }
+    match /preinscriptions/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['agenceId', 'ecole', 'statut', 'prenom', 'nom', 'tel', 'email', 'naissance', 'neph', 'adresse', 'cp', 'ville', 'formation', 'dispo', 'message', 'accord', 'appareil', 'creeLe'])
+        && request.resource.data.statut == 'nouvelle'
+        && request.resource.data.accord == true
+        && request.resource.data.creeLe == request.time
+        && request.resource.data.prenom is string && request.resource.data.prenom.size() > 0
+        && request.resource.data.nom is string && request.resource.data.nom.size() > 0
+        && texte('prenom', 60) && texte('nom', 60) && texte('tel', 30) && texte('email', 100)
+        && texte('naissance', 10) && texte('neph', 20) && texte('adresse', 150) && texte('cp', 5)
+        && texte('ville', 80) && texte('formation', 40) && texte('dispo', 200) && texte('message', 500)
+        && texte('agenceId', 40) && texte('ecole', 80) && texte('appareil', 250);
+    }
     match /seances/{id} {
       allow read: if moniteur(); // chaque moniteur voit le planning de tous
       allow update: if moniteur()

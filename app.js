@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-16 · point de la semaine, recherche, agenda, avis Google';
+const APP_VERSION = '2026-12-16 · pré-inscription par QR code';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -726,7 +726,7 @@ function viewPlanning() {
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
-  ${moni ? '' : `<div class="bandeaux-fins">${bandeauRappels()}${bandeauEcheances()}${bandeauSemaine()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
+  ${moni ? '' : `<div class="bandeaux-fins">${bandeauPreinscriptions()}${bandeauRappels()}${bandeauEcheances()}${bandeauSemaine()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
   ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
       ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
@@ -2518,6 +2518,7 @@ function viewEleves() {
     <input type="search" placeholder="🔍 Rechercher" value="${esc(UI.rechercheEleve)}" data-on-input="rechercheEleve" style="max-width:220px" id="search-eleve">
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
     ${(() => { const n = nbDoublons(); return `<button class="btn ${n ? 'warn-btn' : ''}" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons${n ? ` <span class="count">${n}</span>` : ''}</button>`; })()}
+    <button class="btn" data-action="${preinscriptions().length ? 'voirPreinscriptions' : 'qrInscription'}" title="QR code à l'accueil : le futur élève se pré-inscrit avec son téléphone">📱 QR inscription${preinscriptions().length ? ` <span class="count">${preinscriptions().length}</span>` : ''}</button>
     <button class="btn" data-action="importEleves" title="PDF « Statistiques élèves » d'AGX, Excel ou CSV">📥 Importer des élèves</button>
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
   </div>
@@ -4390,7 +4391,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne

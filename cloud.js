@@ -284,6 +284,11 @@ const Cloud = {
         this.remote.signatures = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
         this.onSignature();
       }, () => { /* règles pas encore mises à jour : on ignore */ }));
+      // pré-inscriptions déposées par QR code
+      this.unsubs.push(this.fs.collection('preinscriptions').onSnapshot((snap) => {
+        this.remote.preinscriptions = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        this.onPreinscription();
+      }, () => { /* règles pas encore mises à jour : on ignore */ }));
     } else {
       // tout le planning (lecture) ; si les règles Firebase ne sont pas encore mises à jour : seulement ses leçons
       this.unsubs.push(this.fs.collection('seances').onSnapshot((snap) => {
@@ -475,6 +480,10 @@ const Cloud = {
     return { jeton, expireLe: expire.toISOString() };
   },
   supprimerSignatureDistance(jeton) { return this.fs.collection('signatures').doc(jeton).delete(); },
+
+  // Pré-inscriptions (QR code à l'accueil)
+  onPreinscription: () => {},
+  supprimerPreinscription(id) { return this.fs.collection('preinscriptions').doc(id).delete(); },
 
   get actif() { return this.enabled && this.user && this.ready && !this.empty; },
   get moniteur() { return this.actif && this.role === 'moniteur'; },
