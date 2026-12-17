@@ -127,9 +127,42 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
 .log .ps span.ok{background:var(--ok);color:var(--onp)}.log .ps span.late{background:var(--late);color:var(--onp)}.log .ps span.miss{background:var(--miss);color:var(--onp)}.log .ps span.ex{background:var(--rose);color:var(--onp)}.log .ps span.f{background:none;border:1px solid var(--late);color:var(--ink)}
 .empty{color:var(--mute);padding:16px 0}
 .foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
-@media(max-width:860px){.panels,.tapis{grid-template-columns:minmax(0,1fr)}}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17em),1fr));gap:12px;margin-top:20px}
+.note{padding:16px 18px;border-radius:22px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,var(--rose));display:grid;gap:8px;align-content:start}
+.note b{font-family:"Reem Kufi",sans-serif;font-size:18px;line-height:1.2}
+.note p{margin:0;font-size:15px;color:var(--mute)}
+.note .chips{margin-top:2px}
+.ck{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);cursor:pointer;min-height:36px}
+.ck input{width:22px;height:22px;accent-color:var(--madder);flex:none}
+.suivi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.big{font-family:"Reem Kufi",sans-serif;font-size:clamp(40px,7vw,56px);line-height:1;color:var(--madder);font-variant-numeric:tabular-nums}
+.big small{font-size:18px;color:var(--ink);margin-left:6px}
+.bar{height:14px;border-radius:7px;background:var(--empty);overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);border-radius:7px}
+.step{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step .ib{font-size:22px}.step output{font-family:"Reem Kufi",sans-serif;font-size:22px;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.sl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sl li{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.sl li span:last-child{color:var(--mute);text-align:right}
+.sl li.forbid span:first-child{color:var(--mute)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal i{font-style:normal;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--empty);color:var(--mute);font-variant-numeric:tabular-nums}
+.cal i.pred{background:color-mix(in srgb,var(--rose) 45%,transparent);color:var(--ink)}
+.cal i.on{background:var(--rose);color:var(--onp);font-weight:700}
+.cal i.td{box-shadow:0 0 0 2px var(--madder)}
+.cal b{font-size:12px;color:var(--mute);text-align:center;font-weight:600}
+.qwrap{position:relative;width:min(240px,70vw);margin:8px auto 0;padding-top:18px}
+.ptr{position:absolute;top:0;left:50%;margin-left:-10px;width:0;height:0;border:10px solid transparent;border-top:16px solid var(--madder);z-index:2}
+.dial{position:relative;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--bg) 0 38%,var(--b2) 39% 100%);border:2px solid var(--line);transition:transform .2s linear}
+.dial .cn{position:absolute;font-family:"Reem Kufi",sans-serif;font-weight:700;font-size:16px;color:var(--mute);transform:translate(-50%,-50%)}
+.dial .mk{position:absolute;inset:0}
+.dial .mk::before{content:"";position:absolute;left:50%;top:14px;width:30px;height:30px;margin-left:-15px;border-radius:5px;background:#3b2a3f;box-shadow:inset 0 7px 0 -2px #3b2a3f,inset 0 9px 0 0 #f5bf8e}
+.dial .mk::after{content:"";position:absolute;left:50%;top:46px;height:calc(50% - 46px);width:4px;margin-left:-2px;border-radius:2px;background:var(--rose)}
+.qwrap.face .dial{border-color:var(--ok);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 45%,transparent)}
+.qst{text-align:center;font-weight:600;min-height:24px}
+@media(max-width:860px){.panels,.tapis,.suivi{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
  .cd{text-align:left}
+ .tabs a{padding:12px 14px;font-size:15px}
  .arches{grid-template-columns:minmax(0,1fr);gap:10px}
  .pr{grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px}
  .arch{aspect-ratio:auto;height:132px;padding:30px 6px 10px}
@@ -156,6 +189,7 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
     <nav class="tabs" aria-label="Vues">
       <a href="#jour" id="tJour">Ma journée</a>
       <a href="#tapis" id="tTapis">Mon tapis</a>
+      <a href="#suivi" id="tSuivi">Mon suivi</a>
     </nav>
   </div>
 </header>
@@ -169,6 +203,7 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
         <button class="ib" id="nextD" aria-label="Jour suivant">›</button>
       </div>
       <div class="arches" id="arches"></div>
+      <div class="notes" id="notes"></div>
       <div class="save" id="save"></div>
       <div class="panel inst" id="install" hidden><h3>Installer l'appli</h3><p>Dans Safari, appuie sur le bouton Partager <b>⬆︎</b>, puis sur <b>« Sur l'écran d'accueil »</b>. L'appli « Prières » apparaît avec son icône, et marche même sans internet.</p></div>
       <div class="panels">
@@ -187,6 +222,8 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
             <label for="icsBefore">Alarme<select id="icsBefore"><option value="0">À l'heure exacte</option><option value="5">5 min avant</option><option value="10">10 min avant</option><option value="15">15 min avant</option></select></label>
             <button class="btn" id="icsBtn">Ajouter à mon calendrier</button>
           </div>
+          <label class="ck"><input type="checkbox" id="icsKahf" checked> Vendredi à 10 h : rappel de la sourate Al-Kahf</label>
+          <label class="ck"><input type="checkbox" id="icsSunna" checked> La veille à 21 h : jeûnes recommandés (Arafa, Achoura, jours blancs)</label>
           <div class="msg" id="remMsg" role="status"></div>
           <div class="set">
             <label for="method">Méthode de calcul<select id="method"><option value="12,12">France, UOIF (12° / 12°)</option><option value="15,15">France 15°</option><option value="18,17">Ligue islamique mondiale (18° / 17°)</option></select></label>
@@ -215,6 +252,22 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
           <div class="perp" id="perp"></div>
           <h3 id="logTitle">Journal</h3>
           <ul class="log" id="log"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="vSuivi" aria-labelledby="suiTitle" hidden>
+      <h2 id="suiTitle" style="font-size:clamp(24px,3.4vw,32px);margin:0 0 20px">Mon suivi</h2>
+      <div class="suivi">
+        <div class="panel"><h3>Ramadan à rattraper</h3><div id="ram" style="display:grid;gap:14px"></div></div>
+        <div class="panel"><h3>Mon cycle</h3><div id="cyc" style="display:grid;gap:14px"></div></div>
+        <div class="panel"><h3>Jeûnes recommandés à venir</h3><ul class="sl" id="up"></ul><p>Et chaque lundi et jeudi. Dates selon le calendrier Umm al-Qura : elles peuvent changer d'un jour selon l'observation de la lune en France.</p></div>
+        <div class="panel"><h3>Direction de la Qibla</h3>
+          <p id="qInfo"></p>
+          <div class="qwrap" id="qwrap"><div class="ptr"></div><div class="dial" id="dial"><span class="cn" style="left:50%;top:9%">N</span><span class="cn" style="left:91%;top:50%">E</span><span class="cn" style="left:50%;top:91%">S</span><span class="cn" style="left:9%;top:50%">O</span><div class="mk" id="mk"></div></div></div>
+          <div class="qst" id="qst" role="status"></div>
+          <button class="btn" id="qBtn">Activer la boussole</button>
+          <p>Tiens ton téléphone à plat, loin des objets en métal. La flèche du haut montre où tu regardes : tourne-toi jusqu'à ce que la Kaaba soit dessous.</p>
         </div>
       </div>
     </section>
@@ -256,16 +309,53 @@ let sel={y:now0.y,m:now0.m,d:now0.d};
 let cfg={method:'12,12',asr:1};
 let months={};
 let rugSel=now0.y+'-'+pad(now0.m);
+let extra={owedBefore:0};
 
 const LS='prieres-v1';
-try{const l=JSON.parse(localStorage.getItem(LS)||'{}');if(l.months)months=l.months;if(l.cfg)cfg=Object.assign(cfg,l.cfg)}catch(e){}
-const lsPut=()=>{try{localStorage.setItem(LS,JSON.stringify({months,cfg}))}catch(e){}};
+try{const l=JSON.parse(localStorage.getItem(LS)||'{}');if(l.months)months=l.months;if(l.cfg)cfg=Object.assign(cfg,l.cfg);if(l.extra)extra=Object.assign(extra,l.extra)}catch(e){}
+const lsPut=()=>{try{localStorage.setItem(LS,JSON.stringify({months,cfg,extra}))}catch(e){}};
 const mKey=(y,m)=>y+'-'+pad(m);
 const dayRec=(y,m,d,make)=>{const mk=mKey(y,m);if(!months[mk]){if(!make)return null;months[mk]={days:{}}}const ds=months[mk].days||(months[mk].days={});if(!ds[pad(d)]){if(!make)return null;ds[pad(d)]={p:{},r:false,j:''}}return ds[pad(d)]};
 const fmtDay=(y,m,d,o)=>new Intl.DateTimeFormat('fr-FR',Object.assign({timeZone:'UTC'},o)).format(new Date(Date.UTC(y,m-1,d,12)));
 const hijri=(y,m,d)=>{try{return new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(Date.UTC(y,m-1,d,12)))}catch(e){return''}};
 const hijriMonth=(y,m,d)=>{try{return +new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{timeZone:'UTC',month:'numeric'}).format(new Date(Date.UTC(y,m-1,d,12)))}catch(e){return 0}};
 const cap=s=>s.replace(/^./,c=>c.toUpperCase());
+let HF=null;
+const hParts=(y,m,d)=>{try{HF=HF||new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{timeZone:'UTC',day:'numeric',month:'numeric',year:'numeric'});const o={};for(const p of HF.formatToParts(new Date(Date.UTC(y,m-1,d,12))))o[p.type]=p.value;return{hy:parseInt(o.year),hm:+o.month,hd:+o.day}}catch(e){return{hy:0,hm:0,hd:0}}};
+const dn=(y,m,d)=>Date.UTC(y,m-1,d)/864e5, fromDn=n=>{const t=new Date(n*864e5);return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}};
+const fmtDn=(n,o)=>{const q=fromDn(n);return fmtDay(q.y,q.m,q.d,o)};
+/* jeûnes recommandés et jours interdits */
+function fastInfo(y,m,d){
+  const h=hParts(y,m,d),wd=new Date(Date.UTC(y,m-1,d)).getUTCDay(),L=[];let no='';
+  if(h.hm===10&&h.hd===1)no="Aïd al-Fitr : on ne jeûne pas ce jour-là.";
+  else if(h.hm===12&&h.hd===10)no="Aïd al-Adha : on ne jeûne pas ce jour-là.";
+  else if(h.hm===12&&h.hd>=11&&h.hd<=13)no="Jour de Tachriq : on ne jeûne pas.";
+  if(h.hm===9)return{h,no,ram:true,L,wk:''};
+  if(!no){
+    if(h.hm===12&&h.hd===9)L.push({k:'arafa',t:"Jour d'Arafa : le jeûne le plus recommandé de l'année"});
+    else if(h.hm===12&&h.hd<9)L.push({k:'dix',t:'Les dix premiers jours de Dhou al-Hijja'});
+    if(h.hm===1&&h.hd===10)L.push({k:'achoura',t:'Achoura (10 Mouharram)'});
+    if(h.hm===1&&h.hd===9)L.push({k:'tasua',t:"Tasou'a, la veille d'Achoura"});
+    if(h.hm===10&&h.hd>=2)L.push({k:'chawwal',t:'Les six jours de Chawwal'});
+    if(h.hd>=13&&h.hd<=15)L.push({k:'blanc',t:'Jour blanc ('+h.hd+' du mois hégirien)'});
+  }
+  return{h,no,ram:false,L,wk:no?'':wd===1?'Lundi':wd===4?'Jeudi':''};
+}
+/* cycle */
+function cycleStats(){
+  const runs=[];for(const[k,r]of allDays()){if(!r.r)continue;const n=Date.parse(k)/864e5,l=runs[runs.length-1];if(l&&n-l.end<=2)l.end=n;else runs.push({start:n,end:n})}
+  const T0=dn(now0.y,now0.m,now0.d),last=runs[runs.length-1],inNow=!!(last&&last.end===T0);
+  const st=runs.map(r=>r.start),diffs=st.slice(1).map((s,i)=>s-st[i]).filter(x=>x>=18&&x<=45).slice(-6);
+  const done=inNow?runs.slice(0,-1):runs,lens=done.slice(-6).map(r=>r.end-r.start+1);
+  const mean=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
+  const avgC=diffs.length?mean(diffs):28,avgL=lens.length?mean(lens):6;
+  const next=last?last.start+avgC:null;
+  return{runs,last,inNow,avgC,avgL,next,known:diffs.length,T0};
+}
+const predicted=(n,c)=>{if(c.next==null||c.inNow)return false;for(let s=c.next;s<=c.next+3*c.avgC;s+=c.avgC)if(n>=s&&n<s+c.avgL)return true;return false};
+/* rattrapage du Ramadan */
+function ramStats(){let owed=0,qada=0;const list=[];for(const[k,r]of allDays()){const[y,m,d]=k.split('-').map(Number);if(r.j==='qada')qada++;else if(r.j==='owed'||(r.r&&r.j!=='fast'&&hParts(y,m,d).hm===9)){owed++;list.push(k)}}return{owed,qada,left:Math.max(0,owed+extra.owedBefore-qada),list}}
+function nextRamadan(){const T0=dn(now0.y,now0.m,now0.d);for(let i=0;i<400;i++){const q=fromDn(T0+i),h=hParts(q.y,q.m,q.d);if(i===0&&h.hm===9)return{n:T0,i:0,now:true};if(h.hm===9&&h.hd===1)return{n:T0+i,i}}return null}
 
 function nextPrayer(){const n=new Date(),T=times(now0.y,now0.m,now0.d,cfg);for(const p of P)if(T[p.k]>n)return{fr:p.fr,t:T[p.k]};const q=parisParts(new Date(Date.now()+864e5));return{fr:'Fajr',t:times(q.y,q.m,q.d,cfg).fajr,tomorrow:true}}
 function currentKey(){const n=new Date(),T=times(now0.y,now0.m,now0.d,cfg);let c=null;for(const p of P)if(T[p.k]<=n)c=p.k;return c}
@@ -282,14 +372,54 @@ function renderDay(){
   $('dayTitle').textContent=(isToday?"Aujourd'hui, ":'')+fmtDay(y,m,d,{weekday:'long',day:'numeric',month:'long'});
   $('arches').innerHTML=P.map(p=>{const v=rec.p[p.k]||'',up=future||(isToday&&T[p.k]>n);
     const note=cur===p.k?'en ce moment':up?'à venir':p.k==='fajr'?'lever '+hhmm(T.sunrise):'';
+    const fri=new Date(Date.UTC(y,m-1,d)).getUTCDay()===5;
     return `<div class="pr${rec.r?' exempt':''}${cur===p.k?' now':''}" ${v&&!rec.r?'data-s="'+v+'"':''}>
-      <div class="arch" style="--s1:${p.s1};--s2:${p.s2};--tx:${p.tx};--sc:var(--${v||'ok'})"><span class="seal" aria-hidden="true">${SEAL[v]||''}</span><span class="ar" lang="ar">${p.ar}</span><span class="tm">${hhmm(T[p.k])}</span><span class="fr">${p.fr}</span><span class="nt">${note}</span></div>
+      <div class="arch" style="--s1:${p.s1};--s2:${p.s2};--tx:${p.tx};--sc:var(--${v||'ok'})"><span class="seal" aria-hidden="true">${SEAL[v]||''}</span><span class="ar" lang="ar">${p.ar}</span><span class="tm">${hhmm(T[p.k])}</span><span class="fr">${p.k==='dhuhr'&&fri?"Jumu'a":p.fr}</span><span class="nt">${note}</span></div>
       <div class="btns" role="group" aria-label="${p.fr}">${ST.map(([sv,sl])=>`<button data-p="${p.k}" data-v="${sv}" aria-pressed="${v===sv}">${sl}</button>`).join('')}</div>
       <div class="exn">Dispensée</div>${note?`<div class="nt2">${note}</div>`:''}</div>`}).join('');
   $('regles').setAttribute('aria-checked',rec.r?'true':'false');
   $('fast').innerHTML=FAST.map(([fv,fl])=>`<button data-j="${fv}" aria-pressed="${rec.j===fv}">${fl}</button>`).join('');
-  const ram=hijriMonth(y,m,d)===9;
-  $('fastHint').textContent=ram?(rec.r?'Ramadan et règles : ce jour est à rattraper.':'Nous sommes en Ramadan.'):"Jeûne surérogatoire, rattrapage d'un jour de Ramadan ou jour à rattraper.";
+  const fi=fastInfo(y,m,d);
+  $('fastHint').textContent=fi.ram?(rec.r?'Ramadan et règles : ce jour est à rattraper.':'Nous sommes en Ramadan.'):fi.no?fi.no:fi.L.length?'Recommandé : '+fi.L.map(x=>x.t).join(' · ')+'.':fi.wk?fi.wk+' : jeûne recommandé (sunna).':"Jeûne surérogatoire, rattrapage d'un jour de Ramadan ou jour à rattraper.";
+  const N=[],n0=dn(y,m,d),cs=cycleStats(),prev=fromDn(n0-1),pr=dayRec(prev.y,prev.m,prev.d);
+  if(new Date(Date.UTC(y,m-1,d)).getUTCDay()===5)N.push(`<div class="note" style="--c:var(--madder)"><b>Jumu'a, le vendredi</b><p>Lis la sourate Al-Kahf, multiplie les salawat sur le Prophète ﷺ et les invocations, surtout la dernière heure avant Maghrib.</p><label class="ck"><input type="checkbox" data-kahf ${rec.kahf?'checked':''}> Sourate Al-Kahf lue</label></div>`);
+  if(fi.no)N.push(`<div class="note" style="--c:var(--miss)"><b>Pas de jeûne aujourd'hui</b><p>${fi.no}</p></div>`);
+  else if(fi.L.length)N.push(`<div class="note" style="--c:var(--ok)"><b>Jour recommandé pour jeûner</b><p>${fi.L.map(x=>x.t).join(' · ')}</p><div class="chips"><button data-j="fast" aria-pressed="${rec.j==='fast'}">J'ai jeûné</button></div></div>`);
+  if(pr&&pr.r&&!rec.r)N.push(`<div class="note"><b>Fin des règles ?</b><p>Pense au ghusl (grande ablution) avant de reprendre la prière.</p></div>`);
+  else if(!rec.r&&predicted(n0,cs))N.push(`<div class="note"><b>Règles prévues vers ce jour</b><p>C'est une estimation d'après ton cycle (${cs.avgC} jours en moyenne).</p></div>`);
+  $('notes').innerHTML=N.join('');
+}
+
+/* vue suivi */
+function renderSuivi(){
+  const R=ramStats(),nr=nextRamadan(),tot=R.owed+extra.owedBefore,pc=tot?Math.min(100,R.qada/tot*100):0,tr=dayRec(now0.y,now0.m,now0.d)||{};
+  $('ram').innerHTML=`<div class="big">${R.left}<small>jour${R.left>1?'s':''} à rattraper</small></div>
+    <div class="bar" role="img" aria-label="${R.qada} rattrapés sur ${tot}"><i style="width:${pc}%"></i></div>
+    <p>${R.owed} jour${R.owed>1?'s':''} de Ramadan noté${R.owed>1?'s':''} (règles) · ${R.qada} rattrapé${R.qada>1?'s':''}</p>
+    <div class="step"><span>Jours d'avant l'appli</span><button class="ib" data-ob="-1" aria-label="Un jour de moins">−</button><output>${extra.owedBefore}</output><button class="ib" data-ob="1" aria-label="Un jour de plus">+</button></div>
+    <div class="set"><button class="btn" id="qadaBtn" ${tr.j==='qada'?'disabled':''}>${tr.j==='qada'?"Rattrapage noté aujourd'hui ✓":"J'ai rattrapé un jour aujourd'hui"}</button></div>
+    <p>${nr?(nr.now?'Nous sommes en Ramadan.':'Prochain Ramadan vers le '+fmtDn(nr.n,{day:'numeric',month:'long',year:'numeric'})+', dans '+nr.i+' jours.'):''}</p>`;
+  const c=cycleStats();let cy='';
+  if(!c.runs.length)cy=`<p>Coche « J'ai mes règles » dans <a href="#jour">Ma journée</a> les jours concernés : l'appli apprendra ton cycle et prévoira les prochaines.</p>`;
+  else{
+    const d=c.next-c.T0;
+    cy+=c.inNow?`<div class="big">J${c.T0-c.last.start+1}<small>de tes règles</small></div><p>Prochaines prévues vers le ${fmtDn(c.next,{day:'numeric',month:'long'})}.</p>`
+      :d>=0?`<div class="big">${d}<small>jour${d>1?'s':''} avant tes prochaines règles</small></div><p>Prévues vers le ${fmtDn(c.next,{weekday:'long',day:'numeric',month:'long'})}.</p>`
+      :`<div class="big">+${-d}<small>jour${-d>1?'s':''} de retard</small></div><p>Elles étaient prévues vers le ${fmtDn(c.next,{day:'numeric',month:'long'})}.</p>`;
+    cy+=`<p>Cycle moyen : <b>${c.avgC} jours</b>${c.known?'':' (valeur par défaut tant que tu n\'as pas noté 2 cycles)'} · Durée moyenne : <b>${c.avgL} jours</b></p>`;
+    let cal='';const wd0=(new Date(c.T0*864e5).getUTCDay()+6)%7;
+    cal+=['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('');
+    for(let i=0;i<wd0;i++)cal+='<span></span>';
+    for(let i=0;i<35;i++){const n=c.T0+i,q=fromDn(n),r=dayRec(q.y,q.m,q.d);cal+=`<i class="${r&&r.r?'on':predicted(n,c)?'pred':''}${i===0?' td':''}">${q.d}</i>`}
+    cy+=`<div class="cal" role="img" aria-label="Les 5 prochaines semaines, jours de règles prévus en rose">${cal}</div><div class="legend" style="margin:0"><span style="--c:var(--rose)">Règles notées</span><span style="--c:color-mix(in srgb,var(--rose) 45%,transparent)">Prévues</span></div>`;
+    cy+='<ul class="sl">'+c.runs.slice(-5).reverse().map(r=>`<li><span>Du ${fmtDn(r.start,{day:'numeric',month:'short'})} au ${fmtDn(r.end,{day:'numeric',month:'short'})}</span><span>${r.end-r.start+1} j</span></li>`).join('')+'</ul>';
+  }
+  $('cyc').innerHTML=cy;
+  const T0=dn(now0.y,now0.m,now0.d),U=[];
+  for(let i=0;i<75&&U.length<9;i++){const q=fromDn(T0+i),f=fastInfo(q.y,q.m,q.d);if(f.ram){if(f.h.hd===1)U.push(`<li><span>${cap(fmtDn(T0+i,{weekday:'long',day:'numeric',month:'long'}))}</span><span>Début du Ramadan</span></li>`);continue}
+    if(f.no)U.push(`<li class="forbid"><span>${cap(fmtDn(T0+i,{weekday:'long',day:'numeric',month:'long'}))}</span><span>${f.no.split(' :')[0]} (pas de jeûne)</span></li>`);
+    else if(f.L.length)U.push(`<li><span>${cap(fmtDn(T0+i,{weekday:'long',day:'numeric',month:'long'}))}</span><span>${f.L.map(x=>x.t.split(' :')[0]).join(' · ')}</span></li>`)}
+  $('up').innerHTML=U.join('')||'<li class="empty">Rien de particulier ces prochaines semaines.</li>';
 }
 
 /* vue tapis */
@@ -325,19 +455,21 @@ function renderTapis(){
 }
 
 /* routage */
-function route(){const t=location.hash==='#tapis'?'tapis':'jour';$('vJour').hidden=t!=='jour';$('vTapis').hidden=t!=='tapis';$('tJour').setAttribute('aria-current',t==='jour'?'page':'false');$('tTapis').setAttribute('aria-current',t==='tapis'?'page':'false');if(t==='tapis')renderTapis()}
+function route(){const t=location.hash==='#tapis'?'tapis':location.hash==='#suivi'?'suivi':'jour';$('vJour').hidden=t!=='jour';$('vTapis').hidden=t!=='tapis';$('vSuivi').hidden=t!=='suivi';$('tJour').setAttribute('aria-current',t==='jour'?'page':'false');$('tTapis').setAttribute('aria-current',t==='tapis'?'page':'false');$('tSuivi').setAttribute('aria-current',t==='suivi'?'page':'false');if(t==='tapis')renderTapis();if(t==='suivi')renderSuivi()}
 window.addEventListener('hashchange',route);
-function renderAll(){renderHead();renderDay();if(!$('vTapis').hidden)renderTapis()}
+function renderAll(){renderHead();renderDay();if(!$('vTapis').hidden)renderTapis();if(!$('vSuivi').hidden)renderSuivi()}
 
 /* sauvegarde */
 const status=t=>{$('save').textContent=t};
 function persist(){lsPut();status('Enregistré sur ce téléphone.')}
 function persistCfg(){lsPut()}
-const changed=()=>{renderDay();if(!$('vTapis').hidden)renderTapis();persist(mKey(sel.y,sel.m))};
+const changed=()=>{renderDay();if(!$('vTapis').hidden)renderTapis();if(!$('vSuivi').hidden)renderSuivi();persist(mKey(sel.y,sel.m))};
 
 $('arches').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true);r.p[b.dataset.p]=r.p[b.dataset.p]===b.dataset.v?'':b.dataset.v;changed()});
 $('regles').addEventListener('click',()=>{const r=dayRec(sel.y,sel.m,sel.d,true);r.r=!r.r;if(r.r&&hijriMonth(sel.y,sel.m,sel.d)===9&&!r.j)r.j='owed';changed()});
 $('fast').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true);r.j=b.dataset.j;changed()});
+$('notes').addEventListener('click',e=>{const r=()=>dayRec(sel.y,sel.m,sel.d,true);const k=e.target.closest('input[data-kahf]');if(k){r().kahf=k.checked;changed();return}const b=e.target.closest('button[data-j]');if(b){const x=r();x.j=x.j==='fast'?'':'fast';changed()}});
+$('ram').addEventListener('click',e=>{const s=e.target.closest('button[data-ob]');if(s){extra.owedBefore=Math.max(0,extra.owedBefore+ +s.dataset.ob);persist();renderSuivi();return}if(e.target.closest('#qadaBtn')){const x=dayRec(now0.y,now0.m,now0.d,true);x.j='qada';changed()}});
 const shift=n=>{const t=new Date(Date.UTC(sel.y,sel.m-1,sel.d+n));sel={y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()};renderDay()};
 $('prevD').onclick=()=>shift(-1);$('nextD').onclick=()=>shift(1);
 $('rugs').addEventListener('click',e=>{const b=e.target.closest('.rugw');if(!b)return;rugSel=b.dataset.mk;renderTapis()});
@@ -346,21 +478,41 @@ $('method').onchange=e=>{cfg.method=e.target.value;renderAll();persistCfg()};
 $('asr').onchange=e=>{cfg.asr=+e.target.value;renderAll();persistCfg()};
 $('method').value=cfg.method;$('asr').value=String(cfg.asr);
 
+/* qibla */
+const QIB=(()=>{const f1=rad(LAT),f2=rad(21.4225),dl=rad(39.8262-LNG);return(deg(Math.atan2(Math.sin(dl)*Math.cos(f2),Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl)))+360)%360})();
+$('mk').style.transform='rotate('+QIB.toFixed(1)+'deg)';
+$('qInfo').textContent='Depuis Paris, la Kaaba est à '+Math.round(QIB)+'° du nord, vers le sud-est.';
+let qGot=false;
+function onHead(h){if(h==null||isNaN(h))return;qGot=true;$('dial').style.transform='rotate('+(-h)+'deg)';const df=((QIB-h+540)%360)-180,face=Math.abs(df)<5;$('qwrap').classList.toggle('face',face);$('qst').textContent=face?'Tu es face à la Qibla ✓':'Tourne-toi vers la '+(df>0?'droite':'gauche')+' de '+Math.round(Math.abs(df))+'°'}
+$('qBtn').onclick=async()=>{
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('qst').textContent="Autorise l'accès aux mouvements pour utiliser la boussole.";return}}}catch(e){}
+  addEventListener('deviceorientation',e=>{if(e.webkitCompassHeading!=null)onHead(e.webkitCompassHeading);else if(e.absolute&&e.alpha!=null)onHead(360-e.alpha)});
+  addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null)onHead(360-e.alpha)});
+  $('qBtn').hidden=true;$('qst').textContent='Bouge un peu ton téléphone…';
+  setTimeout(()=>{if(!qGot){$('qst').textContent="Pas de boussole sur cet appareil : repère le sud-est ("+Math.round(QIB)+"° depuis le nord).";$('qBtn').hidden=false}},3000);
+};
+
 /* calendrier .ics */
+let PF=null;
+const parisToUtc=(y,m,d,h,mi)=>{PF=PF||new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});const want=Date.UTC(y,m-1,d,h,mi);let g=want-3600e3;for(let i=0;i<2;i++){const o={};for(const p of PF.formatToParts(new Date(g)))o[p.type]=+p.value;g+=want-Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute)}return new Date(g)};
 const APPURL=location.href.split('#')[0];
 const icsT=dt=>new Date(Math.floor(dt.getTime()/60e3)*60e3).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
-function buildIcs(nm,before){
+function buildIcs(nm,before,kahf,sunna){
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mes prieres//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Prières (Paris)','X-WR-TIMEZONE:Europe/Paris'],st=icsT(new Date());
   const start=new Date(Date.UTC(now0.y,now0.m-1,now0.d)),end=new Date(Date.UTC(now0.y,now0.m-1+nm,now0.d));
   for(let t=start;t<end;t=new Date(t.getTime()+864e5)){const y=t.getUTCFullYear(),m=t.getUTCMonth()+1,d=t.getUTCDate(),T=times(y,m,d,cfg);
-    for(const p of P)L.push('BEGIN:VEVENT','UID:'+ymd(y,m,d)+'-'+p.k+'@mes-prieres','DTSTAMP:'+st,'DTSTART:'+icsT(T[p.k]),'DURATION:PT15M','SUMMARY:'+p.fr+' '+p.ar,'DESCRIPTION:Coche ta prière : '+APPURL,'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+p.fr+(before?' dans '+before+' min':" : c'est l'heure"),'TRIGGER:'+(before?'-PT'+before+'M':'PT0M'),'END:VALARM','END:VEVENT')}
+    for(const p of P)L.push('BEGIN:VEVENT','UID:'+ymd(y,m,d)+'-'+p.k+'@mes-prieres','DTSTAMP:'+st,'DTSTART:'+icsT(T[p.k]),'DURATION:PT15M','SUMMARY:'+p.fr+' '+p.ar,'DESCRIPTION:Coche ta prière : '+APPURL,'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+p.fr+(before?' dans '+before+' min':" : c'est l'heure"),'TRIGGER:'+(before?'-PT'+before+'M':'PT0M'),'END:VALARM','END:VEVENT');
+    const ev=(id,at,title,desc)=>L.push('BEGIN:VEVENT','UID:'+ymd(y,m,d)+'-'+id+'@mes-prieres','DTSTAMP:'+st,'DTSTART:'+icsT(at),'DURATION:PT15M','SUMMARY:'+title,'DESCRIPTION:'+desc,'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+title,'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+    if(kahf&&t.getUTCDay()===5)ev('kahf',parisToUtc(y,m,d,10,0),"Jumu'a : sourate Al-Kahf",'Vendredi : lis la sourate Al-Kahf et multiplie les salawat.');
+    if(sunna){const nx=new Date(t.getTime()+864e5),f=fastInfo(nx.getUTCFullYear(),nx.getUTCMonth()+1,nx.getUTCDate()).L.filter(x=>['arafa','achoura','tasua','blanc'].includes(x.k));if(f.length)ev('sunna',parisToUtc(y,m,d,21,0),'Demain : jeûne recommandé',f.map(x=>x.t).join(' · ')+'. Pense à ton intention et au souhour.')}
+  }
   L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
 }
 const remMsg=t=>{$('remMsg').textContent=t};
-$('expBtn').onclick=async()=>{const txt=JSON.stringify({months,cfg});$('bak').value=txt;try{await navigator.clipboard.writeText(txt);remMsg('Sauvegarde copiée : colle-la dans tes notes ou envoie-la-toi par e-mail.')}catch(e){$('bak').select();remMsg('Sauvegarde affichée ci-dessous : copie-la.')}};
-$('impBtn').onclick=()=>{try{const o=JSON.parse($('bak').value);if(!o||typeof o.months!=='object')throw 0;months=o.months;if(o.cfg)cfg=Object.assign(cfg,o.cfg);lsPut();renderAll();remMsg('Sauvegarde restaurée.')}catch(e){remMsg("Ce texte n'est pas une sauvegarde valide.")}};
+$('expBtn').onclick=async()=>{const txt=JSON.stringify({months,cfg,extra});$('bak').value=txt;try{await navigator.clipboard.writeText(txt);remMsg('Sauvegarde copiée : colle-la dans tes notes ou envoie-la-toi par e-mail.')}catch(e){$('bak').select();remMsg('Sauvegarde affichée ci-dessous : copie-la.')}};
+$('impBtn').onclick=()=>{try{const o=JSON.parse($('bak').value);if(!o||typeof o.months!=='object')throw 0;months=o.months;if(o.cfg)cfg=Object.assign(cfg,o.cfg);if(o.extra)extra=Object.assign({owedBefore:0},o.extra);lsPut();renderAll();remMsg('Sauvegarde restaurée.')}catch(e){remMsg("Ce texte n'est pas une sauvegarde valide.")}};
 $('icsBtn').onclick=()=>{
-  const data=buildIcs(+$('icsLen').value,+$('icsBefore').value);
+  const data=buildIcs(+$('icsLen').value,+$('icsBefore').value,$('icsKahf').checked,$('icsSunna').checked);
   try{const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='prieres-paris.ics';document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
