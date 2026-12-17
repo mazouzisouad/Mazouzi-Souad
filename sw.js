@@ -1,5 +1,5 @@
 // Service worker : permet d'utiliser l'appli hors connexion (installée sur le téléphone).
-const CACHE = 'moto-planning-v189';
+const CACHE = 'moto-planning-v190';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'icon.svg', 'manifest.webmanifest', 'vendor/jspdf.umd.min.js',
   'config.js', 'cloud.js', 'contrats.js', 'rappels.js', 'suivi.js', 'email.js', 'motos.js', 'compte.js', 'eleves-import.js', 'agenda-import.js', 'recap.js', 'absences.js', 'sauvegarde.js', 'reprise.js', 'doublons.js', 'caseeleve.js', 'promotions.js', 'majournee.js', 'xlsx.js', 'echeancier.js', 'villes.js', 'entretien.js', 'felicitations.js', 'semaine.js', 'recherche.js', 'agenda.html', 'inscription.html', 'vendor/qrcode.js', 'preinscription.js', 'dossier.js', 'creneau.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'pdfdesign.js', 'vendor/fonts/Poppins-Regular.ttf', 'vendor/fonts/Poppins-SemiBold.ttf', 'vendor/fonts/Poppins-Bold.ttf', 'vendor/firebase/firebase-app-compat.js', 'vendor/firebase/firebase-auth-compat.js', 'vendor/firebase/firebase-firestore-compat.js'];
 
