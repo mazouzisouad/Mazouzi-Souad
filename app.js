@@ -907,17 +907,9 @@ function miniCalendrier() {
 }
 
 function panneauSansEleve() {
-  // seulement les élèves qui ont encore des heures payées à poser : des idées quand on n'arrive pas à remplir
-  const idees = DB.eleves.filter((e) => e.statut === 'en_cours')
-    .map((e) => ({ e, h: compteEleve(e.id).heuresPossibles || 0 }))
-    .filter((x) => x.h > 0.01)
-    .sort((a, b) => (b.h - a.h) || triNom(a.e, b.e)).slice(0, 15);
   return `
     <button type="button" class="btn small pa-abs-btn" data-action="cartesRdvListe">📇 Cartes de RDV à envoyer</button>
-    <div class="pl-eleve pa-recherche"><input placeholder="🔍 Chercher un élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>
-    ${idees.length ? `<div class="lbl" style="margin:10px 0 4px">💡 Heures payées à poser</div>
-    ${idees.map(({ e, h }) => `<button class="pa-idee" data-action="plChoisirEleve" data-id="${e.id}" title="${esc(agenceDe(e)?.nom || '')}">
-        <span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span><span class="pa-idee-nom">${esc(eleveNom(e))}</span><b>${fmtH(h)}</b></button>`).join('')}` : ''}`;
+    <div class="pl-eleve pa-recherche"><input placeholder="🔍 Chercher un élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Choisir un élève"><div class="results pl-res"></div></div>`;
 }
 
 // (ancien bandeau, gardé pour compatibilité)
