@@ -144,7 +144,7 @@ const Cloud = {
         bases.filter((b) => /firestore/i.test(b.name || '')).forEach((b) => indexedDB.deleteDatabase(b.name));
       }
     } catch (e) { /* */ }
-    try { if (window.caches) { const k = await caches.keys(); await Promise.all(k.map((c) => caches.delete(c))); } } catch (e) { /* */ }
+    try { if (window.caches) { const k = (await caches.keys()).filter((c) => c.startsWith('moto-planning-')); await Promise.all(k.map((c) => caches.delete(c))); } } catch (e) { /* */ }
     location.reload();
   },
 
