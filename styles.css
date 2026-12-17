@@ -1815,3 +1815,9 @@ button.postit { cursor: pointer; }
 .postit-ajout:hover { opacity: 1; text-decoration: underline; }
 .postit-saisie { width: 100%; box-sizing: border-box; background: #fef9c3; color: #422006; border: 1px solid #facc15; border-radius: 6px; padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
 .pe-tete + .postit { margin: 6px 0 4px; }
+
+/* ---------- Élèves endormis ---------- */
+.endo-act { white-space: nowrap; text-align: right; }
+.endo-act .btn { margin-left: 4px; }
+tr.endo-fait td { opacity: .55; }
+@media (max-width: 700px) { .endo-act { white-space: normal; } }

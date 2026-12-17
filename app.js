@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · post-it élève';
+const APP_VERSION = '2026-12-17 · élèves endormis';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2390,6 +2390,7 @@ function ongletsEleves() {
     <button class="${UI.ongletEleves === 'repassage' ? 'on' : ''}" data-action="ongletEleves" data-o="repassage">En attente de repassage ${n ? `<span class="count">${n}</span>` : ''}</button>
     <button class="${UI.ongletEleves === 'prets' ? 'on' : ''}" data-action="ongletEleves" data-o="prets">Prêts pour l'examen ${(() => { const n = pretsPourExamen().filter((r) => !r.exam && (!UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)).length; return n ? `<span class="count">${n}</span>` : ''; })()}</button>
     <button class="${UI.ongletEleves === 'examens' ? 'on' : ''}" data-action="ongletEleves" data-o="examens">Examens à venir ${placesLibres() ? `<span class="count">${placesLibres()}</span>` : ''}</button>
+    <button class="${UI.ongletEleves === 'endormis' ? 'on' : ''}" data-action="ongletEleves" data-o="endormis">😴 Endormis ${(() => { const n = nbEndormis(); return n ? `<span class="count">${n}</span>` : ''; })()}</button>
   </div>`;
 }
 
@@ -2520,7 +2521,7 @@ function viewEleves() {
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
   </div>
   ${ongletsEleves()}
-  ${UI.ongletEleves === 'repassage' ? viewRepassages() : UI.ongletEleves === 'prets' ? viewPrets() : UI.ongletEleves === 'examens' ? viewExamens() : `
+  ${UI.ongletEleves === 'repassage' ? viewRepassages() : UI.ongletEleves === 'prets' ? viewPrets() : UI.ongletEleves === 'examens' ? viewExamens() : UI.ongletEleves === 'endormis' ? viewEndormis() : `
   ${list.length ? `
   <div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Agence</th><th>Téléphone</th><th>Prochaine leçon</th><th class="num">À encaisser / reste</th></tr></thead>
@@ -4401,7 +4402,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS, ENDORMIS_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
