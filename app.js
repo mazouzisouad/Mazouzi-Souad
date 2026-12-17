@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · planning allégé';
+const APP_VERSION = '2026-12-17 · sans point de la semaine';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -726,7 +726,7 @@ function viewPlanning() {
     ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
       <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
   </div>
-  ${moni ? '' : `<div class="bandeaux-fins">${bandeauPreinscriptions()}${bandeauRappels()}${bandeauEcheances()}${bandeauSemaine()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
+  ${moni ? '' : `<div class="bandeaux-fins">${bandeauPreinscriptions()}${bandeauRappels()}${bandeauEcheances()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
   ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
       ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
@@ -4395,7 +4395,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne

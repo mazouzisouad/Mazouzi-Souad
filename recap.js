@@ -12,7 +12,7 @@
    ===================================================================== */
 'use strict';
 
-const UI_RECAP = { mois: '', ouvert: null, periodeStats: 'annee', vue: (() => { try { return localStorage.getItem('gomoto_recap_vue') || 'semaine'; } catch (e) { return 'semaine'; } })() };
+const UI_RECAP = { mois: '', ouvert: null, periodeStats: 'annee', vue: 'mois' };
 const tauxDe = (m) => Number(m && m.tauxHoraire) || 0;
 
 function seancePassee(s) {
@@ -110,7 +110,6 @@ function animerRecap() {
   $$('.rcp-heures .b span').forEach((x) => { x.style.width = x.dataset.w + '%'; });
 }
 function viewRecap() {
-  if (UI_RECAP.vue === 'semaine') return viewSemaine();
   if (!UI_RECAP.mois) UI_RECAP.mois = todayISO().slice(0, 7);
   const mois = UI_RECAP.mois;
   const { moniteurs, agences } = recapMois(mois);
@@ -171,7 +170,6 @@ function viewRecap() {
   return `
   <div class="toolbar">
     <h1>📊 Récap du mois</h1>
-    ${segRecap('mois')}
     <div class="rcp-mois"><button data-action="recapMois" data-d="-1" aria-label="Mois précédent">◀</button>
       <input type="month" value="${mois}" data-on-change="recapMoisChoisi" aria-label="Mois"><button data-action="recapMois" data-d="1" aria-label="Mois suivant">▶</button></div>
     <div class="spacer"></div>
