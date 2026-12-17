@@ -1,8 +1,7 @@
 /* =====================================================================
    BILAN DU MOIS PAR E-MAIL
-   Le 1er du mois (et les jours suivants), un bandeau propose le bilan
-   du mois écoulé, prêt à envoyer à la direction en un clic.
-   Aussi depuis Récap → « 📧 Bilan par e-mail » pour n'importe quel mois.
+   Récap → « 📧 Bilan par e-mail » : le bilan du mois affiché,
+   prêt à envoyer à la direction en un clic.
    ===================================================================== */
 
 const moisPrecedent = (mois) => { const x = parseISO(mois + '-01'); x.setMonth(x.getMonth() - 1); return toISODate(x).slice(0, 7); };
@@ -55,16 +54,6 @@ function texteBilan(c) {
   return l.join('\n');
 }
 
-const cleBilanVu = () => 'gomoto_bilan_vu_' + moisPrecedent(todayISO().slice(0, 7));
-
-function bandeauBilan() {
-  if (estMoniteur() || Number(todayISO().slice(8, 10)) > 7) return '';
-  try { if (localStorage.getItem(cleBilanVu())) return ''; } catch (e) { /* */ }
-  const mois = moisPrecedent(todayISO().slice(0, 7));
-  return `<div class="alert info row between" style="margin-bottom:10px"><span>📧 <b>Le bilan de ${esc(nomDuMois(mois))}</b> est prêt : heures, encaissements, permis, nouveaux élèves.</span>
-    <span class="row" style="gap:6px"><button class="btn small primary" data-action="bilanOuvrir" data-mois="${mois}">Voir et envoyer</button><button class="btn small ghost" data-action="bilanVu" title="Masquer">✕</button></span></div>`;
-}
-
 function openBilan(mois) {
   const c = chiffresBilan(mois);
   const dest = DB.settings.bilanEmail || DB.entreprise.email || '';
@@ -88,7 +77,6 @@ function openBilan(mois) {
 const BILAN_ACTIONS = {
   bilanOuvrir(d) { openBilan(d.mois || moisPrecedent(todayISO().slice(0, 7))); },
   bilanRecap() { openBilan(UI_RECAP.mois || todayISO().slice(0, 7)); },
-  bilanVu() { try { localStorage.setItem(cleBilanVu(), '1'); } catch (e) { /* */ } render(); },
   async bilanCopier() {
     try { await navigator.clipboard.writeText($('#bil-texte').value); toast('📋 Bilan copié'); } catch (e) { toast('Copie impossible', true); }
   },
@@ -108,7 +96,6 @@ const BILAN_ACTIONS = {
     } else {
       window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
     }
-    if (d.mois === moisPrecedent(todayISO().slice(0, 7))) { try { localStorage.setItem(cleBilanVu(), '1'); } catch (e) { /* */ } }
     closeModal(); render();
   },
 };
