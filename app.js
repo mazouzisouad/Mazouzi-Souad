@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · trouve-moi un créneau, dossier, QR inscription';
+const APP_VERSION = '2026-12-17 · préparer pour l\'ANTS';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2619,7 +2619,9 @@ function viewFiche(id) {
       <dt>E-mail</dt><dd>${e.email ? `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : '—'}</dd>
       <dt>Adresse</dt><dd>${esc([e.adresse, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—')}</dd>
       <dt>Naissance</dt><dd>${e.naissance ? fmtDate(e.naissance) : '—'}</dd>
+      <dt>Lieu de naissance</dt><dd>${esc(e.lieuNaissance || '—')}</dd>
       <dt>N° NEPH</dt><dd>${esc(e.neph || '—')}</dd>
+      <dt>Code e-photo</dt><dd>${esc(e.ephotoCode || '—')}</dd>
       <dt>Heures prévues</dt><dd>${e.heuresPrevues ? esc(e.heuresPrevues) + ' h' : '—'}</dd>
       <dt>Code obtenu le</dt><dd>${e.code ? fmtDate(e.code) : '—'}</dd>
       <dt>Statut</dt><dd>${esc(STATUTS_ELEVE[e.statut] || '')}</dd>
@@ -2699,7 +2701,9 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
           <label class="field"><span>Code postal</span><input name="cp" inputmode="numeric" maxlength="5" autocomplete="postal-code" value="${esc(e.cp || '')}"></label>
           <label class="field"><span>Ville</span><input name="ville" value="${esc(e.ville || '')}"></label>
           <label class="field"><span>Date de naissance</span><input name="naissance" type="date" value="${esc(e.naissance || '')}"></label>
+          <label class="field"><span>Lieu de naissance</span><input name="lieuNaissance" placeholder="Ville (département ou pays)" value="${esc(e.lieuNaissance || '')}"></label>
           <label class="field"><span>N° NEPH</span><input name="neph" value="${esc(e.neph || '')}"></label>
+          <label class="field"><span>Code e-photo (ANTS)</span><input name="ephotoCode" autocapitalize="characters" value="${esc(e.ephotoCode || '')}"></label>
           <label class="field"><span>Code obtenu le</span><input name="code" type="date" value="${esc(e.code || '')}"></label>
           <label class="field"><span>Heures prévues (évaluation)</span><input name="heuresPrevues" type="number" min="0" value="${esc(e.heuresPrevues || '')}"></label>
           <label class="field"><span>Statut</span>

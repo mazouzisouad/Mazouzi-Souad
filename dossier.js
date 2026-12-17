@@ -18,7 +18,7 @@ function piecesDossier(e) {
   const f = String(e.formation || '');
   const l = [
     { cle: 'identite', ico: '🪪', nom: 'Pièce d\'identité', aide: 'Carte d\'identité ou passeport (recto / verso)' },
-    { cle: 'ephoto', ico: '📸', nom: 'E-photo (code ANTS)', aide: 'Photo d\'identité avec code numérique' },
+    { cle: 'ephoto', ico: '📸', nom: 'E-photo (code ANTS)', aide: 'Photo d\'identité avec code numérique', auto: !!e.ephotoCode, autoTxt: e.ephotoCode ? 'code ' + e.ephotoCode : '' },
     { cle: 'domicile', ico: '🏠', nom: 'Justificatif de domicile', aide: 'De moins de 6 mois' },
   ];
   if (!e.naissance || e.naissance >= '1988-01-01') l.push({ cle: 'assr', ico: '🎓', nom: 'ASSR 2 ou ASR', aide: 'Pour les élèves nés à partir de 1988' });
@@ -98,6 +98,7 @@ function viewDossierEleve(id) {
       <div class="dos-jauge"><i style="width:${Math.round(100 * d.ok / d.total)}%"></i></div>
       <strong>${d.complet ? '✅ Dossier complet' : `📁 ${d.ok} pièce${d.ok > 1 ? 's' : ''} sur ${d.total}`}</strong>
       ${d.complet ? '' : `<span class="muted small">Manque : ${esc(d.manque.map((p) => p.nom).join(' · '))}</span>`}
+      <button class="btn dos-ants" data-action="antsPreparer" data-id="${id}">🏛️ Préparer pour l'ANTS</button>
     </div>
     <div class="dos-grille">
     ${l.map((p) => {
@@ -179,3 +180,89 @@ const DOSSIER_ACTIONS = {
     render();
   },
 };
+
+/* ---------- Préparer pour l'ANTS : tout copier-coller + les photos d'un coup ---------- */
+const fichierPropre = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
+
+function categorieAnts(e) {
+  const f = String(e.formation || '');
+  if (/passerelle/i.test(f)) return 'A';
+  if (/^A2$/i.test(f.trim())) return 'A2';
+  if (/^A$/i.test(f.trim())) return 'A';
+  return f || '';
+}
+
+function champsAnts(e) {
+  const dateFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+  return [
+    ['Nom de naissance', String(e.nom || '').toUpperCase()],
+    ['Prénom(s)', e.prenom || ''],
+    ['Date de naissance', dateFr(e.naissance)],
+    ['Lieu de naissance', e.lieuNaissance || ''],
+    ['Adresse', e.adresse || ''],
+    ['Code postal', e.cp || ''],
+    ['Ville', e.ville || ''],
+    ['Téléphone', String(e.tel || '').replace(/\s/g, '')],
+    ['E-mail', e.email || ''],
+    [/passerelle/i.test(e.formation || '') ? 'Catégorie demandée (passerelle A2 → A)' : 'Catégorie demandée', categorieAnts(e)],
+    ['Code e-photo', e.ephotoCode || ''],
+    ['N° NEPH', e.neph || ''],
+  ];
+}
+
+async function fichiersAnts(e) {
+  const photos = Pieces.cache.get(e.id) || await Pieces.charger(e.id);
+  const pieces = piecesDossier(e);
+  const n = {};
+  return photos.map((x) => {
+    const p = pieces.find((q) => q.cle === x.cle);
+    n[x.cle] = (n[x.cle] || 0) + 1;
+    const total = photos.filter((y) => y.cle === x.cle).length;
+    const nom = `${fichierPropre(e.nom).toUpperCase()}_${fichierPropre(e.prenom)}_${fichierPropre(p ? p.nom : x.cle)}${total > 1 ? '_' + n[x.cle] : ''}.jpg`;
+    const bin = atob(x.image.split(',')[1]);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return { nom, u8 };
+  });
+}
+
+async function openAnts(eid) {
+  const e = byId('eleves', eid); if (!e) return;
+  let photos = [];
+  try { photos = Pieces.cache.get(eid) || await Pieces.charger(eid); } catch (err) { /* hors ligne */ }
+  const champs = champsAnts(e);
+  const manquent = champs.filter(([, v]) => !v).map(([l]) => l).filter((l) => l !== 'N° NEPH');
+  const d = etatDossier(e);
+  const partage = !!(navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'x.jpg', { type: 'image/jpeg' })] }));
+  openModal({
+    title: `🏛️ ANTS : ${esc(eleveNom(e))}`,
+    wide: true,
+    body: `
+      <p class="small muted" style="margin-top:0">Ouvrez la demande sur le site de l'ANTS, puis copiez chaque info d'un clic et collez-la au bon endroit.</p>
+      ${manquent.length ? `<div class="alert warn small">✏️ À compléter sur la fiche : <b>${esc(manquent.join(', '))}</b> <button class="btn small" data-action="editEleve" data-id="${eid}">Compléter</button></div>` : ''}
+      <div class="ants-champs">${champs.map(([l, v]) => `<div class="ants-ligne ${v ? '' : 'vide'}"><span class="ants-lbl">${esc(l)}</span><span class="ants-val">${v ? esc(v) : '—'}</span>${v ? `<button class="btn small" data-action="antsCopier" data-v="${esc(v)}" aria-label="Copier ${esc(l)}">📋 Copier</button>` : '<span></span>'}</div>`).join('')}</div>
+      <div class="ants-photos">
+        <div class="lbl" style="margin:14px 0 6px">📷 Pièces justificatives : ${photos.length} photo${photos.length > 1 ? 's' : ''}${d.complet ? ' · ✅ dossier complet' : ` · manque ${esc(d.manque.map((p) => p.nom).join(', '))}`}</div>
+        ${photos.length ? `<div class="dos-photos">${photos.map((x) => `<img class="ants-mini" src="${x.image}" alt="">`).join('')}</div>` : '<p class="small muted">Aucune photo : prenez-les dans l\'onglet Dossier.</p>'}
+      </div>`,
+    foot: `${photos.length ? `<button class="btn" data-action="antsZip" data-id="${eid}">⬇️ Télécharger les photos</button>${partage ? `<button class="btn" data-action="antsPartager" data-id="${eid}" title="Enregistrer dans Fichiers, AirDrop vers le Mac…">📤 Envoyer</button>` : ''}` : ''}<span class="spacer"></span><a class="btn primary" href="https://permisdeconduire.ants.gouv.fr/" target="_blank" rel="noopener">Ouvrir l'ANTS ›</a>`,
+  });
+}
+
+Object.assign(DOSSIER_ACTIONS, {
+  antsPreparer(d) { openAnts(d.id); },
+  antsCopier(d, el) {
+    const fait = () => { const t = el.textContent; el.textContent = '✅ Copié'; el.classList.add('ok'); setTimeout(() => { el.textContent = t; el.classList.remove('ok'); }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(d.v).then(fait, () => toast('Copie impossible : sélectionnez le texte', true));
+  },
+  async antsZip(d) {
+    const e = byId('eleves', d.id);
+    const f = await fichiersAnts(e);
+    downloadBlob(xlsxZip(f.map((x) => [x.nom, x.u8]), 'application/zip'), `ANTS_${fichierPropre(e.nom).toUpperCase()}_${fichierPropre(e.prenom)}.zip`);
+  },
+  async antsPartager(d) {
+    const e = byId('eleves', d.id);
+    const files = (await fichiersAnts(e)).map((x) => new File([x.u8], x.nom, { type: 'image/jpeg' }));
+    try { await navigator.share({ files, title: `Pièces ANTS ${eleveNom(e)}` }); } catch (err) { /* annulé */ }
+  },
+});

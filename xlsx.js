@@ -13,13 +13,13 @@ const XLSX_CRC = (() => {
 function xlsxCrc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = XLSX_CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
 // Archive ZIP sans compression (suffit pour Excel)
-function xlsxZip(fichiers) {
+function xlsxZip(fichiers, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
   const enc = new TextEncoder();
   const parts = []; const central = []; let offset = 0;
   const u16 = (v) => [v & 0xff, (v >>> 8) & 0xff];
   const u32 = (v) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
   for (const [nom, contenu] of fichiers) {
-    const n = enc.encode(nom); const d = enc.encode(contenu); const crc = xlsxCrc32(d);
+    const n = enc.encode(nom); const d = contenu instanceof Uint8Array ? contenu : enc.encode(contenu); const crc = xlsxCrc32(d);
     const tete = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)]);
     parts.push(tete, n, d);
     central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), n);
@@ -27,7 +27,7 @@ function xlsxZip(fichiers) {
   }
   const tailleC = central.reduce((t, x) => t + x.length, 0);
   const fin = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleC), ...u32(offset), ...u16(0)]);
-  return new Blob([...parts, ...central, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([...parts, ...central, fin], { type });
 }
 
 const xlsxEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
