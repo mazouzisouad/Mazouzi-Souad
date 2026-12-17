@@ -95,7 +95,7 @@ function openQrInscription(agenceId) {
         <p class="small muted">Les demandes arrivent dans l'appli (bandeau « 📝 pré-inscription » sur le planning). Vous créez la fiche en un clic.</p>
         <input readonly value="${esc(lien)}" onclick="this.select()" class="pi-lien">
       </div>`,
-    foot: `<button class="btn" data-action="qrCopier" data-lien="${esc(lien)}">🔗 Copier le lien</button><span class="spacer"></span><button class="btn primary" data-action="qrAffiche" data-ag="${ag.id}">🖨️ Affiche à imprimer</button>`,
+    foot: `<button class="btn" data-action="qrCopier" data-lien="${esc(lien)}">🔗 Copier le lien</button><span class="spacer"></span><button class="btn" data-action="qrMontrer" data-ag="${ag.id}">📱 Montrer à l'élève</button><button class="btn primary" data-action="qrImprimer" data-ag="${ag.id}">🖨️ Imprimer</button>`,
   });
 }
 
@@ -138,6 +138,39 @@ const PREINSC_ACTIONS = {
   qrCopier(d) {
     (navigator.clipboard ? navigator.clipboard.writeText(d.lien) : Promise.reject())
       .then(() => toast('🔗 Lien copié'), () => toast('Copiez le lien affiché sous le QR code', true));
+  },
+  // Grand QR code à l'écran, pour que l'élève le scanne directement sur l'iPad
+  qrMontrer(d) {
+    const ag = DB.agences.find((a) => a.id === d.ag) || DB.agences[0];
+    const ec = ecoleDe(ag);
+    const div = document.createElement('div');
+    div.className = 'qr-plein';
+    div.innerHTML = `<div class="qr-plein-in">
+        <h2>📱 Scannez avec votre téléphone</h2>
+        <p>Ouvrez l'appareil photo et visez le code</p>
+        ${qrSvg(lienInscription(ag), 600)}
+        <p><b>${esc(ec.nom || ag.nom)}</b></p>
+        <button class="btn" type="button">✕ Fermer</button></div>`;
+    div.addEventListener('click', () => div.remove());
+    document.body.appendChild(div);
+  },
+  // Impression directe (iPad : AirPrint) d'une affiche avec le QR code
+  qrImprimer(d) {
+    const ag = DB.agences.find((a) => a.id === d.ag) || DB.agences[0];
+    const ec = ecoleDe(ag);
+    document.getElementById('qr-print')?.remove();
+    const div = document.createElement('div');
+    div.id = 'qr-print';
+    div.innerHTML = `<div class="qp-tete">${ec.logo ? `<img src="${ec.logo}" alt="">` : ''}<h1>Inscrivez-vous</h1><p>au permis moto en 2 minutes</p></div>
+      <div class="qp-qr">${qrSvg(lienInscription(ag), 420)}</div>
+      <h2>Scannez avec votre téléphone</h2>
+      <p class="qp-aide">Ouvrez l'appareil photo, visez le code, remplissez vos infos.<br>Nous vous rappelons très vite !</p>
+      <div class="qp-pied"><b>${esc(ec.nom || ag.nom)}</b><br>${esc([[ec.adresse, [ec.cp, ec.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), ec.tel].filter(Boolean).join(' · '))}</div>`;
+    document.body.appendChild(div);
+    document.body.classList.add('impression-qr');
+    const fin = () => { document.body.classList.remove('impression-qr'); div.remove(); window.removeEventListener('afterprint', fin); };
+    window.addEventListener('afterprint', fin);
+    setTimeout(() => window.print(), 50);
   },
   qrAffiche(d) {
     const ag = DB.agences.find((a) => a.id === d.ag) || DB.agences[0];
