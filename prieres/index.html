@@ -199,6 +199,16 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
 .rgrid button.td{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
 .rgrid button sup{position:absolute;top:1px;right:3px;font-size:10px;color:var(--madder)}
 @media(max-width:640px){.rgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.sadf{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.sadf label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.sadf input{font:inherit;font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+.sadf .amt{width:7.5em}.sadf .lbl{flex:1;min-width:9em}.sadf .lbl input{width:100%}
+.sl li .x{border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;width:36px;height:30px;padding:0}
+.sl li span:first-child small{display:block;color:var(--mute);font-size:13px}
+.mbars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:110px}
+.mbars div{display:grid;gap:4px;align-content:end;justify-items:center;height:100%;font-size:12px;color:var(--mute)}
+.mbars i{display:block;width:70%;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--rose)}
+.mbars div.cur i{background:var(--madder)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;z-index:9;max-width:min(92vw,420px);padding:14px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center;box-shadow:0 10px 30px -10px #0006;transition:opacity .3s,transform .3s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:860px){.panels,.tapis,.suivi{grid-template-columns:minmax(0,1fr)}}
@@ -305,6 +315,9 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
       <div class="suivi">
         <div class="panel wide"><h3>Comptes à rebours</h3><div class="cdg" id="cdg"></div><p>Dates selon le calendrier Umm al-Qura : elles peuvent changer d'un jour selon l'annonce de la lune en France.</p></div>
         <div class="panel"><h3>Ramadan à rattraper</h3><div id="ram" style="display:grid;gap:14px"></div></div>
+        <div class="panel"><h3>Sadaqa</h3><div id="sad" style="display:grid;gap:14px"></div>
+          <form class="sadf" id="sadForm"><label class="amt">Montant (€)<input id="sadA" inputmode="decimal" autocomplete="off" placeholder="10" required></label><label class="lbl">Pour qui, pour quoi (facultatif)<input id="sadT" maxlength="60" autocomplete="off" placeholder="Mosquée, cagnotte, voisin…"></label><button class="btn">Ajouter</button></form>
+          <div class="msg" id="sadMsg" role="status"></div></div>
         <div class="panel"><h3>Mon cycle</h3><div id="cyc" style="display:grid;gap:14px"></div></div>
         <div class="panel"><h3>Jeûnes recommandés à venir</h3><ul class="sl" id="up"></ul><p>Et chaque lundi et jeudi. Dates selon le calendrier Umm al-Qura : elles peuvent changer d'un jour selon l'observation de la lune en France.</p></div>
         <div class="panel"><h3>Direction de la Qibla</h3>
@@ -355,7 +368,7 @@ let sel={y:now0.y,m:now0.m,d:now0.d};
 let cfg={method:'12,12',asr:1};
 let months={};
 let rugSel=now0.y+'-'+pad(now0.m);
-let extra={owedBefore:0};
+let extra={owedBefore:0,sadaqa:[]};
 
 const LS='prieres-v1';
 try{const l=JSON.parse(localStorage.getItem(LS)||'{}');if(l.months)months=l.months;if(l.cfg)cfg=Object.assign(cfg,l.cfg);if(l.extra)extra=Object.assign(extra,l.extra)}catch(e){}
@@ -460,8 +473,29 @@ function ramCard(y,m,d,rec,rb){
 }
 const n0sel=()=>dn(sel.y,sel.m,sel.d);
 
+/* sadaqa */
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=v=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).format(v);
+const sadSum=pre=>(extra.sadaqa||[]).filter(x=>x.d.startsWith(pre)).reduce((a,x)=>a+x.a,0);
+function renderSadaqa(){
+  const mk=mKey(now0.y,now0.m),L=(extra.sadaqa||[]).filter(x=>x.d.startsWith(mk)).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+  const tot=sadSum(mk),yr=sadSum(String(now0.y)),bars=[];
+  for(let i=5;i>=0;i--){const t=new Date(Date.UTC(now0.y,now0.m-1-i,1)),k=mKey(t.getUTCFullYear(),t.getUTCMonth()+1);bars.push([k,sadSum(k),fmtDay(t.getUTCFullYear(),t.getUTCMonth()+1,1,{month:'short'})])}
+  const mx=Math.max(1,...bars.map(b=>b[1]));
+  $('sad').innerHTML=`<div class="big">${eur(tot)}<small>donnés en ${fmtDay(now0.y,now0.m,1,{month:'long'})}</small></div>
+    <p>${eur(yr)} depuis le début de ${now0.y}. « La sadaqa n'a jamais diminué un bien. » (Muslim)</p>
+    <div class="mbars" role="img" aria-label="Dons des 6 derniers mois">${bars.map(([k,v,l])=>`<div class="${k===mk?'cur':''}"><span>${v?eur(v):''}</span><i style="height:${Math.round(v/mx*70)}px"></i><span>${l}</span></div>`).join('')}</div>
+    ${L.length?'<ul class="sl">'+L.map(x=>{const[y,m,d]=x.d.split('-').map(Number);return `<li><span>${x.t?esc(x.t):'Sadaqa'}<small>${cap(fmtDay(y,m,d,{weekday:'long',day:'numeric'}))}</small></span><span>${eur(x.a)} <button class="x" data-sid="${x.id}" aria-label="Supprimer ce don">×</button></span></li>`}).join('')+'</ul>':'<p>Aucun don noté ce mois-ci.</p>'}`;
+}
+$('sadForm').addEventListener('submit',e=>{e.preventDefault();const a=parseFloat($('sadA').value.replace(/\s/g,'').replace(',','.'));
+  if(!(a>0)||a>1e6){$('sadMsg').textContent='Indique un montant, par exemple 10 ou 2,50.';return}
+  (extra.sadaqa=extra.sadaqa||[]).push({id:Date.now(),d:todayKey,a:Math.round(a*100)/100,t:$('sadT').value.trim().slice(0,60)});
+  $('sadA').value='';$('sadT').value='';$('sadMsg').textContent="Qu'Allah l'accepte.";lsPut();renderSadaqa();checkRewards(true)});
+$('sad').addEventListener('click',e=>{const b=e.target.closest('button[data-sid]');if(!b)return;extra.sadaqa=extra.sadaqa.filter(x=>x.id!==+b.dataset.sid);lsPut();renderSadaqa()});
+
 /* vue suivi */
 function renderSuivi(){
+  renderSadaqa();
   $('cdg').innerHTML=[[9,1,'Ramadan'],[10,1,'Aïd al-Fitr'],[12,9,"Jour d'Arafa"],[12,10,'Aïd al-Adha']].map(([hm,hd,t])=>{const rb=hm===9?ramBounds(dn(now0.y,now0.m,now0.d)):null;if(rb)return `<div><strong>Ramadan en cours</strong><b>J${rb.day}<small>sur ${rb.len}</small></b><span>Encore ${rb.len-rb.day} jour${rb.len-rb.day>1?'s':''} de jeûne après aujourd'hui</span></div>`;const x=nextHijri(hm,hd);if(!x)return'';const q=fromDn(x.n);
     return `<div><strong>${t}</strong><b>${x.i?x.i:"Aujourd'hui"}${x.i?`<small>jour${x.i>1?'s':''}</small>`:''}</b><span>${cap(fmtDn(x.n,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><span>${hijriDM(q.y,q.m,q.d)} ${x.hy}</span></div>`}).join('');
   const R=ramStats(),nr=nextRamadan(),tot=R.owed+extra.owedBefore,pc=tot?Math.min(100,R.qada/tot*100):0,tr=dayRec(now0.y,now0.m,now0.d)||{};
@@ -546,7 +580,8 @@ function renderBilan(){
     ${rated.length>1&&rated[0][1]>rated[rated.length-1][1]?`<div><b>${rated[0][0]}</b><span>ta prière la plus régulière</span></div><div><b>${rated[rated.length-1][0]}</b><span>la prière à soigner</span></div>`:''}
     <div><b>${o.fast}</b><span>jour${o.fast>1?'s':''} jeûné${o.fast>1?'s':''}</span></div>
     <div><b>${o.kahf} / ${o.fri}</b><span>vendredis avec Al-Kahf</span></div>
-    <div><b>${o.doua}</b><span>jour${o.doua>1?'s':''} avec doua</span></div></div>`;
+    <div><b>${o.doua}</b><span>jour${o.doua>1?'s':''} avec doua</span></div>
+    <div><b>${eur(sadSum(rugSel))}</b><span>de sadaqa</span></div></div>`;
 }
 
 /* récompenses */
@@ -559,7 +594,7 @@ function badgeList(){
    ['full1','☾','Première journée 5 sur 5',full,1],['s3','✦','3 jours d\'affilée',s.best,3],['s7','✧','Une semaine complète',s.best,7],['s30','❀','Un mois complet',s.best,30],
    ['p100','✿','100 prières',pr,100],['p500','❁','500 prières',pr,500],['p1000','✺','1 000 prières',pr,1000],
    ['fajr7','☀','Fajr à l\'heure 7 jours de suite',fb,7],['kahf4','📖','Al-Kahf 4 vendredis',kahf,4],
-   ['fast1','🌙','Premier jeûne',fast,1],['fast10','🌛','10 jours jeûnés',fast,10],['doua7','🤲','Douas 7 jours',doua,7],
+   ['fast1','🌙','Premier jeûne',fast,1],['fast10','🌛','10 jours jeûnés',fast,10],['doua7','🤲','Douas 7 jours',doua,7],['sad1','💝','Première sadaqa notée',(extra.sadaqa||[]).length,1],
    ['ram','✓','Ramadan rattrapé',R.owed+extra.owedBefore>0&&R.left===0?1:0,1]].map(([id,ic,t,v,g])=>({id,ic,t,v:Math.min(v,g),g,on:v>=g}));
 }
 function renderMedals(){$('medals').innerHTML=badgeList().map(b=>`<div class="medal${b.on?' on':''}"><i aria-hidden="true">${b.ic}</i><b>${b.t}</b><span>${b.on?'Obtenue':b.v+' / '+b.g}</span></div>`).join('')}
@@ -662,7 +697,7 @@ function buildIcs(nm,before,kahf,sunna){
 }
 const remMsg=t=>{$('remMsg').textContent=t};
 $('expBtn').onclick=async()=>{const txt=JSON.stringify({months,cfg,extra});$('bak').value=txt;try{await navigator.clipboard.writeText(txt);remMsg('Sauvegarde copiée : colle-la dans tes notes ou envoie-la-toi par e-mail.')}catch(e){$('bak').select();remMsg('Sauvegarde affichée ci-dessous : copie-la.')}};
-$('impBtn').onclick=()=>{try{const o=JSON.parse($('bak').value);if(!o||typeof o.months!=='object')throw 0;months=o.months;if(o.cfg)cfg=Object.assign(cfg,o.cfg);if(o.extra)extra=Object.assign({owedBefore:0},o.extra);lsPut();renderAll();remMsg('Sauvegarde restaurée.')}catch(e){remMsg("Ce texte n'est pas une sauvegarde valide.")}};
+$('impBtn').onclick=()=>{try{const o=JSON.parse($('bak').value);if(!o||typeof o.months!=='object')throw 0;months=o.months;if(o.cfg)cfg=Object.assign(cfg,o.cfg);if(o.extra)extra=Object.assign({owedBefore:0,sadaqa:[]},o.extra);lsPut();renderAll();remMsg('Sauvegarde restaurée.')}catch(e){remMsg("Ce texte n'est pas une sauvegarde valide.")}};
 $('icsBtn').onclick=()=>{
   const data=buildIcs(+$('icsLen').value,+$('icsBefore').value,$('icsKahf').checked,$('icsSunna').checked);
   try{const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
