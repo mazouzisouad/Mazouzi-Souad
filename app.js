@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · jours fériés et fermetures';
+const APP_VERSION = '2026-12-17 · message à tous les élèves';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2514,6 +2514,7 @@ function viewEleves() {
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
     ${(() => { const n = nbDoublons(); return `<button class="btn ${n ? 'warn-btn' : ''}" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons${n ? ` <span class="count">${n}</span>` : ''}</button>`; })()}
     <button class="btn" data-action="${preinscriptions().length ? 'voirPreinscriptions' : 'qrInscription'}" title="QR code à l'accueil : le futur élève se pré-inscrit avec son téléphone">📱 QR inscription${preinscriptions().length ? ` <span class="count">${preinscriptions().length}</span>` : ''}</button>
+    <button class="btn" data-action="annonce" title="Une info pour tous les élèves : fermeture, piste fermée, météo…">📢 Message à tous</button>
     <button class="btn" data-action="importEleves" title="PDF « Statistiques élèves » d'AGX, Excel ou CSV">📥 Importer des élèves</button>
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
   </div>
@@ -4398,7 +4399,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
