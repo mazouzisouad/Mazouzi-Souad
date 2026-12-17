@@ -362,7 +362,7 @@ const Cloud = {
           heureMax: (db.settings && db.settings.heureMax) || '20:00',
         },
       },
-      eleves_planning: (db.eleves || []).map((e) => ({ id: e.id, nom: e.nom || '', prenom: e.prenom || '', agenceId: e.agenceId || '', tel: e.tel || '', formation: e.formation || '', statut: e.statut || '' })),
+      eleves_planning: (db.eleves || []).map((e) => ({ id: e.id, nom: e.nom || '', prenom: e.prenom || '', agenceId: e.agenceId || '', tel: e.tel || '', formation: e.formation || '', statut: e.statut || '', postit: e.postit || '' })),
     };
   },
 

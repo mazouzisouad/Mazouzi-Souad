@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · bilan du mois (sans bandeau)';
+const APP_VERSION = '2026-12-17 · post-it élève';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -762,6 +762,7 @@ function panneauEleve(e, du, nbJours) {
       <div><strong class="pa-lien" data-action="plFiche" data-id="${e.id}" title="Ouvrir sa fiche">${esc(eleveNom(e))} ›</strong>${agenceBadge(a)}${e.tel ? `<div class="small"><a href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a></div>` : ''}</div>
       <button class="btn small ghost pa-x" data-action="plSansEleve" aria-label="Fermer">✕</button>
     </div>
+    ${postitHtml(e, true)}
     <div class="pa-chiffres">
       <div><b>${fmtH(c.heuresFaites)}</b><span>faites</span></div>
       <div><b>${fmtH(c.heuresPrevues)}</b><span>prévues</span></div>
@@ -1129,7 +1130,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
       ${s.lieu && !etroit ? `<div class="c-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     </div>`;
     }
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}">
+    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
@@ -2635,6 +2636,7 @@ function viewFiche(id) {
         <h1>${esc(e.prenom)} ${esc(e.nom.toUpperCase())}</h1>
         <div class="row" style="margin-top:4px">${agenceBadge(a)} <span class="muted">${esc(e.formation || '')}</span> <span class="badge veh-${vehiculeHabituel(e.id)}" title="Se change avec ✏️">${VEHICULES[vehiculeHabituel(e.id)]}</span>
           ${e.tel ? `<a class="muted" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a>` : ''}</div>
+        ${postitHtml(e, true)}
       </div>
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
@@ -4399,7 +4401,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne

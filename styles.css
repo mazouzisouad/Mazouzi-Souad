@@ -1807,3 +1807,11 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 .bil-heros div { background: #fff7ed; border-radius: 12px; padding: 12px; display: grid; }
 .bil-heros b { font-size: 24px; color: #c2410c; }
 .bil-heros span { font-size: 13px; color: #64748b; }
+
+/* ---------- Post-it élève ---------- */
+.postit { display: block; width: fit-content; max-width: 100%; margin: 8px 0 2px; padding: 6px 10px; background: #fef08a; color: #422006; border: 0; border-radius: 3px 3px 10px 3px; box-shadow: 0 2px 5px rgba(0,0,0,.15); font: inherit; font-size: 13px; text-align: left; transform: rotate(-1deg); cursor: default; overflow-wrap: anywhere; }
+button.postit { cursor: pointer; }
+.postit-ajout { display: inline-block; margin-top: 6px; padding: 0; background: none; border: 0; color: var(--muted, #64748b); font: inherit; font-size: 12px; cursor: pointer; opacity: .75; }
+.postit-ajout:hover { opacity: 1; text-decoration: underline; }
+.postit-saisie { width: 100%; box-sizing: border-box; background: #fef9c3; color: #422006; border: 1px solid #facc15; border-radius: 6px; padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
+.pe-tete + .postit { margin: 6px 0 4px; }
