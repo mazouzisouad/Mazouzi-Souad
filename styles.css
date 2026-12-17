@@ -1693,3 +1693,25 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 .pi-qr p { margin: 4px 0; }
 .pi-lien { width: 100%; font-size: 12px; color: var(--muted, #64748b); }
 .pi-ag { margin-bottom: 10px; flex-wrap: wrap; }
+
+/* ---------- Dossier de l'élève (pièces) ---------- */
+.dos-tete { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: #fff7ed; margin-bottom: 12px; }
+.dos-tete.ok { background: #f0fdf4; }
+.dos-jauge { height: 8px; background: #fed7aa; border-radius: 99px; overflow: hidden; }
+.dos-tete.ok .dos-jauge { background: #bbf7d0; }
+.dos-jauge i { display: block; height: 100%; background: var(--warn, #f59e0b); border-radius: 99px; }
+.dos-tete.ok .dos-jauge i { background: var(--ok, #16a34a); }
+.dos-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.dos-piece { border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.dos-piece.ok { border-color: #86efac; background: #f7fef9; }
+.dos-haut { display: flex; align-items: center; gap: 10px; }
+.dos-ico { font-size: 24px; }
+.dos-nom { display: grid; flex: 1; min-width: 0; }
+.dos-coche { width: 34px; height: 34px; flex: none; border-radius: 10px; border: 2px solid #cbd5e1; background: #fff; font-size: 20px; font-weight: 800; color: #fff; cursor: pointer; display: grid; place-items: center; }
+.dos-coche.on { background: var(--ok, #16a34a); border-color: var(--ok, #16a34a); }
+.dos-photos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dos-mini { padding: 0; border: 1px solid var(--line, #e2e8f0); border-radius: 8px; overflow: hidden; width: 58px; height: 44px; cursor: zoom-in; background: #fff; }
+.dos-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dos-ajout { border: 1px dashed #94a3b8; border-radius: 8px; padding: 0 12px; height: 44px; display: inline-flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 14px; }
+.dos-ajout:hover { background: #f8fafc; }
+.dos-grande { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; border-radius: 8px; }

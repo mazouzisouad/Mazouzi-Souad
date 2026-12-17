@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-16 · pré-inscription par QR code';
+const APP_VERSION = '2026-12-17 · QR inscription, dossier de l\'élève';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2607,6 +2607,8 @@ function viewFiche(id) {
     contenu = viewSuiviEleve(id);
   } else if (o === 'contrats') {
     contenu = viewContratsEleve(id);
+  } else if (o === 'dossier') {
+    contenu = viewDossierEleve(id);
   } else {
     contenu = `<dl class="kv">
       <dt>Agence</dt><dd>${esc(a?.nom || '—')}</dd>
@@ -2652,6 +2654,7 @@ function viewFiche(id) {
       <div><span>Examen plateau</span><strong class="exam-res ${ex.exam_plateau.cls}">${ex.exam_plateau.txt}</strong></div>
       <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
       ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${alerteHeures(id, ex)} ${alertePaiementExamen(id, ex.type)} ${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
+      ${tuileDossier(e)}
       ${(() => { const c = compteEleve(id); return `<div class="clickable" data-action="ongletFiche" data-o="compte"><span>${c.forfait ? '📦 ' + esc(c.forfait.libelle) : 'Sans forfait'}</span><strong style="color:${c.reste > 0.005 || c.montantNonPaye > 0.005 ? 'var(--bad)' : 'var(--ok)'}">${c.montantNonPaye > 0.005 ? '⚠️ ' + eur(c.montantNonPaye) + ' à encaisser' : c.reste > 0.005 ? 'Reste ' + eur(c.reste) : 'À jour ✅'}</strong></div>`; })()}
     </div>
     <div class="seg" style="margin:14px 0 12px">
@@ -2659,6 +2662,7 @@ function viewFiche(id) {
       <button class="${o === 'suivi' ? 'on' : ''}" data-action="ongletFiche" data-o="suivi">📋 Suivi ${(DB.suivi || []).some((x) => x.eleveId === id) ? `<span class="muted small">(${DB.suivi.filter((x) => x.eleveId === id).length})</span>` : ''}</button>
       <button class="${o === 'compte' ? 'on' : ''}" data-action="ongletFiche" data-o="compte">Compte</button>
       <button class="${o === 'contrats' ? 'on' : ''}" data-action="ongletFiche" data-o="contrats">Contrats ${DB.contrats.some((c) => c.eleveId === id && c.statut !== 'signe') ? '<span class="count">!</span>' : ''}</button>
+      <button class="${o === 'dossier' ? 'on' : ''}" data-action="ongletFiche" data-o="dossier">📁 Dossier ${etatDossier(e).complet ? '✅' : ''}</button>
       <button class="${o === 'infos' ? 'on' : ''}" data-action="ongletFiche" data-o="infos">Infos</button>
     </div>
     ${contenu}
@@ -4391,7 +4395,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
