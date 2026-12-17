@@ -1773,3 +1773,24 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
   #qr-print .qp-pied { margin-top: 26px; font-size: 15px; }
   @page { size: A4; margin: 10mm; }
 }
+
+/* ---------- Jours fériés et fermetures ---------- */
+.ag-ferme { position: absolute; inset: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: center; padding-top: 14px; cursor: not-allowed;
+  background: repeating-linear-gradient(135deg, rgba(148,163,184,.22) 0 8px, rgba(148,163,184,.10) 8px 16px), rgba(241,245,249,.85); }
+.ag-ferme span { background: #fff; border: 1px solid #cbd5e1; border-radius: 99px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; max-width: 95%; overflow: hidden; text-overflow: ellipsis; }
+.mc-j.ferme { color: #94a3b8; text-decoration: line-through; background: repeating-linear-gradient(135deg, #f1f5f9 0 3px, transparent 3px 6px); }
+.fer-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.fer-j { display: grid; text-align: left; gap: 0; font: inherit; border: 1px solid #e2e8f0; border-radius: 10px; padding: 7px 10px; background: #f8fafc; cursor: pointer; color: inherit; }
+.fer-j small { color: #64748b; font-size: 12px; text-transform: capitalize; }
+.fer-j b { font-size: 12px; color: #475569; }
+.fer-j.ouvert { background: #f0fdf4; border-color: #86efac; }
+.fer-j.ouvert b { color: #15803d; }
+.fer-fx { display: grid; gap: 6px; margin-bottom: 8px; }
+.fer-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 10px; }
+.fer-f.passee { opacity: .55; }
+.fer-ajout { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.fer-ajout label { display: grid; gap: 2px; font-size: 13px; color: #64748b; }
+.fer-ajout .fer-nom { flex: 1; min-width: 160px; }
+.agenda.groupes .ag-ferme span { display: none; }
+.ag-ferme-tete { display: block; font-size: 11px; font-weight: 700; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-dayhead.ferme strong { color: #94a3b8; text-decoration: line-through; }

@@ -26,7 +26,7 @@ function trouverCreneaux(eid, { type, moment = 'tous', mon = '', nb = 6, jours =
   for (let i = 0; i < jours && res.length < nb; i++) {
     const date = addDays(auj, i);
     const js = parseISO(date).getDay();
-    if (js === 0 || (moment === 'samedi' && js !== 6)) continue;
+    if (js === 0 || (moment === 'samedi' && js !== 6) || fermetureLe(date)) continue;
     // une seule leçon par jour pour l'élève
     if (DB.seances.some((x) => x.date === date && !x.annule && x.eleves.some((q) => q.eleveId === eid && q.statut !== 'excuse'))) continue;
     const trop = (t) => date === auj && t < nowMin + 60;

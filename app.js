@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · sans point de la semaine';
+const APP_VERSION = '2026-12-17 · jours fériés et fermetures';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -897,7 +897,7 @@ function miniCalendrier() {
     const d = addDays(debut, i);
     if (i === 35 && !d.startsWith(mois)) break;
     const choisi = semaine ? mondayOf(d) === lundiSel : d === UI.date;
-    cases += `<button type="button" class="mc-j ${d.startsWith(mois) ? '' : 'autre'} ${d === auj ? 'auj' : ''} ${choisi ? 'choisi' : ''} ${avecLecon.has(d) ? 'pris' : ''}" data-action="calAller" data-date="${d}">${parseISO(d).getDate()}</button>`;
+    cases += `<button type="button" class="mc-j ${d.startsWith(mois) ? '' : 'autre'} ${d === auj ? 'auj' : ''} ${choisi ? 'choisi' : ''} ${avecLecon.has(d) ? 'pris' : ''} ${fermetureLe(d) ? 'ferme' : ''}" data-action="calAller" data-date="${d}">${parseISO(d).getDate()}</button>`;
   }
   const titre = premier.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return `<div class="mini-cal">
@@ -963,7 +963,7 @@ function agendaGrid(cols) {
   return `
   <div class="agenda-wrap" id="agenda">
     <div class="agenda ${ROW_H < 26 ? 'compact' : ''} ${groupes ? 'groupes' : ''} ${cols.length > 3 ? 'serre' : ''} ${lignes ? 'lignes' : ''} ${UI.eleveSel ? 'avec-sel' : ''}" style="--cols:${cols.length};${gabarit}">
-      ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong></div>`).join('')}` : ''}
+      ${groupes ? `<div class="ag-corner"></div>${cols.filter((c) => c.debutJour).map((c) => `<div class="ag-dayhead ${c.today ? 'today' : ''} ${fermetureLe(c.date) ? 'ferme' : ''}" style="grid-column: span ${c.nbJour}"><strong class="cap">${esc(c.jour)}</strong>${(() => { const f = fermetureLe(c.date); return f ? `<span class="ag-ferme-tete">${f.ferie ? '🎌' : '🔒'} ${esc(f.nom)}</span>` : ''; })()}</div>`).join('')}` : ''}
       <div class="ag-corner"></div>
       ${cols.map((c) => {
         const ss = DB.seances.filter((s) => s.date === c.date && s.moniteurId === c.mon);
@@ -991,7 +991,7 @@ function agendaGrid(cols) {
           }).join('');
         const line = c.date === todayISO() && nowMin >= hMin && nowMin <= hMax
           ? `<div class="ag-now ${cols.findIndex((x) => x.date === c.date) === ci ? 'moto' : ''}" style="top:${((nowMin - hMin) / 30) * ROW_H}px"></div>` : '';
-        return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''} ${c.vide ? 'vide' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${blocSelection(c, hMin)}${line}</div>`;
+        return `<div class="ag-col ${c.debutJour ? 'debut-jour' : ''} ${c.today ? 'today' : ''} ${c.vide ? 'vide' : ''}" style="height:${H}px" data-date="${c.date}" data-mon="${c.mon}">${slots}${blocFermeture(c)}${c.mon ? blocsAbsence(c, hMin, hMax) : ''}${blocks}${blocSelection(c, hMin)}${line}</div>`;
       }).join('')}
     </div>
   </div>`;
@@ -2344,6 +2344,8 @@ function seanceConflicts(s) {
   const memeCreneau = avant && avant.date === s.date && avant.debut === s.debut && avant.fin === s.fin && avant.moniteurId === s.moniteurId;
   const absent = !memeCreneau && s.moniteurId && s.date ? absenceSur(s.moniteurId, s.date, toMin(s.debut), toMin(s.fin)) : null;
   if (absent) errors.push(messageAbsence(s.moniteurId, absent));
+  const ferme = !(avant && avant.date === s.date) && fermetureLe(s.date); // jour férié ou fermeture
+  if (ferme) errors.push(messageFermeture(s.date, ferme));
   for (const o of DB.seances.filter((x) => x.id !== s.id && !x.annule && overlaps(x, s))) {
     // un moniteur peut avoir plusieurs rendez-vous en même temps (leçon, prépa, examen blanc, examen…)
     // tant que c'est tout en plateau ou tout en circulation ; jamais plateau et circulation en même temps
@@ -3413,6 +3415,7 @@ function viewParametres() {
       </form>
       <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn primary" data-action="saveSettings">Enregistrer</button></div>
     </div>
+    ${carteFermetures()}
     <div class="card">
       <h2>🎨 Couleurs des documents</h2>
       <p class="muted small">Carte de rendez-vous, factures et contrats.</p>
@@ -4395,7 +4398,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
