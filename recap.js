@@ -97,10 +97,9 @@ function detailJours(r) {
   const lecons = DB.seances.filter((s) => s.moniteurId === r.m.id && seanceCompte(s));
   return `<div class="rcp-jours">${jours.map(([d, j]) => {
     const l = lecons.filter((s) => s.date === d).sort((a, b) => a.debut.localeCompare(b.debut));
-    return `<details class="rcp-jour ${j.chevauche > 0.01 ? 'chev' : ''}"><summary><span class="d">${esc(fmtDayHead(d))}</span>
-      <b>${fmtH(j.faites + j.prevues)}</b>${j.prevues > 0.01 ? ` <span class="muted small">(${fmtH(j.prevues)} à venir)</span>` : ''}
-      ${j.chevauche > 0.01 ? `<span class="badge warn" title="Des leçons de ce moniteur se superposent : le temps commun n'est compté qu'une fois">⚠️ ${fmtH(j.chevauche)} en même temps</span>` : ''}</summary>
-      ${l.map((x) => `<div class="small rcp-l" data-action="recapVoirJour" data-date="${x.date}">${x.debut}–${x.fin} · ${TYPES[x.type].short} · ${participants(x).length} élève${participants(x).length > 1 ? 's' : ''} · ${fmtH(durH(x))}</div>`).join('')}
+    return `<details class="rcp-jour"><summary><span class="d">${esc(fmtDayHead(d))}</span>
+      <b>${fmtH(j.faites + j.prevues)}</b>${j.prevues > 0.01 ? ` <span class="muted small">(${fmtH(j.prevues)} à venir)</span>` : ''}</summary>
+      ${l.map((x) => `<div class="small rcp-l" data-action="recapVoirJour" data-date="${x.date}">${x.debut}–${x.fin} · ${TYPES[x.type].short} · ${fmtH(durH(x))}</div>`).join('')}
     </details>`;
   }).join('')}<div class="rcp-jour-total">Total : <b>${fmtH(r.faites)}</b> faites${r.prevues ? ` + ${fmtH(r.prevues)} à venir` : ''}</div></div>`;
 }

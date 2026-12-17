@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · élèves endormis';
+const APP_VERSION = '2026-12-17 · récap moniteur : heures seulement';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
