@@ -1801,3 +1801,9 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 .ann-qui { background: #f8fafc; border-radius: 10px; padding: 8px 12px; }
 .ann-qui b { font-size: 18px; }
 .ann-modeles { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- Bilan du mois ---------- */
+.bil-heros { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.bil-heros div { background: #fff7ed; border-radius: 12px; padding: 12px; display: grid; }
+.bil-heros b { font-size: 24px; color: #c2410c; }
+.bil-heros span { font-size: 13px; color: #64748b; }

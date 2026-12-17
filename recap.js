@@ -173,6 +173,7 @@ function viewRecap() {
     <div class="rcp-mois"><button data-action="recapMois" data-d="-1" aria-label="Mois précédent">◀</button>
       <input type="month" value="${mois}" data-on-change="recapMoisChoisi" aria-label="Mois"><button data-action="recapMois" data-d="1" aria-label="Mois suivant">▶</button></div>
     <div class="spacer"></div>
+    <button class="btn" data-action="bilanRecap" title="Le bilan de ce mois, prêt à envoyer à la direction">📧 Bilan par e-mail</button>
     <button class="btn" data-action="recapExport">⬇️ Export Excel</button>
   </div>
   <div class="rcp-heros">
