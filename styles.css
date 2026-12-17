@@ -1715,3 +1715,26 @@ tr.annulee td .badge.warn, tr.annulee td .small { display: inline-block; text-de
 .dos-ajout { border: 1px dashed #94a3b8; border-radius: 8px; padding: 0 12px; height: 44px; display: inline-flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 14px; }
 .dos-ajout:hover { background: #f8fafc; }
 .dos-grande { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; border-radius: 8px; }
+
+/* ---------- Trouve-moi un créneau ---------- */
+.pa-trouver { width: 100%; margin: 8px 0 2px; padding: 10px; border-radius: 10px; border: 0; cursor: pointer; font: inherit; font-weight: 700; color: #fff; background: linear-gradient(135deg, #f97316, #db2777); box-shadow: 0 2px 6px rgba(219,39,119,.25); }
+.pa-trouver:hover { filter: brightness(1.05); }
+.cr-filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.cr-filtres .seg { flex-wrap: wrap; }
+.cr-filtres select { width: auto; }
+.cr-poses { background: #f0fdf4; color: #166534; border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; }
+.cr-liste { display: grid; gap: 8px; }
+.cr-carte { display: grid; grid-template-columns: minmax(130px, auto) 1fr auto auto; align-items: center; gap: 12px; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+.cr-carte:hover { border-color: #f97316; background: #fff7ed; }
+.cr-date { display: grid; }
+.cr-date b { text-transform: capitalize; }
+.cr-date span { font-size: 18px; font-weight: 800; }
+.cr-qui { display: flex; align-items: center; gap: 6px; }
+.cr-tag { font-size: 13px; background: #f1f5f9; border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
+.cr-tag.groupe { background: #e0f2fe; color: #075985; }
+.cr-go { font-weight: 800; color: #f97316; white-space: nowrap; }
+@media (max-width: 640px) {
+  .cr-carte { grid-template-columns: 1fr auto; }
+  .cr-qui, .cr-tag { grid-column: 1; justify-self: start; }
+  .cr-go { grid-column: 2; grid-row: 1 / span 3; }
+}

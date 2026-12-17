@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · QR inscription, dossier de l\'élève';
+const APP_VERSION = '2026-12-17 · trouve-moi un créneau, dossier, QR inscription';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -771,6 +771,7 @@ function panneauEleve(e, du, nbJours) {
     ${c.montantNonPaye > 0.005 ? `<div class="small txt-bad">⚠️ ${eur(c.montantNonPaye)} à encaisser</div>` : c.reste > 0.005 ? `<div class="small txt-bad">Reste à payer : ${eur(c.reste)}</div>` : ''}
     <div class="pa-type">${['plateau', 'circulation'].map((t) => `<button type="button" class="${typePose(e.id) === t ? 'on' : ''} ${t}" data-action="plTypePose" data-t="${t}" data-id="${e.id}">${ICONE_TYPE[t]} ${TYPES[t].label}</button>`).join('')}</div>
     <div class="pa-mode">${Object.entries(MODES_POSE).map(([k, l]) => `<button type="button" class="${modePose(e.id) === k ? 'on' : ''} ${k}" data-action="plModePose" data-m="${k}" data-id="${e.id}">${l}</button>`).join('')}</div>
+    <button class="pa-trouver" data-action="trouverCreneau" data-id="${e.id}">✨ Trouve-moi un créneau</button>
     <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)].replace(/^\S+\s/, '').toLowerCase() : ''}</b>.</div>
     ${(() => { const nv = rdvNouveaux(e.id).length; return nv ? `<button class="pa-carte-nouv" data-action="carteRdv" data-id="${e.id}" title="Ces rendez-vous ne lui ont pas encore été envoyés"><span>📇</span><span><b>${nv} nouveau${nv > 1 ? 'x' : ''} RDV</b> pas encore envoyé${nv > 1 ? 's' : ''}<small>Envoyer sa carte de RDV ›</small></span></button>` : ''; })()}
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
@@ -2640,6 +2641,7 @@ function viewFiche(id) {
       </div>
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
+        <button class="btn" data-action="trouverCreneau" data-id="${id}" title="Les prochains créneaux libres pour cet élève, placés en un clic">✨ Trouve-moi un créneau</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
         ${e.statut === 'obtenu' && !e.avisDemande ? `<button class="btn" data-action="feliOuvrir" data-id="${id}" title="Félicitations + demander un avis Google">⭐ Avis</button>` : ''}
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
@@ -3674,7 +3676,9 @@ const ACTIONS = {
       if (a.nouvelle) DB.seances = DB.seances.filter((x) => x.id !== a.nouvelle);
       if (a.supprimee && !byId('seances', a.supprimee.id)) DB.seances.push(a.supprimee);
       for (const v of a.avant) { const x = byId('seances', v.id); if (x) x.eleves = v.eleves; }
-      GLISSE.annuler = null; save(); render(); return toast('Déplacement annulé');
+      GLISSE.annuler = null; save(); render();
+      if (document.querySelector('.cr-filtres')) { UI_CR.poses.pop(); openTrouverCreneau(UI_CR.eid); } // « Trouve-moi un créneau » ouvert : on rafraîchit
+      return toast('Déplacement annulé');
     }
     const s = byId('seances', a.id); if (!s) return;
     Object.assign(s, a.avant); GLISSE.annuler = null;
@@ -4395,7 +4399,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, SEMAINE_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
