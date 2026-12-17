@@ -209,6 +209,11 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
 .mbars div{display:grid;gap:4px;align-content:end;justify-items:center;height:100%;font-size:12px;color:var(--mute)}
 .mbars i{display:block;width:70%;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--rose)}
 .mbars div.cur i{background:var(--madder)}
+.gear{display:grid;place-items:center;width:40px;height:40px;margin-top:4px;border-radius:50%;color:var(--bandmute);text-decoration:none;font-size:22px;flex:none}
+.gear:hover,.gear[aria-current=page]{background:#ffffff66;color:var(--bandink)}
+.back{display:grid;place-items:center;text-decoration:none;color:var(--ink)}
+.regl{max-width:640px;margin:0 auto}
+.panels.one{grid-template-columns:minmax(0,1fr)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;z-index:9;max-width:min(92vw,420px);padding:14px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center;box-shadow:0 10px 30px -10px #0006;transition:opacity .3s,transform .3s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:860px){.panels,.tapis,.suivi{grid-template-columns:minmax(0,1fr)}}
@@ -235,7 +240,7 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
 <header class="band top">
   <div class="wrap">
     <div class="head">
-      <div><h1>Mes prières</h1><div class="dates" id="dates">Paris</div></div>
+      <div style="display:flex;gap:12px;align-items:flex-start"><div><h1>Mes prières</h1><div class="dates" id="dates">Paris</div></div><a href="#reglages" class="gear" id="gear" aria-label="Réglages">⚙︎</a></div>
       <div class="cd" id="cd"><span>Prochaine prière</span><b>--</b></div>
     </div>
     <nav class="tabs" aria-label="Vues">
@@ -258,34 +263,13 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
       <div class="notes" id="notes"></div>
       <div class="save" id="save"></div>
       <div class="panel inst" id="install" hidden><h3>Installer l'appli</h3><p>Dans Safari, appuie sur le bouton Partager <b>⬆︎</b>, puis sur <b>« Sur l'écran d'accueil »</b>. L'appli « Prières » apparaît avec son icône, et marche même sans internet.</p></div>
-      <div class="panels">
+      <div class="panels one">
         <div class="panel">
           <div class="swr">
             <div><span class="lab" id="rl">J'ai mes règles ce jour-là</span><p>Les prières sont dispensées et ne se rattrapent pas.</p></div>
             <button class="sw" id="regles" role="switch" aria-checked="false" aria-labelledby="rl"></button>
           </div>
           <div><span class="lab">Jeûne</span><div class="chips" id="fast"></div><p id="fastHint" style="margin-top:6px"></p></div>
-        </div>
-        <div class="panel">
-          <h3>Rappels à l'heure de la prière</h3>
-          <p>Ajoute les horaires à ton calendrier : chaque prière devient un rendez-vous avec une alarme, et ton iPhone sonne à l'heure, même verrouillé.</p>
-          <div class="set">
-            <label for="icsLen">Période<select id="icsLen"><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option></select></label>
-            <label for="icsBefore">Alarme<select id="icsBefore"><option value="0">À l'heure exacte</option><option value="5">5 min avant</option><option value="10">10 min avant</option><option value="15">15 min avant</option></select></label>
-            <button class="btn" id="icsBtn">Ajouter à mon calendrier</button>
-          </div>
-          <label class="ck"><input type="checkbox" id="icsKahf" checked> Vendredi à 10 h : rappel de la sourate Al-Kahf</label>
-          <label class="ck"><input type="checkbox" id="icsSunna" checked> La veille à 21 h : jeûnes recommandés (Arafa, Achoura, jours blancs)</label>
-          <div class="msg" id="remMsg" role="status"></div>
-          <div class="set">
-            <label for="method">Méthode de calcul<select id="method"><option value="12,12">France, UOIF (12° / 12°)</option><option value="15,15">France 15°</option><option value="18,17">Ligue islamique mondiale (18° / 17°)</option></select></label>
-            <label for="asr">Asr<select id="asr"><option value="1">Standard (chafiite, malikite, hanbalite)</option><option value="2">Hanafite</option></select></label>
-          </div>
-          <details><summary class="lab" style="cursor:pointer">Sauvegarde</summary>
-            <p style="margin:6px 0 10px">Tes coches restent sur ce téléphone. Garde une sauvegarde pour les retrouver si tu changes de téléphone.</p>
-            <div class="set"><button class="btn alt" id="expBtn">Copier ma sauvegarde</button><button class="btn alt" id="impBtn">Restaurer</button></div>
-            <textarea id="bak" rows="3" style="width:100%;margin-top:10px;font:13px monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px" placeholder="Colle ici une sauvegarde puis appuie sur Restaurer"></textarea>
-          </details>
         </div>
       </div>
     </section>
@@ -308,6 +292,33 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
         </div>
       </div>
       <div class="panel" style="margin-top:28px"><h3>Mes récompenses</h3><div class="medals" id="medals"></div></div>
+    </section>
+
+    <section class="view" id="vRegl" aria-labelledby="regTitle" hidden>
+      <div class="nav"><a href="#jour" class="ib back" aria-label="Retour">‹</a><h2 id="regTitle">Réglages</h2><span style="width:44px"></span></div>
+      <div class="regl">
+        <div class="panel">
+          <h3>Rappels à l'heure de la prière</h3>
+          <p>Ajoute les horaires à ton calendrier : chaque prière devient un rendez-vous avec une alarme, et ton iPhone sonne à l'heure, même verrouillé.</p>
+          <div class="set">
+            <label for="icsLen">Période<select id="icsLen"><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option></select></label>
+            <label for="icsBefore">Alarme<select id="icsBefore"><option value="0">À l'heure exacte</option><option value="5">5 min avant</option><option value="10">10 min avant</option><option value="15">15 min avant</option></select></label>
+            <button class="btn" id="icsBtn">Ajouter à mon calendrier</button>
+          </div>
+          <label class="ck"><input type="checkbox" id="icsKahf" checked> Vendredi à 10 h : rappel de la sourate Al-Kahf</label>
+          <label class="ck"><input type="checkbox" id="icsSunna" checked> La veille à 21 h : jeûnes recommandés (Arafa, Achoura, jours blancs)</label>
+          <div class="msg" id="remMsg" role="status"></div>
+          <div class="set">
+            <label for="method">Méthode de calcul<select id="method"><option value="12,12">France, UOIF (12° / 12°)</option><option value="15,15">France 15°</option><option value="18,17">Ligue islamique mondiale (18° / 17°)</option></select></label>
+            <label for="asr">Asr<select id="asr"><option value="1">Standard (chafiite, malikite, hanbalite)</option><option value="2">Hanafite</option></select></label>
+          </div>
+          <details><summary class="lab" style="cursor:pointer">Sauvegarde</summary>
+            <p style="margin:6px 0 10px">Tes coches restent sur ce téléphone. Garde une sauvegarde pour les retrouver si tu changes de téléphone.</p>
+            <div class="set"><button class="btn alt" id="expBtn">Copier ma sauvegarde</button><button class="btn alt" id="impBtn">Restaurer</button></div>
+            <textarea id="bak" rows="3" style="width:100%;margin-top:10px;font:13px monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px" placeholder="Colle ici une sauvegarde puis appuie sur Restaurer"></textarea>
+          </details>
+        </div>
+      </div>
     </section>
 
     <section class="view" id="vSuivi" aria-labelledby="suiTitle" hidden>
@@ -642,7 +653,7 @@ function renderTapis(){
 }
 
 /* routage */
-function route(){const t=location.hash==='#tapis'?'tapis':location.hash==='#suivi'?'suivi':'jour';$('vJour').hidden=t!=='jour';$('vTapis').hidden=t!=='tapis';$('vSuivi').hidden=t!=='suivi';$('tJour').setAttribute('aria-current',t==='jour'?'page':'false');$('tTapis').setAttribute('aria-current',t==='tapis'?'page':'false');$('tSuivi').setAttribute('aria-current',t==='suivi'?'page':'false');if(t==='tapis')renderTapis();if(t==='suivi')renderSuivi()}
+function route(){const t=location.hash==='#tapis'?'tapis':location.hash==='#suivi'?'suivi':location.hash==='#reglages'?'regl':'jour';$('vRegl').hidden=t!=='regl';$('gear').setAttribute('aria-current',t==='regl'?'page':'false');$('vJour').hidden=t!=='jour';$('vTapis').hidden=t!=='tapis';$('vSuivi').hidden=t!=='suivi';$('tJour').setAttribute('aria-current',t==='jour'?'page':'false');$('tTapis').setAttribute('aria-current',t==='tapis'?'page':'false');$('tSuivi').setAttribute('aria-current',t==='suivi'?'page':'false');if(t==='tapis')renderTapis();if(t==='suivi')renderSuivi()}
 window.addEventListener('hashchange',route);
 function renderAll(){renderHead();renderDay();if(!$('vTapis').hidden)renderTapis();if(!$('vSuivi').hidden)renderSuivi()}
 
