@@ -182,6 +182,23 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
 .medal b{font-size:14px;line-height:1.25}
 .medal span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .medal:not(.on) b{color:var(--mute)}
+.cdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11em),1fr));gap:12px}
+.cdg div{padding:14px 16px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:grid;gap:2px}
+.cdg b{font-family:"Reem Kufi",sans-serif;font-size:34px;line-height:1.1;color:var(--madder);font-variant-numeric:tabular-nums}
+.cdg b small{font-size:15px;color:var(--ink);margin-left:4px}
+.cdg strong{font-size:16px}.cdg span{font-size:13px;color:var(--mute)}
+.wide{grid-column:1/-1}
+.ramn{grid-column:1/-1;--c:var(--late)}
+.ramn .tms{display:flex;flex-wrap:wrap;gap:8px 24px}
+.ramn .tms div{display:grid}.ramn .tms b{font-family:"Reem Kufi",sans-serif;font-size:28px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums}
+.ramn .tms span{font-size:13px;color:var(--mute)}
+.rgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.rgrid button{position:relative;aspect-ratio:1;border-radius:12px;border:2px solid transparent;background:var(--empty);color:var(--mute);font:600 14px Figtree,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums;padding:0}
+.rgrid button.ok{background:var(--ok);color:var(--onp)}.rgrid button.ex{background:var(--rose);color:var(--onp)}
+.rgrid button.fu{opacity:.55}.rgrid button.l10{border-color:var(--madder)}
+.rgrid button.td{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.rgrid button sup{position:absolute;top:1px;right:3px;font-size:10px;color:var(--madder)}
+@media(max-width:640px){.rgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;z-index:9;max-width:min(92vw,420px);padding:14px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;text-align:center;box-shadow:0 10px 30px -10px #0006;transition:opacity .3s,transform .3s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:860px){.panels,.tapis,.suivi{grid-template-columns:minmax(0,1fr)}}
@@ -286,6 +303,7 @@ select{font-size:16px;height:44px;border-radius:14px;border:1px solid var(--line
     <section class="view" id="vSuivi" aria-labelledby="suiTitle" hidden>
       <h2 id="suiTitle" style="font-size:clamp(24px,3.4vw,32px);margin:0 0 20px">Mon suivi</h2>
       <div class="suivi">
+        <div class="panel wide"><h3>Comptes à rebours</h3><div class="cdg" id="cdg"></div><p>Dates selon le calendrier Umm al-Qura : elles peuvent changer d'un jour selon l'annonce de la lune en France.</p></div>
         <div class="panel"><h3>Ramadan à rattraper</h3><div id="ram" style="display:grid;gap:14px"></div></div>
         <div class="panel"><h3>Mon cycle</h3><div id="cyc" style="display:grid;gap:14px"></div></div>
         <div class="panel"><h3>Jeûnes recommandés à venir</h3><ul class="sl" id="up"></ul><p>Et chaque lundi et jeudi. Dates selon le calendrier Umm al-Qura : elles peuvent changer d'un jour selon l'observation de la lune en France.</p></div>
@@ -369,6 +387,11 @@ function fastInfo(y,m,d){
   }
   return{h,no,ram:false,L,wk:no?'':wd===1?'Lundi':wd===4?'Jeudi':''};
 }
+/* ramadan */
+let HD=null;const hijriDM=(y,m,d)=>{try{HD=HD||new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura',{timeZone:'UTC',day:'numeric',month:'long'});return HD.format(new Date(Date.UTC(y,m-1,d,12)))}catch(e){return''}};
+function ramBounds(n){const q=fromDn(n),h=hParts(q.y,q.m,q.d);if(h.hm!==9)return null;const start=n-h.hd+1,q30=fromDn(start+29);return{start,len:hParts(q30.y,q30.m,q30.d).hm===9?30:29,day:h.hd,hy:h.hy}}
+function nextHijri(hm,hd){const T0=dn(now0.y,now0.m,now0.d);for(let i=0;i<420;i++){const q=fromDn(T0+i),h=hParts(q.y,q.m,q.d);if(h.hm===hm&&h.hd===hd)return{n:T0+i,i,hy:h.hy}}return null}
+const dur=ms=>{const mi=Math.max(0,Math.round(ms/60e3)),h=Math.floor(mi/60);return h?h+' h '+pad(mi%60):mi%60+' min'};
 /* cycle */
 function cycleStats(){
   const runs=[];for(const[k,r]of allDays()){if(!r.r)continue;const n=Date.parse(k)/864e5,l=runs[runs.length-1];if(l&&n-l.end<=2)l.end=n;else runs.push({start:n,end:n})}
@@ -390,8 +413,11 @@ function currentKey(){const n=new Date(),T=times(now0.y,now0.m,now0.d,cfg);let c
 
 function renderHead(){
   $('dates').textContent=cap(fmtDay(now0.y,now0.m,now0.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' · '+hijri(now0.y,now0.m,now0.d);
-  const np=nextPrayer(),mins=Math.max(0,Math.round((np.t-new Date())/60e3)),h=Math.floor(mins/60),mi=mins%60;
-  $('cd').innerHTML=`<span>${np.fr}${np.tomorrow?' demain':''} à ${hhmm(np.t)}, dans</span><b>${h?h+' h '+pad(mi):mi+' min'}</b>`;
+  const np=nextPrayer(),n=new Date(),T0=dn(now0.y,now0.m,now0.d),T=times(now0.y,now0.m,now0.d,cfg),tr=dayRec(now0.y,now0.m,now0.d)||{};
+  let lab=`${np.fr}${np.tomorrow?' demain':''} à ${hhmm(np.t)}, dans`,to=np.t;
+  if(ramBounds(T0)&&!tr.r){if(n<T.fajr)lab=`Fin du souhour à ${hhmm(T.fajr)}, dans`;else if(n<T.maghrib){lab=`Iftar à ${hhmm(T.maghrib)}, dans`;to=T.maghrib}}
+  if(np.tomorrow&&ramBounds(T0+1))lab=`Fin du souhour demain à ${hhmm(np.t)}, dans`;
+  $('cd').innerHTML=`<span>${lab}</span><b>${dur(to-n)}</b>`;
 }
 
 function renderDay(){
@@ -409,7 +435,7 @@ function renderDay(){
   $('fast').innerHTML=FAST.map(([fv,fl])=>`<button data-j="${fv}" aria-pressed="${rec.j===fv}">${fl}</button>`).join('');
   const fi=fastInfo(y,m,d);
   $('fastHint').textContent=fi.ram?(rec.r?'Ramadan et règles : ce jour est à rattraper.':'Nous sommes en Ramadan.'):fi.no?fi.no:fi.L.length?'Recommandé : '+fi.L.map(x=>x.t).join(' · ')+'.':fi.wk?fi.wk+' : jeûne recommandé (sunna).':"Jeûne surérogatoire, rattrapage d'un jour de Ramadan ou jour à rattraper.";
-  const N=[douaCard(y,m,d,rec)],n0=dn(y,m,d),cs=cycleStats(),prev=fromDn(n0-1),pr=dayRec(prev.y,prev.m,prev.d);
+  const n0=dn(y,m,d),rb=ramBounds(n0),N=[rb?ramCard(y,m,d,rec,rb):'',douaCard(y,m,d,rec)],cs=cycleStats(),prev=fromDn(n0-1),pr=dayRec(prev.y,prev.m,prev.d);
   if(new Date(Date.UTC(y,m-1,d)).getUTCDay()===5)N.push(`<div class="note" style="--c:var(--madder)"><b>Jumu'a, le vendredi</b><p>Lis la sourate Al-Kahf, multiplie les salawat sur le Prophète ﷺ et les invocations, surtout la dernière heure avant Maghrib.</p><label class="ck"><input type="checkbox" data-kahf ${rec.kahf?'checked':''}> Sourate Al-Kahf lue</label></div>`);
   if(fi.no)N.push(`<div class="note" style="--c:var(--miss)"><b>Pas de jeûne aujourd'hui</b><p>${fi.no}</p></div>`);
   else if(fi.L.length)N.push(`<div class="note" style="--c:var(--ok)"><b>Jour recommandé pour jeûner</b><p>${fi.L.map(x=>x.t).join(' · ')}</p><div class="chips"><button data-j="fast" aria-pressed="${rec.j==='fast'}">J'ai jeûné</button></div></div>`);
@@ -418,8 +444,26 @@ function renderDay(){
   $('notes').innerHTML=N.join('');
 }
 
+function ramCard(y,m,d,rec,rb){
+  const T=times(y,m,d,cfg),isToday=ymd(y,m,d)===todayKey,n=new Date(),T0=dn(now0.y,now0.m,now0.d);let cells='',fasted=0;
+  for(let i=0;i<rb.len;i++){const k=rb.start+i,q=fromDn(k),r=dayRec(q.y,q.m,q.d),day=i+1;
+    const cl=r&&r.j==='fast'?'ok':r&&(r.r||r.j==='owed')?'ex':k>T0?'fu':'';if(cl==='ok')fasted++;
+    cells+=`<button data-rn="${k}" class="${cl}${day>20?' l10':''}${k===n0sel()?' td':''}" aria-label="Jour ${day}${cl==='ok'?', jeûné':cl==='ex'?', à rattraper':''}${day>20&&day%2?', nuit impaire':''}">${day}${day>20&&day%2?'<sup aria-hidden="true">★</sup>':''}</button>`}
+  let live='';
+  if(isToday&&!rec.r){live=n<T.fajr?`Fin du souhour dans ${dur(T.fajr-n)}`:n<T.maghrib?`Rupture du jeûne dans ${dur(T.maghrib-n)}`:'Le jeûne du jour est rompu. Qu\'Allah l\'accepte.'}
+  const night=rb.day+1,nightTxt=rb.day>=20&&night<=rb.len?`Ce soir, après Maghrib, commence la ${night}e nuit${night%2?' : une nuit impaire, cherche Laylat al-Qadr.':'.'}`:rb.day<20?`Les 10 dernières nuits commencent dans ${20-rb.day} jour${20-rb.day>1?'s':''}.`:'';
+  return `<div class="note ramn"><b>Ramadan ${rb.hy}, jour ${rb.day} sur ${rb.len}</b>
+    <div class="tms"><div><span>Fin du souhour (Fajr)</span><b>${hhmm(T.fajr)}</b></div><div><span>Iftar (Maghrib)</span><b>${hhmm(T.maghrib)}</b></div>${live?`<div><span>${isToday?'Maintenant':''}</span><b style="font-size:20px;color:var(--madder)">${live}</b></div>`:''}</div>
+    <p>${fasted} jour${fasted>1?'s':''} jeûné${fasted>1?'s':''}. Touche un jour pour le cocher. ${nightTxt}</p>
+    <div class="rgrid">${cells}</div>
+    <div class="legend" style="margin:0"><span style="--c:var(--ok)">Jeûné</span><span style="--c:var(--rose)">À rattraper</span><span style="--c:var(--madder)">10 dernières nuits (★ impaires)</span></div></div>`;
+}
+const n0sel=()=>dn(sel.y,sel.m,sel.d);
+
 /* vue suivi */
 function renderSuivi(){
+  $('cdg').innerHTML=[[9,1,'Ramadan'],[10,1,'Aïd al-Fitr'],[12,9,"Jour d'Arafa"],[12,10,'Aïd al-Adha']].map(([hm,hd,t])=>{const rb=hm===9?ramBounds(dn(now0.y,now0.m,now0.d)):null;if(rb)return `<div><strong>Ramadan en cours</strong><b>J${rb.day}<small>sur ${rb.len}</small></b><span>Encore ${rb.len-rb.day} jour${rb.len-rb.day>1?'s':''} de jeûne après aujourd'hui</span></div>`;const x=nextHijri(hm,hd);if(!x)return'';const q=fromDn(x.n);
+    return `<div><strong>${t}</strong><b>${x.i?x.i:"Aujourd'hui"}${x.i?`<small>jour${x.i>1?'s':''}</small>`:''}</b><span>${cap(fmtDn(x.n,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><span>${hijriDM(q.y,q.m,q.d)} ${x.hy}</span></div>`}).join('');
   const R=ramStats(),nr=nextRamadan(),tot=R.owed+extra.owedBefore,pc=tot?Math.min(100,R.qada/tot*100):0,tr=dayRec(now0.y,now0.m,now0.d)||{};
   $('ram').innerHTML=`<div class="big">${R.left}<small>jour${R.left>1?'s':''} à rattraper</small></div>
     <div class="bar" role="img" aria-label="${R.qada} rattrapés sur ${tot}"><i style="width:${pc}%"></i></div>
@@ -559,7 +603,7 @@ function renderTapis(){
   const keys=Object.keys(ds).filter(dd=>rugSel+'-'+dd<=todayKey).sort().reverse();
   $('log').innerHTML=keys.length?keys.map(dd=>{const r=ds[dd],d=+dd;
     const chips=P.map(p=>{const v=r.r?'ex':r.p[p.k]||'';return `<span class="${v}">${p.fr}${v==='late'?' (retard)':v==='miss'?' (manquée)':''}</span>`}).join('')+(r.j?`<span class="f">${FAST.find(f=>f[0]===r.j)[1]}</span>`:'');
-    return `<li><button data-day="${d}"><span class="dt">${cap(fmtDay(ry,rm,d,{weekday:'long',day:'numeric'}))}<small>${r.r?'Règles':dayDone(r)?'5 sur 5':P.filter(p=>r.p[p.k]==='ok'||r.p[p.k]==='late').length+' sur 5'}</small></span><span class="ps">${chips}</span></button></li>`}).join(''):'<li class="empty">Rien de coché ce mois-ci pour l\'instant.</li>';
+    return `<li><button data-day="${d}"><span class="dt">${cap(fmtDay(ry,rm,d,{weekday:'long',day:'numeric'}))}<small>${r.r?'Règles':dayDone(r)?'5 sur 5':P.filter(p=>r.p[p.k]==='ok'||r.p[p.k]==='late').length+' sur 5'} · ${hijriDM(ry,rm,d)}</small></span><span class="ps">${chips}</span></button></li>`}).join(''):'<li class="empty">Rien de coché ce mois-ci pour l\'instant.</li>';
 }
 
 /* routage */
@@ -576,7 +620,7 @@ const changed=(wd)=>{if(wd!==undefined)setTimeout(()=>checkRewards(wd),0);render
 $('arches').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true),wd=!r.r&&P.every(p=>r.p[p.k]==='ok'||r.p[p.k]==='late');r.p[b.dataset.p]=r.p[b.dataset.p]===b.dataset.v?'':b.dataset.v;changed(wd)});
 $('regles').addEventListener('click',()=>{const r=dayRec(sel.y,sel.m,sel.d,true);r.r=!r.r;if(r.r&&hijriMonth(sel.y,sel.m,sel.d)===9&&!r.j)r.j='owed';changed()});
 $('fast').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b)return;const r=dayRec(sel.y,sel.m,sel.d,true);r.j=b.dataset.j;changed(true)});
-$('notes').addEventListener('click',e=>{const r=()=>dayRec(sel.y,sel.m,sel.d,true);const k=e.target.closest('input[data-kahf]');if(k){r().kahf=k.checked;changed(true);return}const dw=e.target.closest('input[data-doua]');if(dw){r()[dw.dataset.doua]=dw.checked;changed(true);return}const dm=e.target.closest('button[data-dm]');if(dm){douaMode=dm.dataset.dm;renderDay();return}const b=e.target.closest('button[data-j]');if(b){const x=r();x.j=x.j==='fast'?'':'fast';changed(true)}});
+$('notes').addEventListener('click',e=>{const r=()=>dayRec(sel.y,sel.m,sel.d,true);const k=e.target.closest('input[data-kahf]');if(k){r().kahf=k.checked;changed(true);return}const dw=e.target.closest('input[data-doua]');if(dw){r()[dw.dataset.doua]=dw.checked;changed(true);return}const rn=e.target.closest('button[data-rn]');if(rn){const q=fromDn(+rn.dataset.rn),x=dayRec(q.y,q.m,q.d,true);x.j=x.j==='fast'?(x.r?'owed':''):'fast';changed(true);return}const dm=e.target.closest('button[data-dm]');if(dm){douaMode=dm.dataset.dm;renderDay();return}const b=e.target.closest('button[data-j]');if(b){const x=r();x.j=x.j==='fast'?'':'fast';changed(true)}});
 $('ram').addEventListener('click',e=>{const s=e.target.closest('button[data-ob]');if(s){extra.owedBefore=Math.max(0,extra.owedBefore+ +s.dataset.ob);persist();renderSuivi();return}if(e.target.closest('#qadaBtn')){const x=dayRec(now0.y,now0.m,now0.d,true);x.j='qada';changed(true)}});
 const shift=n=>{douaMode=null;const t=new Date(Date.UTC(sel.y,sel.m-1,sel.d+n));sel={y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()};renderDay()};
 $('prevD').onclick=()=>shift(-1);$('nextD').onclick=()=>shift(1);
