@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · récap moniteur : heures seulement';
+const APP_VERSION = '2026-12-17 · réunion, bureau, absent sur le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2182,6 +2182,10 @@ function openSeance(seance) {
         <div id="s-results" class="results"></div>
       </div>
       <div id="s-errors" style="margin-top:10px"></div>
+      ${isNew ? `<div class="bloc-autre"><span>Pas une leçon ?</span>
+        <button type="button" data-action="blocPoser" data-m="reunion" title="Heures payées au moniteur">👥 Réunion</button>
+        <button type="button" data-action="blocPoser" data-m="bureau" title="Heures payées au moniteur">🗂️ Bureau</button>
+        <button type="button" data-action="blocPoser" data-m="autre" title="Planning bloqué, pas payé">⛔ Absent</button></div>` : ''}
       ${draft.annule ? `<div class="alert bad" style="margin-top:10px">🚫 <b>Examen annulé par la ${esc(draft.annule.par || 'préfecture')}</b> (noté le ${fmtDate(draft.annule.le)}). Les élèves restent affichés pour savoir qui replacer.</div>` : ''}`,
     foot: `
       ${!isNew ? `<div class="left"><button class="btn danger" data-action="deleteSeance">Supprimer</button>${isExam(draft.type) ? (draft.annule ? '<button class="btn" data-action="annulerExam">↩️ Rétablir l\'examen</button>' : '<button class="btn" data-action="annulerExam" title="La date reste sur le planning, barrée">🚫 Annulé par la préfecture</button>') : ''}<button class="btn" data-action="duplicateSeance" title="Même leçon la semaine suivante">Copier à +7 j</button><button class="btn" id="s-rappel" data-action="rappelsSeance">🔔 Prévenir les élèves</button></div>` : ''}

@@ -6,7 +6,23 @@
    ===================================================================== */
 'use strict';
 
-const MOTIFS_ABSENCE = { repos: '😴 Repos', conge: '🌴 Congé', maladie: '🤒 Maladie', formation: '📚 Formation', rdv: '📅 Rendez-vous', autre: '⛔ Absent' };
+const MOTIFS_ABSENCE = { reunion: '👥 Réunion', bureau: '🗂️ Bureau', repos: '😴 Repos', conge: '🌴 Congé', maladie: '🤒 Maladie', formation: '📚 Formation', rdv: '📅 Rendez-vous', autre: '⛔ Absent' };
+// Réunion, travail au bureau : le moniteur n'est pas libre pour des leçons, mais ces heures sont payées
+const MOTIFS_PAYES = ['reunion', 'bureau'];
+const estPaye = (a) => MOTIFS_PAYES.includes(a?.motif);
+const heuresBloc = (a) => (a.journee ? 7 : Math.max(0, toMin(a.fin) - toMin(a.debut)) / 60);
+// Heures payées hors leçons d'un moniteur entre deux dates : [{ date, a, h, passe }]
+function blocsPayes(monId, du, au) {
+  const auj = todayISO(), now = new Date().toTimeString().slice(0, 5), res = [];
+  for (const a of absencesDe(byId('moniteurs', monId))) {
+    if (!estPaye(a)) continue;
+    for (let d = a.du > du ? a.du : du; d <= finAbsence(a) && d <= au; d = addDays(d, 1)) {
+      res.push({ date: d, a, h: heuresBloc(a), passe: d < auj || (d === auj && !a.journee && a.fin <= now) });
+      if (res.length > 400) break;
+    }
+  }
+  return res;
+}
 const absencesDe = (m) => (m && Array.isArray(m.absences) ? m.absences : []);
 const libelleAbsence = (a) => MOTIFS_ABSENCE[a.motif] || MOTIFS_ABSENCE.autre;
 const finAbsence = (a) => a.au || a.du;
@@ -41,12 +57,13 @@ function periodeAbsence(a) {
 }
 function messageAbsence(monId, x) {
   const motif = libelleAbsence(x.a).replace(/^\S+\s/, '').toLowerCase();
-  return `${moniteurNom(byId('moniteurs', monId))} est absent (${motif}${x.a.journee ? '' : ` de ${x.a.debut} à ${x.a.fin}`}) : choisissez un autre moniteur ou un autre horaire.`;
+  return `${moniteurNom(byId('moniteurs', monId))} ${estPaye(x.a) ? 'est pris' : 'est absent'} (${motif}${x.a.journee ? '' : ` de ${x.a.debut} à ${x.a.fin}`}) : choisissez un autre moniteur ou un autre horaire.`;
 }
 // Nombre de jours d'un mois (AAAA-MM) où le moniteur a une absence
 function joursAbsence(m, mois) {
   const jours = new Set();
   for (const a of absencesDe(m)) {
+    if (estPaye(a)) continue;
     for (let d = a.du; d <= finAbsence(a); d = addDays(d, 1)) { if (d.startsWith(mois)) jours.add(d); if (jours.size > 400) break; }
   }
   return jours.size;
@@ -112,7 +129,7 @@ function enregistrerAbsence(m, f, journee, id) {
   if (lecons.length && !confirm(`Attention : ${lecons.length} leçon${lecons.length > 1 ? 's' : ''} de ${moniteurNom(m)} ${lecons.length > 1 ? 'sont prévues' : 'est prévue'} pendant cette absence :\n${lecons.slice(0, 6).map((s) => `- ${fmtDate(s.date)} ${s.debut}-${s.fin} (${TYPES[s.type].short})`).join('\n')}${lecons.length > 6 ? '\n…' : ''}\n\nEnregistrer quand même ? Pensez à les déplacer ou à changer de moniteur.`)) return false;
   m.absences = absencesDe(m).filter((x) => x.id !== abs.id).concat(abs);
   save();
-  toast(`🌴 Absence enregistrée : ${moniteurNom(m)}, ${periodeAbsence(abs)}`);
+  toast(estPaye(abs) ? `${libelleAbsence(abs)} enregistrée : ${moniteurNom(m)}, ${periodeAbsence(abs)} · heures payées` : `🌴 Absence enregistrée : ${moniteurNom(m)}, ${periodeAbsence(abs)}`);
   return abs;
 }
 
@@ -146,7 +163,8 @@ function absenceDepuisPlanning(monId, date, a, b) {
 
 /* ---------- Onglet « Moniteurs » : congés et absences de chacun ---------- */
 function heuresMoniteur(monId, du, au) {
-  return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && !s.annule)); // en même temps : compté une fois
+  return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && !s.annule)) // en même temps : compté une fois
+    + blocsPayes(monId, du, au).reduce((t, x) => t + x.h, 0); // + réunions / bureau
 }
 function viewMoniteurs() {
   const auj = todayISO(), mois = auj.slice(0, 7);
@@ -176,6 +194,13 @@ function viewMoniteurs() {
 }
 
 const ABSENCE_ACTIONS = {
+  // fenêtre « Placer sur le planning » : ce créneau n'est pas une leçon (réunion, bureau, absent)
+  blocPoser(d) {
+    readDraft();
+    const m = byId('moniteurs', draft.moniteurId); if (!m) return;
+    const f = { motif: d.m, note: '', du: draft.date, au: draft.date, debut: draft.debut, fin: draft.fin };
+    if (enregistrerAbsence(m, f, false)) { closeModal(); render(); }
+  },
   reposCycle(d) {
     const m = byId('moniteurs', d.mon); if (!m) return;
     const ordre = [undefined, 'journee', 'matin', 'apresmidi'];

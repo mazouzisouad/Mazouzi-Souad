@@ -55,6 +55,16 @@ function recapMois(mois) {
     for (const s of l) j[seancePassee(s) ? 'faites' : 'prevues'] += eff.get(s.id) || 0;
     parMon.get(monId).parJour.set(date, j);
   }
+  // réunions / travail au bureau : heures payées au moniteur
+  for (const r of parMon.values()) {
+    for (const x of blocsPayes(r.m.id, mois + '-01', mois + '-31')) {
+      const j = r.parJour.get(x.date) || { faites: 0, prevues: 0, nb: 0, chevauche: 0 };
+      j[x.passe ? 'faites' : 'prevues'] += x.h;
+      (j.activites = j.activites || []).push(x);
+      r.parJour.set(x.date, j);
+      r[x.passe ? 'faites' : 'prevues'] += x.h;
+    }
+  }
   for (const s of seances) {
     const r = parMon.get(s.moniteurId); if (!r) continue;
     if (!seanceCompte(s)) continue;
@@ -99,6 +109,7 @@ function detailJours(r) {
     const l = lecons.filter((s) => s.date === d).sort((a, b) => a.debut.localeCompare(b.debut));
     return `<details class="rcp-jour"><summary><span class="d">${esc(fmtDayHead(d))}</span>
       <b>${fmtH(j.faites + j.prevues)}</b>${j.prevues > 0.01 ? ` <span class="muted small">(${fmtH(j.prevues)} à venir)</span>` : ''}</summary>
+      ${(j.activites || []).map((x) => `<div class="small rcp-l rcp-act">${x.a.journee ? 'Journée' : `${x.a.debut}–${x.a.fin}`} · ${esc(libelleAbsence(x.a))}${x.a.note ? ' · ' + esc(x.a.note) : ''} · ${fmtH(x.h)}</div>`).join('')}
       ${l.map((x) => `<div class="small rcp-l" data-action="recapVoirJour" data-date="${x.date}">${x.debut}–${x.fin} · ${TYPES[x.type].short} · ${fmtH(durH(x))}</div>`).join('')}
     </details>`;
   }).join('')}<div class="rcp-jour-total">Total : <b>${fmtH(r.faites)}</b> faites${r.prevues ? ` + ${fmtH(r.prevues)} à venir` : ''}</div></div>`;
