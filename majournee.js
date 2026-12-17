@@ -63,7 +63,6 @@ function viewMaJournee() {
     <h1 class="cap mj-titre">${UI.date === auj ? "Aujourd'hui · " : ''}${esc(fmtDayLong(UI.date))}</h1>
     <p class="mj-resume">${m ? `<span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))} · ` : ''}${liste.length} séance${liste.length > 1 ? 's' : ''} · ${nbEl} élève${nbEl > 1 ? 's' : ''}${aNoter && UI.date <= auj ? ` · <b class="mj-anoter">${aNoter} à noter</b>` : ''}</p>
     ${liste.length ? liste.map(carte).join('') : `<div class="card empty">Aucune leçon ce jour-là 🎉</div>`}
-    ${motosActives().length ? `<div class="mj-km"><span>🛣️ Fin de journée : notez les km</span>${motosActives().map((m) => `<button class="btn small" data-action="noterKm" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur || '#94a3b8')}"></span>${esc(nomMoto(m))}</button>`).join('')}</div>` : ''}
   </div>`;
 }
 
