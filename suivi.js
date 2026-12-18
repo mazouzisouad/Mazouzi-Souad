@@ -94,8 +94,9 @@ const peutModifier = (x) => !Cloud.enabled || Cloud.role === 'admin' || x.auteur
 
 // Formulaire (nouvel avis ou modification)
 function formSuivi({ eleveId, seance, existant }) {
-  const type = typeBase(existant?.type || seance?.type || 'circulation');
-  const tags = new Set(existant?.points || []);
+  const type = typeBase(existant?.type || seance?.type || baseEnCours(eleveId));
+  const etatBase = trameEtat(eleveId, existant?.id);
+  const choix = Object.assign({}, etatBase, existant?.trame || {});
   return `
     <div class="suivi-form" data-eleve="${eleveId}" data-seance="${seance?.id || existant?.seanceId || ''}" data-id="${existant?.id || ''}" data-type="${type}">
       <div class="lbl" style="margin-top:0">Comment ça s'est passé ?</div>
@@ -103,15 +104,13 @@ function formSuivi({ eleveId, seance, existant }) {
         ${Object.entries(AVIS).map(([k, a]) => `<button class="avis-btn ${existant?.avis === k ? 'on' : ''}" data-action="suiviAvis" data-k="${k}">${a.emoji}<span>${a.label}</span></button>`).join('')}
       </div>
       <div class="row between" style="margin-top:10px">
-        <div class="lbl" style="margin:0">Points travaillés</div>
+        <div class="lbl" style="margin:0">📘 Livret : où en est-il ? <span class="muted small" style="font-weight:400">(un appui = abordé → traité → assimilé)</span></div>
         <div class="seg small-seg">
           <button class="${type === 'plateau' ? 'on' : ''}" data-action="suiviType" data-t="plateau">Plateau</button>
           <button class="${type === 'circulation' ? 'on' : ''}" data-action="suiviType" data-t="circulation">Circulation</button>
         </div>
       </div>
-      <div class="tags-choix">
-        ${POINTS_TRAVAILLES[type].map((p) => `<button class="tag-btn ${tags.has(p) ? 'on' : ''}" data-action="suiviTag" data-p="${esc(p)}">${esc(p)}</button>`).join('')}
-      </div>
+      <div class="trame-choix">${trameChoix(type, etatBase, choix)}</div>
       <textarea class="suivi-texte" placeholder="Commentaire (facultatif) : ce qui va bien, ce qu'il faut retravailler, objectif de la prochaine leçon…">${esc(existant?.texte || '')}</textarea>
       <div class="row" style="justify-content:flex-end;margin-top:8px">
         ${existant ? '<button class="btn" data-action="suiviAnnulerEdit">Annuler</button>' : ''}
@@ -131,6 +130,7 @@ function historiqueSuivi(eleveId) {
           <span class="muted small">· ${fmtDate(x.date)} · ${esc(nomAuteur(x))}${x.type ? ' · ' + (x.type === 'plateau' ? 'Plateau' : 'Circulation') : ''}</span></div>
         ${peutModifier(x) ? `<div class="row" style="gap:2px"><button class="btn small ghost" data-action="suiviEdit" data-id="${x.id}" title="Modifier">✏️</button><button class="btn small ghost" data-action="suiviDelete" data-id="${x.id}" title="Supprimer">🗑️</button></div>` : ''}
       </div>
+      ${trameHistorique(x)}
       ${x.points?.length ? `<div class="suivi-tags">${x.points.map((p) => `<span class="badge">${esc(p)}</span>`).join('')}</div>` : ''}
       ${x.texte ? `<div class="suivi-texte-lu">${esc(x.texte).replace(/\n/g, '<br>')}</div>` : ''}
     </div>`;
@@ -139,7 +139,7 @@ function historiqueSuivi(eleveId) {
 
 // Onglet « Suivi » de la fiche élève (direction)
 function viewSuiviEleve(eid) {
-  return `${examensSuivi(eid)}<div class="card" style="background:#f8fafc;margin-bottom:12px">${formSuivi({ eleveId: eid })}</div>
+  return `${trameEleve(eid)}${examensSuivi(eid)}<div class="card" style="background:#f8fafc;margin-bottom:12px">${formSuivi({ eleveId: eid })}</div>
     <div id="suivi-historique">${historiqueSuivi(eid)}</div>`;
 }
 
@@ -201,15 +201,17 @@ const SUIVI_ACTIONS = {
     const box = el.closest('.suivi-form');
     box.dataset.type = d.t;
     $$('.small-seg button', box).forEach((b) => b.classList.toggle('on', b === el));
-    const coches = new Set($$('.tag-btn.on', box).map((b) => b.dataset.p));
-    $('.tags-choix', box).innerHTML = POINTS_TRAVAILLES[d.t].map((p) => `<button class="tag-btn ${coches.has(p) ? 'on' : ''}" data-action="suiviTag" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+    const choix = Object.assign(box._trame || {}, choixTrameDe(box)); box._trame = choix;
+    $('.trame-choix', box).innerHTML = trameChoix(d.t, trameEtat(box.dataset.eleve, box.dataset.id || undefined), choix);
   },
   suiviSave(d, el) {
     const box = el.closest('.suivi-form');
     const avis = $('.avis-btn.on', box)?.dataset.k || '';
-    const points = $$('.tag-btn.on', box).map((b) => b.dataset.p);
+    const base = trameEtat(box.dataset.eleve, box.dataset.id || undefined);
+    const tous = Object.assign({}, box._trame || {}, choixTrameDe(box));
+    const trame = Object.fromEntries(Object.entries(tous).filter(([k, n]) => n !== (base[k] || 0)));
     const texte = $('.suivi-texte', box).value.trim();
-    if (!avis && !points.length && !texte) return toast('Choisissez un avis, un point travaillé ou écrivez un commentaire', true);
+    if (!avis && !Object.keys(trame).length && !texte) return toast('Choisissez un avis, avancez un point du livret ou écrivez un commentaire', true);
     const eleveId = box.dataset.eleve;
     const s = box.dataset.seance ? byId('seances', box.dataset.seance) : null;
     DB.suivi = DB.suivi || [];
@@ -223,7 +225,8 @@ const SUIVI_ACTIONS = {
       };
       DB.suivi.push(x);
     }
-    Object.assign(x, { avis, points, texte, type: box.dataset.type });
+    Object.assign(x, { avis, texte, type: box.dataset.type });
+    if (Object.keys(trame).length) x.trame = trame; else delete x.trame;
     save();
     toast('Ajouté au suivi ✅');
     rafraichirSuivi(eleveId);

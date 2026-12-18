@@ -1832,3 +1832,29 @@ tr.endo-fait td { opacity: .55; }
 
 /* ---------- Bientôt prêts ---------- */
 .bp-titre { margin: 22px 0 8px; font-size: 16px; }
+
+/* ---------- Livret d'apprentissage (trame) ---------- */
+.trame-choix { margin: 8px 0 10px; display: grid; gap: 8px; }
+.tr-ct { font-size: 12px; color: #475569; margin-bottom: 4px; }
+.tr-ct b { color: #0f172a; margin-right: 4px; }
+.tr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12.5px; color: #334155; cursor: pointer; }
+span.tr-chip { cursor: default; }
+.tr-chip i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #94a3b8; flex: none; box-sizing: border-box; }
+.tr-chip.n1 i { border-color: #f59e0b; background: linear-gradient(90deg, #f59e0b 33%, transparent 33%); }
+.tr-chip.n2 i { border-color: #3b82f6; background: linear-gradient(90deg, #3b82f6 66%, transparent 66%); }
+.tr-chip.n3 { background: #ecfdf5; border-color: #86efac; color: #166534; }
+.tr-chip.n3 i { border-color: #16a34a; background: #16a34a; }
+.tr-chip.chg { box-shadow: 0 0 0 2px #fb923c; }
+.tr-fiche-t { font-weight: 700; margin-bottom: 8px; }
+.tr-ligne summary { display: grid; grid-template-columns: 28px 1fr 120px 44px; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; font-size: 13.5px; list-style: none; }
+.tr-ligne summary::-webkit-details-marker { display: none; }
+.tr-ligne .tr-chips { padding: 4px 0 10px 36px; }
+.tr-barre { display: inline-block; width: 100%; max-width: 120px; height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; vertical-align: middle; }
+td .tr-barre { width: 70px; }
+.tr-barre i { display: block; height: 100%; background: linear-gradient(90deg, #3b82f6, #16a34a); border-radius: 99px; }
+.tr-pct { text-align: right; font-size: 12.5px; }
+.tr-leg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+.tr-leg .tr-chip { font-size: 11px; padding: 2px 8px; }
+.badge.tr-b.n3 { background: #dcfce7; color: #166534; } .badge.tr-b.n2 { background: #dbeafe; color: #1e40af; } .badge.tr-b.n1 { background: #fef3c7; color: #92400e; }
+@media (max-width: 600px) { .tr-ligne summary { grid-template-columns: 28px 1fr 60px 40px; } .tr-ligne .tr-chips { padding-left: 0; } }

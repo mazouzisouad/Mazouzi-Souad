@@ -1,5 +1,7 @@
-// « Prêt dans combien de temps ? » : estimation de la date où l'élève aura ses heures
-// minimum (Paramètres) pour sa prochaine épreuve, selon son rythme de leçons.
+// « Prêt dans combien de temps ? »
+// 1) D'abord le livret d'apprentissage (trame Sécurité routière) noté au suivi des leçons :
+//    ce qui reste à assimiler, à la vitesse où l'élève progresse (points gagnés par heure).
+// 2) Sans livret rempli : les heures minimum (Paramètres) à son rythme de leçons.
 const RYTHME_JOURS = 28;
 
 // Épreuves déjà prises en charge ailleurs (prêts, repassage) : clés « eleveId|base »
@@ -36,11 +38,21 @@ function estimationPret(eid, suivies = epreuvesSuivies()) {
   const min = Number((DB.settings.heuresMinExamen || {})[base]) || 0;
   const reste = Math.max(0, min - faites - prevues);
   const rythme = Math.max(recentes, avenir) * 7 / RYTHME_JOURS; // heures par semaine
-  const r = { base, etat: 'estime', faites, prevues, min, reste, rythme };
+  const r = { base, etat: 'estime', faites, prevues, min, reste, rythme, source: 'heures' };
   const point = derniere > auj ? derniere : auj;
-  if (reste < 0.01) return Object.assign(r, { date: point });
+  const av = avancementTrame(eid, base);
+  let besoin = reste;
+  if (av.note) {
+    Object.assign(r, { source: 'livret', pct: av.pct });
+    if (av.acquis) return Object.assign(r, { etat: 'livret', date: auj });
+    // ce qui reste à assimiler, à la vitesse où il progresse (les leçons déjà prévues comptent)
+    const parHeure = vitesseTrame(eid, base, faites);
+    if (parHeure > 0) besoin = Math.max(0, (av.max - av.pts) / parHeure - prevues);
+    r.besoin = besoin;
+  }
+  if (besoin < 0.01) return Object.assign(r, { date: point });
   if (rythme < 0.25) return Object.assign(r, { etat: 'pause' });
-  return Object.assign(r, { date: addDays(point, Math.ceil((reste / rythme) * 7)) });
+  return Object.assign(r, { date: addDays(point, Math.ceil((besoin / rythme) * 7)) });
 }
 
 function delaiTexte(date) {
@@ -55,9 +67,10 @@ function tuilePret(e) {
   if (!r || r.etat === 'inscrit') return '';
   const nom = r.base === 'plateau' ? 'plateau' : 'circulation';
   if (r.etat === 'pret') return `<div><span>🎯 Prêt ${nom}</span><strong style="color:var(--ok)">Oui ✅</strong></div>`;
-  const detail = `${fmtH(r.faites)} faite${r.faites > 1 ? 's' : ''}${r.prevues ? ` + ${fmtH(r.prevues)} prévue${r.prevues > 1 ? 's' : ''}` : ''} sur ${r.min} h minimum · rythme ${fmtH(r.rythme)} / semaine`;
+  if (r.etat === 'livret') return `<div class="clickable" data-action="ongletFiche" data-o="suivi" title="Tout le livret ${nom} est assimilé : place à l'examen blanc"><span>🎯 Prêt ${nom}</span><strong style="color:var(--ok)">Livret acquis ✅</strong></div>`;
+  const detail = `${r.source === 'livret' ? `Livret ${r.pct} % · ` : 'Livret pas encore rempli : estimation sur les heures · '}${fmtH(r.faites)} faite${r.faites > 1 ? 's' : ''}${r.prevues ? ` + ${fmtH(r.prevues)} prévue${r.prevues > 1 ? 's' : ''}` : ''} (minimum ${r.min} h) · rythme ${fmtH(r.rythme)} / semaine`;
   if (r.etat === 'pause') return `<div title="${esc(detail)}"><span>🎯 Prêt ${nom}</span><strong style="color:var(--warn)">? pas de leçon récente</strong></div>`;
-  return `<div title="${esc(detail)}"><span>🎯 Prêt ${nom}</span><strong>≈ ${delaiTexte(r.date)} <span class="muted small">(${dateCourte(r.date)})</span></strong></div>`;
+  return `<div class="clickable" data-action="ongletFiche" data-o="suivi" title="${esc(detail)}"><span>🎯 Prêt ${nom}${r.source === 'livret' ? ` · livret ${r.pct} %` : ''}</span><strong>≈ ${delaiTexte(r.date)} <span class="muted small">(${dateCourte(r.date)})</span></strong></div>`;
 }
 
 // Onglet « Prêts pour l'examen » : ceux qui le seront bientôt, pour réserver des places
@@ -66,7 +79,7 @@ function bientotPrets() {
   return DB.eleves
     .filter((e) => e.statut === 'en_cours' && (!UI.filtreAgence || e.agenceId === UI.filtreAgence))
     .map((e) => ({ e, r: estimationPret(e.id, suivies) }))
-    .filter((x) => x.r && x.r.etat === 'estime' && x.r.date <= limite)
+    .filter((x) => x.r && ['estime', 'livret'].includes(x.r.etat) && x.r.date <= limite)
     .sort((a, b) => a.r.date.localeCompare(b.r.date));
 }
 function sectionBientotPrets() {
@@ -75,13 +88,14 @@ function sectionBientotPrets() {
   const nb = (b) => l.filter((x) => x.r.base === b).length;
   return `<h3 class="bp-titre">⏳ Bientôt prêts <span class="muted small">· 6 prochaines semaines · ${['plateau', 'circulation'].filter(nb).map((b) => `${nb(b)} ${b}`).join(' · ')}</span></h3>
   <div class="table-wrap"><table>
-    <thead><tr><th>Élève</th><th>Auto-école</th><th>Épreuve</th><th>Heures</th><th>Prêt vers</th></tr></thead>
+    <thead><tr><th>Élève</th><th>Auto-école</th><th>Épreuve</th><th>Livret</th><th>Heures</th><th>Prêt vers</th></tr></thead>
     <tbody>${l.map(({ e, r }) => `<tr class="clickable" data-action="openFiche" data-id="${e.id}">
       <td><strong>${esc(e.nom.toUpperCase())}</strong> ${esc(e.prenom)}</td>
       <td>${agenceBadge(agenceDe(e))}</td>
       <td><span class="badge exam_${r.base}">${r.base === 'plateau' ? 'Plateau' : 'Circulation'}</span></td>
+      <td>${r.source === 'livret' ? `<span class="tr-barre"><i style="width:${r.pct}%"></i></span> ${r.pct} %` : '<span class="muted small">pas rempli</span>'}</td>
       <td>${fmtH(r.faites + r.prevues)} / ${r.min} h <span class="muted small">· ${fmtH(r.rythme)}/sem.</span></td>
-      <td><b>${dateCourte(r.date)}</b> <span class="muted small">${delaiTexte(r.date)}</span></td>
+      <td>${r.etat === 'livret' ? '<b>Livret acquis ✅</b> <span class="muted small">examen blanc</span>' : `<b>${dateCourte(r.date)}</b> <span class="muted small">${delaiTexte(r.date)}</span>`}</td>
     </tr>`).join('')}</tbody></table></div>
-  <p class="muted small" style="margin-top:6px">Estimation : heures minimum avant l'examen (Paramètres) et rythme de leçons des 4 dernières semaines. Pensez aussi à l'examen blanc.</p>`;
+  <p class="muted small" style="margin-top:6px">Estimation d'après le livret d'apprentissage noté au suivi de chaque leçon (ce qui reste à assimiler, à la vitesse où l'élève progresse), sinon d'après les heures minimum. Rythme : ses leçons des 4 dernières semaines.</p>`;
 }
