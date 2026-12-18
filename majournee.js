@@ -32,6 +32,7 @@ function viewMaJournee() {
           <div class="mj-nom"><strong>${esc(eleveNom(e))}</strong>
             <div class="small muted">${esc(a?.nom || '')}${hz.partiel ? ` · ⏱ ${hz.debut}–${hz.fin}` : ''}${mode && mode !== 'lecon' ? ` · ${MODES_ELEVE[mode]}` : ''}${vehiculeP(p) === 'scooter' ? ' · 🛵' : ''}</div>
             ${alerte ? `<div>${alerte}</div>` : ''}
+            ${passee ? '' : relaisHtml(s, p.eleveId)}
           </div>
           ${e?.tel ? `<a class="btn small mj-tel" href="tel:${esc(e.tel)}" title="Appeler ${esc(e.tel)}">📞</a>` : ''}
           ${aMoi && !isExam(s.type) ? `<button class="btn small" data-action="openSuivi" data-eleve="${p.eleveId}" data-seance="${s.id}" title="Fiche de suivi">📋</button>` : ''}

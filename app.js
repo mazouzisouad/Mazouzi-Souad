@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-18 · livret d apprentissage moto';
+const APP_VERSION = '2026-12-18 · passage de relais entre moniteurs';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

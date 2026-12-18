@@ -1858,3 +1858,7 @@ td .tr-barre { width: 70px; }
 .tr-leg .tr-chip { font-size: 11px; padding: 2px 8px; }
 .badge.tr-b.n3 { background: #dcfce7; color: #166534; } .badge.tr-b.n2 { background: #dbeafe; color: #1e40af; } .badge.tr-b.n1 { background: #fef3c7; color: #92400e; }
 @media (max-width: 600px) { .tr-ligne summary { grid-template-columns: 28px 1fr 60px 40px; } .tr-ligne .tr-chips { padding-left: 0; } }
+
+/* ---------- Passage de relais ---------- */
+.relais { margin: 6px 0 4px; padding: 8px 10px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; font-size: 12.5px; line-height: 1.45; display: grid; gap: 2px; }
+.relais-t { font-weight: 700; color: #5b21b6; }
