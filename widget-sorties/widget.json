@@ -1,1 +1,32 @@
-{"skill": "070e2f67.fbba4304", "harness": "1.1", "name": "Sorties du week-end", "prompt": "Une appli widget pour mes sorties du week-end, où je vais, etc.", "look": {"level": 3, "style": "Agenda samedi dimanche", "idea": "Ce que je fais samedi et dimanche", "hero": "La sortie de chaque jour", "archetype": "tiles", "palette": "deep sky, white ink, warm yellow accent", "type": "default"}, "hosts": [], "location": false, "settings": [], "connector": null, "updates": [{"kind": "clock", "origin": "inferred", "every": 1440}]}
+{
+ "skill": "070e2f67.c529e4f1",
+ "harness": "1.1",
+ "name": "Sorties du week-end",
+ "prompt": "Une appli widget pour mes sorties du week-end. Pas d'idées proposées : je veux juste noter moi-même ce que j'ai fait ce week-end, où je suis allé, où j'ai mangé, ce que j'ai acheté.",
+ "look": {
+  "level": 3,
+  "style": "Agenda samedi dimanche",
+  "idea": "Ce que j'ai fait et dépensé ce week-end",
+  "hero": "Le total dépensé du week-end",
+  "archetype": "color-coded list",
+  "palette": "deep sky, white ink, warm yellow accent",
+  "type": "default"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "feed": true,
+ "updates": [
+  {
+   "kind": "chat",
+   "origin": "asked",
+   "words": "je veux juste noter moi-même ce que j'ai fait ce week-end"
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}

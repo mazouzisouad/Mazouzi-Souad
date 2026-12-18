@@ -1,20 +1,13 @@
-// Mes sorties du week-end : une idée pour samedi, une pour dimanche, à changer ou cocher.
-const IDEAS = [
-  ["Cinéma", "popcorn"], ["Resto entre amis", "fork-knife"], ["Balade en forêt", "tree"], ["Musée ou expo", "bank"],
-  ["Marché", "basket"], ["Piscine", "person-simple-swim"], ["Bowling", "bowling-ball"], ["Pique-nique", "picnic-table"],
-  ["Concert", "music-note"], ["Balade à vélo", "bicycle"], ["Brunch", "coffee"], ["Théâtre", "mask-happy"],
-];
+// Mon carnet du week-end : ce que j'ai fait, où je suis allé(e), où j'ai mangé, ce que j'ai acheté.
+// Les notes arrivent par data.json : la personne les dit à Claude dans une conversation.
+const KINDS = {
+  resto: ["Resto", "fork-knife"], sortie: ["Sortie", "map-pin"], achat: ["Achat", "shopping-bag"], autre: ["Autre", "star"],
+};
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const system = ({ ground = { light: "#FFFFFF", dark: "#1F1F1F" }, well = { light: "#F4F4F4", dark: "#2C2C2C" }, ink = { light: "#1A1A1A", dark: "#EFEFEF" }, gray = { light: "#1A1A1AB3", dark: "#EFEFEFB3" }, accent = ink, muted = { light: "#1A1A1A9E", dark: "#EFEFEF8C" } } = {}) => {
-  const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: ink, lineLimit: 1, ...o }), pill = (label, color, { icon, font = 15, ...o }) => HStack({ spacing: 6, clip: "capsule", ...o }, icon ? Icon(icon, { font: 17, weight: "semibold", color }) : null, t(label, font, "semibold", { color, padding: { trailing: icon ? 4 : 0 } }));
+  const t = (s, font, weight, o = {}) => Text(String(s), { font, weight, color: ink, lineLimit: 1, ...o });
   return { ground, well, ink, gray, accent, muted, t, second: (s, font = 15, o = {}) => t(s, font, "regular", { color: gray, ...o }),
-    main: (label, action, args, o = {}) => Button({ action, args }, pill(label, ground, { height: 40, padding: { horizontal: 16 }, background: ink, ...o })),
-    quiet: (label, action, args, o = {}) => Button({ action, args }, pill(label, ink, { height: 32, padding: { horizontal: 12 }, border: { color: { color: ink, opacity: 0.2 }, width: 1 }, ...o })),
-    round: (icon, label, action, args, o = {}) => Button({ action, args }, Icon(icon, { label, font: 17, color: gray, width: 32, height: 32, ...o })),
-    tile: (name, o = {}) => Icon(name, { font: 20, color: accent, width: 36, height: 36, background: well, cornerRadius: 12, ...o }),
     hero: (label, value, font = 34, o = {}) => VStack({ align: "leading", spacing: 2 }, t(label, 15, "regular", { color: gray }), t(value, font, "bold", { contentTransition: "numericText", accentable: true, ...o })),
-    pair: (title, line, font = 15, o = {}) => VStack({ align: "leading", spacing: font > 13 ? 6 : 4, maxWidth: "infinity", frameAlign: "leading" }, t(title, font, "semibold", o), line ? t(line, font, "regular", { color: gray, ...o }) : null),
-    chip: (value, font = 15, o = {}) => t(value, font, "bold", { color: ground, background: accent, cornerRadius: 10, height: 36, padding: { horizontal: 8 }, ...o }),
     box: (o, ...kids) => VStack({ align: "leading", spacing: 6, padding: 12, background: well, cornerRadius: 16, ...o }, kids),
     root: { containerBackground: { linear: [ground, ground] }, tint: accent, color: ink, lineGap: 3, padding: 4, ...FULL } }; };
 const DAY = 86400000;
@@ -30,103 +23,102 @@ const dayOf = (when, zone) => {
 };
 const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
 const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
-const nextWeekday = (weekday, now, zone) => { const today = dayOf(now, zone); return today + (weekday - partsOf(today).weekday + 7) % 7; };
 const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
 const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
 
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const S = system({ ground: P("#045A7E", "#003A54"), well: P("#014867", "#012A3E"), ink: P("#FFFFFF", "#FFFFFF"), gray: P("#FFFFFFC7", "#FFFFFFB8"), accent: P("#FED48C", "#FED48C"), muted: P("#FFFFFFBF", "#FFFFFF9E") });
-const { t, second, quiet, round, tile, hero, box, root: base } = S;
-const NAMES = { sat: "Samedi", sun: "Dimanche" };
+const { t, second, hero, box, root: base } = S;
+const DAYNAMES = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+const EURO = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
+const money = n => EURO.format(n);
 
-// Le week-end qui vient, ou celui en cours (dimanche : la veille compte encore).
+// Du vendredi au lundi on regarde le week-end qui vient ou qui est en cours ; du lundi au jeudi, celui qui vient de passer.
 const weekend = ctx => {
-  const today = dayOf(ctx.now, ctx.timeZone), sat = partsOf(today).weekday === 0 ? today - 1 : nextWeekday(6, ctx.now, ctx.timeZone);
-  return { today, sat, sun: sat + 1, day: { sat, sun: sat + 1 } };
+  const today = dayOf(ctx.now, ctx.timeZone), wd = partsOf(today).weekday;
+  const sat = wd === 6 ? today : wd === 0 ? today - 1 : wd === 5 ? today + 1 : today - wd - 1;
+  return { today, fri: sat - 1, sat, sun: sat + 1, past: sat + 1 < today };
 };
-const idea = (ctx, d) => IDEAS[((ctx.state.pick[d] % IDEAS.length) + IDEAS.length) % IDEAS.length];
-const isDone = (ctx, w, d) => ctx.state.done[w.day[d]] !== undefined;
-const dayLine = (w, d) => { const n = w.day[d] - w.today; return n === 0 ? "Aujourd'hui" : n === 1 ? NAMES[d] + ", demain" : n < 0 ? NAMES[d] + ", passé" : NAMES[d] + " " + partsOf(w.day[d]).n; };
+const entriesOf = (ctx, w) => {
+  const list = Array.isArray(ctx.state.data?.entries) ? ctx.state.data.entries : [];
+  return list.map(e => ({ ...e, d: dayOf(e.day, ctx.timeZone) }))
+    .filter(e => e.d >= w.fri && e.d <= w.sun && e.what)
+    .sort((a, b) => a.d - b.d);
+};
+const kindOf = e => KINDS[e.kind] ?? KINDS.autre;
+const amountOf = e => (typeof e.amount === "number" && e.amount > 0 ? e.amount : 0);
 
 widget = {
   layout: 2,
-  initialState: { pick: { sat: 0, sun: 2 }, done: {} },
-  refreshMinutes: 720,
+  initialState: { data: null },
+  refreshMinutes: 60,
+  async load(ctx) { ctx.state.data = storage.get("data", null); },
   timeline(ctx) { return midnights(ctx.now); },
   actions: {
-    next(ctx, a) {
-      const w = weekend(ctx), other = a.d === "sat" ? "sun" : "sat", p = ctx.state.pick;
-      let i = (p[a.d] + 1) % IDEAS.length;
-      if (i === p[other] % IDEAS.length) i = (i + 1) % IDEAS.length;
-      p[a.d] = i;
-      delete ctx.state.done[w.day[a.d]];
-    },
-    toggle(ctx, a) {
-      const w = weekend(ctx), key = w.day[a.d], done = ctx.state.done;
-      if (done[key] !== undefined) delete done[key]; else done[key] = ctx.state.pick[a.d];
-      const keys = Object.keys(done).sort((x, y) => x - y);
-      while (keys.length > 60) delete done[keys.shift()];
-    },
+    async refresh(ctx) { await widget.load(ctx); },
   },
   render(ctx) {
-    const f = ctx.family, w = weekend(ctx), until = w.sat - w.today;
+    const f = ctx.family, w = weekend(ctx), items = entriesOf(ctx, w), total = items.reduce((s, e) => s + amountOf(e), 0);
     const root = { ...base, align: "leading", spacing: 0 };
-    const tick = (d, o = {}) => { const on = isDone(ctx, w, d); return round(on ? "check-circle" : "circle", (on ? "Fait, " : "Pas encore fait, ") + idea(ctx, d)[0], "toggle", { d }, { style: on ? "fill" : "regular", color: on ? S.accent : S.gray, ...o }); };
-    const swap = (d, o = {}) => round("shuffle", "Autre idée pour " + NAMES[d].toLowerCase(), "next", { d }, o);
-    const whole = (s, font, o = {}) => t(s, font, "bold", { lineLimit: 2, ...LEFT, ...o });
-    const label = "Week-end du " + sayDay(w.sat, "fr-FR", { day: "numeric" }) + " au " + sayDay(w.sun, "fr-FR", { day: "numeric", month: "short" });
-    const days = hero(label, until > 0 ? "Dans " + count(until, "jour") : until === 0 ? "Aujourd'hui" : "Dernier jour");
+    const title = (w.past ? "Week-end du " : "Ce week-end, ") + sayDay(w.sat, "fr-FR", { day: "numeric" }) + "–" + sayDay(w.sun, "fr-FR", { day: "numeric", month: "short" });
+    const spent = total ? money(total) + " dépensés" : "Rien dépensé";
+    const font = f === "extraWide" ? 15 : 13;
+    const meta = e => [DAYNAMES[partsOf(e.d).weekday], e.where].filter(Boolean).join(" · ");
+    const row = (h, wide) => e => HStack({ spacing: 12, height: h, maxWidth: "infinity" },
+      Icon(kindOf(e)[1], { font: 17, color: S.accent, label: kindOf(e)[0] }),
+      VStack({ align: "leading", spacing: font > 13 ? 6 : 4, ...LEFT },
+        t(e.what, font, "semibold", { privacy: true, ...LEFT }),
+        second(meta(e), font, { privacy: true, ...LEFT })),
+      amountOf(e) ? t(money(amountOf(e)), font, "semibold", { monospacedDigit: true, fixedSize: true, privacy: true }) : null);
+    const tiny = h => e => VStack({ align: "leading", spacing: 4, height: h, maxWidth: "infinity", frameAlign: "topLeading" },
+      t(e.what, 15, "semibold", { lineLimit: 3, privacy: true, ...LEFT }),
+      Spacer({ minLength: 0 }),
+      HStack({ spacing: 6, ...LEFT }, Icon(kindOf(e)[1], { font: 17, color: S.accent, label: kindOf(e)[0] }),
+        amountOf(e) ? t(money(amountOf(e)), 15, "semibold", { monospacedDigit: true, privacy: true, ...LEFT }) : second(DAYNAMES[partsOf(e.d).weekday], 15, LEFT)));
+    const list = (head, h) => List({ id: "notes", spacing: 0 }, Header({ height: 32 }, t(head, f === "small" ? 15 : 17, "semibold", { minScale: 0.8, ...LEFT })), items.map(f === "small" ? tiny(h) : row(h)));
+    const pitch = avail => avail / Math.max(1, Math.floor(avail / 48));
+    const book = Icon("notebook", { font: 28, style: "duotone", color: S.ink, fill: S.accent, label: "Carnet vide" });
+    const empty = VStack({ align: "leading", spacing: 8, ...FULL, frameAlign: "bottomLeading" },
+      f === "small" ? null : book,
+      t("Rien de noté", 20, "bold", { accentable: true, lineLimit: 2 }));
 
     if (f === "small") {
-      const d = w.sat >= w.today && !isDone(ctx, w, "sat") ? "sat" : "sun", [name, icon] = idea(ctx, d), on = isDone(ctx, w, d);
-      return VStack(root,
-        HStack({ align: "top", spacing: 4, ...LEFT }, second(w.day[d] === w.today ? "Aujourd'hui" : NAMES[d], 15, LEFT), Icon(icon, { font: 17, color: S.accent, label: name })),
-        Spacer({ minLength: 4, maxHeight: 4 }),
-        whole(name, 17, on ? { color: S.muted } : {}),
-        Spacer({ minLength: 4 }),
-        HStack({ spacing: 8, margin: { horizontal: -4, bottom: -4 }, maxWidth: "infinity" },
-          swap(d), Spacer({ minLength: 0 }), tick(d)));
+      if (!items.length) return VStack(root, HStack({ align: "top", ...LEFT }, second("Week-end", 15, LEFT), book), empty);
+      return VStack(root, list(count(items.length, "note"), ctx.height - 72));
     }
-
-    const dayBox = (d, big, last) => {
-      const [name, icon] = idea(ctx, d), on = isDone(ctx, w, d);
-      if (!big) return box({ spacing: 4, ...FULL },
-        t(dayLine(w, d), 15, "semibold", { color: S.accent, minScale: 0.87, ...LEFT }),
-        whole(name, 17, on ? { color: S.muted } : {}),
-        Spacer({ minLength: 0 }),
-        HStack({ spacing: 8, margin: { horizontal: -8, bottom: -8 }, maxWidth: "infinity" }, swap(d), Spacer({ minLength: 0 }), tick(d)));
-      return box({ spacing: 12, maxWidth: "infinity", margin: last ? { horizontal: -4, bottom: -4 } : { horizontal: -4 }, ...(last ? { cornerRadius: "concentric" } : {}) },
-        HStack({ spacing: 12 }, tile(icon, { background: S.ground }), VStack({ align: "leading", spacing: 4, ...LEFT },
-          second(dayLine(w, d), 15), t(name, 20, "bold", { minScale: 0.87, ...(on ? { color: S.muted } : {}) }))),
-        HStack({ spacing: 8, maxWidth: "infinity" },
-          quiet("Changer", "next", { d }, { icon: "shuffle", label: NAMES[d] }), Spacer({ minLength: 0 }),
-          quiet("Fait", "toggle", { d }, { icon: on ? "check-circle" : "circle", width: 96, label: (on ? "Coché, " : "Pas coché, ") + NAMES[d] })));
-    };
-
-    if (f === "medium") return HStack({ ...root, spacing: 8, padding: 0, margin: 0 },
-      dayBox("sat"), dayBox("sun"));
-
-    const head = HStack(LEFT, days);
-    const plan = VStack({ align: "leading", spacing: 0, maxWidth: "infinity", maxHeight: "infinity" }, head, Spacer({ minLength: 12 }), dayBox("sat", true), Spacer({ minLength: 12, maxHeight: 12 }), dayBox("sun", true, f !== "extraLarge"));
-    if (f === "large") return VStack(root, plan);
-
-    const picked = [ctx.state.pick.sat % IDEAS.length, ctx.state.pick.sun % IDEAS.length];
-    const spare = IDEAS.filter((_, i) => !picked.includes(i)).slice(0, 6);
-    const doneCount = Object.keys(ctx.state.done).length;
-    const cell = ([name, icon]) => HStack({ spacing: 8, height: 32, ...LEFT }, Icon(icon, { font: 17, color: S.accent }), t(name, 15, "regular", { minScale: 0.87, ...LEFT }));
-    const reserve = VStack({ align: "leading", spacing: 8, maxWidth: "infinity" },
-      HStack({ ...LEFT }, t("Idées en réserve", 17, "semibold", LEFT), second(doneCount ? count(doneCount, "sortie faite", "sorties faites") : count(IDEAS.length, "idée"))),
-      Grid({ hSpacing: 12, vSpacing: 4 }, [0, 2, 4].map(i => GridRow(cell(spare[i]), cell(spare[i + 1])))));
-    if (f === "extraWide") return HStack({ ...root, align: "top", spacing: 32 }, plan, VStack({ align: "leading", maxWidth: "infinity", maxHeight: "infinity" }, reserve, Spacer({ minLength: 0 })));
-    return VStack(root, plan, Spacer({ minLength: 20, maxHeight: 20 }), reserve);
+    if (f === "medium") {
+      if (!items.length) return HStack({ ...root, align: "top", spacing: 16 },
+        VStack({ align: "leading", spacing: 0, width: 150, maxHeight: "infinity" }, second("Ce week-end", 15), empty),
+        VStack({ align: "leading", spacing: 0, ...FULL }, [w.fri, w.sat, w.sun].map(d => HStack({ spacing: 8, ...FULL },
+          t(DAYNAMES[partsOf(d).weekday].slice(0, 3) + ". " + partsOf(d).n, 15, "semibold", LEFT), second("—", 15)))));
+      return VStack(root, list(count(items.length, "note") + " · " + (total ? money(total) : "0 €"), (ctx.height - 72) / 2));
+    }
+    const top = hero(title, total || !items.length ? money(total) : count(items.length, "note"), 34, { privacy: true });
+    const line = second(total ? "Dépensés en " + count(items.length, "sortie") : "Aucune dépense notée", 15);
+    const daySheet = VStack({ spacing: 0, ...FULL }, [w.fri, w.sat, w.sun].map(d => HStack({ spacing: 12, ...FULL },
+      t(DAYNAMES[partsOf(d).weekday] + " " + partsOf(d).n, 17, "semibold", { width: 120, frameAlign: "leading" }),
+      second("Rien de noté", 15, LEFT))));
+    const avail = f === "large" ? ctx.height - 146 : f === "extraWide" ? ctx.height - 72 : ctx.height - 258;
+    const body = items.length ? list(items.length > 1 ? "Ce que j'ai fait" : "Ma sortie", pitch(avail)) : daySheet;
+    const sums = Object.entries(KINDS).filter(([k]) => k !== "autre").map(([k, [label, icon]]) => {
+      const mine = items.filter(e => (KINDS[e.kind] ? e.kind : "autre") === k);
+      return box({ spacing: 8, maxWidth: "infinity" }, Icon(icon, { font: 17, color: S.accent }), t(label, 15, "semibold"),
+        second(mine.length ? money(mine.reduce((s, e) => s + amountOf(e), 0)) : "—", 15, { privacy: true, monospacedDigit: true }));
+    });
+    const kinds = HStack({ spacing: 8, maxWidth: "infinity", margin: { horizontal: -4 } }, sums);
+    if (f === "large") return VStack(root, top, Spacer({ minLength: 16, maxHeight: 16 }), body);
+    if (f === "extraWide") return HStack({ ...root, align: "top", spacing: 32 },
+      VStack({ align: "leading", spacing: 0, ...FULL }, top, line, Spacer({ minLength: 16 }), kinds), VStack({ spacing: 0, ...FULL }, body));
+    return VStack(root, top, Spacer({ minLength: 16, maxHeight: 16 }), kinds, Spacer({ minLength: 16, maxHeight: 16 }), body);
   },
   extraWide: ctx => widget.render(ctx),
   lockScreen: {
-    circular: ctx => { const w = weekend(ctx), n = w.sat - w.today; return VStack({ spacing: 0 }, Icon(idea(ctx, n < 0 ? "sun" : "sat")[1], { font: 17, label: "Sortie" }), Text(n > 0 ? "J-" + n : "Go", { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 })); },
-    rectangular: ctx => VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" },
-      Text("Week-end", { font: 15, weight: "semibold", lineLimit: 1 }),
-      Text("Sam. " + idea(ctx, "sat")[0], { font: 15, lineLimit: 1, minScale: 0.6 }),
-      Text("Dim. " + idea(ctx, "sun")[0], { font: 15, lineLimit: 1, minScale: 0.6 })),
-    inline: ctx => { const w = weekend(ctx), d = w.sat >= w.today ? "sat" : "sun"; return Text(NAMES[d] + " : " + idea(ctx, d)[0]); },
+    circular: ctx => { const n = entriesOf(ctx, weekend(ctx)).length; return VStack({ spacing: 0 }, Icon("notebook", { font: 17, label: "Notes du week-end" }), Text(String(n), { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 })); },
+    rectangular: ctx => { const items = entriesOf(ctx, weekend(ctx)), total = items.reduce((s, e) => s + amountOf(e), 0);
+      return VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" },
+        Text("Week-end", { font: 15, weight: "semibold", lineLimit: 1 }),
+        Text(items.length ? count(items.length, "note") : "Rien de noté", { font: 15, lineLimit: 1, minScale: 0.6 }),
+        Text(total ? money(total) + " dépensés" : "Rien dépensé", { font: 15, lineLimit: 1, minScale: 0.6, privacy: true })); },
+    inline: ctx => { const n = entriesOf(ctx, weekend(ctx)).length; return Text("Week-end : " + (n ? count(n, "note") : "rien de noté")); },
   },
 };
