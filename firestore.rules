@@ -26,9 +26,9 @@ service cloud.firestore {
     function moniteur() { return connecte() && rolesExistent() && email() in roles().moniteurs; }
     function monId() { return roles().moniteurIds[email()]; }
 
-    // Direction : tout (sauf le récap des agences, réservé aux propriétaires : voir plus bas)
-    match /{coll}/{document=**} {
-      allow read, write: if admin() && !(coll in ['recap_agences', 'recap_secretaires', 'recap_jours']);
+    // Direction : tout
+    match /{document=**} {
+      allow read, write: if admin();
     }
     // Moniteurs : le strict nécessaire pour leur planning
     match /ecole/roles {
@@ -89,35 +89,6 @@ service cloud.firestore {
         && texte('naissance', 10) && texte('neph', 20) && texte('adresse', 150) && texte('cp', 5)
         && texte('ville', 80) && texte('formation', 40) && texte('dispo', 200) && texte('message', 500)
         && texte('agenceId', 40) && texte('ecole', 80) && texte('appareil', 250);
-    }
-    // ===== Récap des agences (page recap/) =====
-    // Propriétaires : tout. Secrétaire : envoie seulement le récap de SON agence,
-    // sans pouvoir relire aucun récap ni aucun total.
-    function ficheRecap() { return /databases/$(database)/documents/recap_secretaires/$(email()); }
-    function secretaireRecap() { return connecte() && exists(ficheRecap()); }
-    function agenceRecap() { return get(ficheRecap()).data.agence; }
-    function montantRecap(c) { return request.resource.data[c] is number && request.resource.data[c] >= 0 && request.resource.data[c] <= 999999; }
-    function texteRecap(c, max) { return request.resource.data[c] is string && request.resource.data[c].size() <= max; }
-    match /recap_agences/{id} {
-      allow read: if proprietaire() || secretaireRecap();
-      allow write: if proprietaire();
-    }
-    match /recap_secretaires/{mail} {
-      allow get: if connecte() && mail == email();
-      allow read, write: if proprietaire();
-    }
-    match /recap_jours/{id} {
-      allow read, write: if proprietaire();
-      allow create, update: if secretaireRecap()
-        && request.resource.data.keys().hasOnly(['agence', 'date', 'mois', 'inscriptions', 'especes', 'cheques', 'cb', 'virements', 'note', 'par', 'maj'])
-        && request.resource.data.agence == agenceRecap()
-        && request.resource.data.mois is string && request.resource.data.mois.matches('^[0-9]{4}-[0-9]{2}$')
-        && request.resource.data.date is string && request.resource.data.date.matches(request.resource.data.mois + '-[0-9]{2}')
-        && id == request.resource.data.agence + '_' + request.resource.data.date
-        && request.resource.data.inscriptions is int && request.resource.data.inscriptions >= 0 && request.resource.data.inscriptions <= 999
-        && montantRecap('especes') && montantRecap('cheques') && montantRecap('cb') && montantRecap('virements')
-        && texteRecap('note', 300) && texteRecap('par', 60)
-        && request.resource.data.maj == request.time;
     }
     match /seances/{id} {
       allow read: if moniteur(); // chaque moniteur voit le planning de tous
