@@ -1,5 +1,5 @@
 {
- "skill": "070e2f67.c529e4f1",
+ "skill": "070e2f67.9de566cb",
  "harness": "1.1",
  "name": "Sorties du week-end",
  "prompt": "Une appli widget pour mes sorties du week-end. Pas d'idées proposées : je veux juste noter moi-même ce que j'ai fait ce week-end, où je suis allé, où j'ai mangé, ce que j'ai acheté.",
@@ -9,7 +9,7 @@
   "idea": "Ce que j'ai fait et dépensé ce week-end",
   "hero": "Le total dépensé du week-end",
   "archetype": "color-coded list",
-  "palette": "deep sky, white ink, warm yellow accent",
+  "palette": "pale bordeaux ground, deep bordeaux ink and accent, muted bordeaux in dark",
   "type": "default"
  },
  "hosts": [],

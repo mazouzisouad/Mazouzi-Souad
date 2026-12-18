@@ -27,7 +27,8 @@ const count = (n, one, many = one + "s") => n + " " + (+n === 1 ? one : many);
 const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
 
 const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" };
-const S = system({ ground: P("#045A7E", "#003A54"), well: P("#014867", "#012A3E"), ink: P("#FFFFFF", "#FFFFFF"), gray: P("#FFFFFFC7", "#FFFFFFB8"), accent: P("#FED48C", "#FED48C"), muted: P("#FFFFFFBF", "#FFFFFF9E") });
+// Bordeaux pâle : fond rose bordeaux clair, encre bordeaux profond ; en mode sombre, un bordeaux sourd.
+const S = system({ ground: P("#F2E2E6", "#38151F"), well: P("#E6CCD3", "#4A1D2A"), ink: P("#4A0F1F", "#F7E8EC"), gray: P("#4A0F1FB8", "#F7E8ECB8"), accent: P("#8C1C3A", "#F0A6B8"), muted: P("#4A0F1F9E", "#F7E8EC9E") });
 const { t, second, hero, box, root: base } = S;
 const DAYNAMES = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const EURO = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
