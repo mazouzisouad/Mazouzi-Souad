@@ -5,6 +5,8 @@ de plusieurs auto-écoles avec deux moniteurs (ou plus).
 
 ## Fonctions
 
+**🧾 Récap des agences** — page séparée `recap/` : chaque secrétaire envoie le récap du soir de son agence, la direction voit les totaux du mois. Voir [RECAP.md](RECAP.md).
+
 **📅 Planning (comme AGX)**
 - Grille horaire : vue **Jour** (une colonne par moniteur) ou **Semaine** (un moniteur).
 - Cliquer sur une case vide → choisir **Plateau** (max 5) ou **Circulation** (max 3), la durée, puis taper le nom des élèves.
