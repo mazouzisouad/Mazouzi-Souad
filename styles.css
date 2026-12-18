@@ -1829,3 +1829,6 @@ tr.endo-fait td { opacity: .55; }
 .ag-absence.reunion, .ag-absence.bureau { background: repeating-linear-gradient(135deg, #e0f2fe 0 8px, #dbeafe 8px 16px); border-left: 3px solid #3b82f6; }
 .ag-absence.reunion span, .ag-absence.bureau span { color: #1d4ed8; border-color: #bfdbfe; }
 .rcp-act { color: #1d4ed8; }
+
+/* ---------- Bientôt prêts ---------- */
+.bp-titre { margin: 22px 0 8px; font-size: 16px; }

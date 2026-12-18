@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-17 · réunion, bureau, absent sur le planning';
+const APP_VERSION = '2026-12-18 · prêt dans combien de temps';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -497,7 +497,7 @@ function viewPrets() {
     .filter((r) => !q || `${r.eleve.nom} ${r.eleve.prenom} ${r.eleve.prenom} ${r.eleve.nom}`.toLowerCase().includes(q));
   const { min, max } = DB.settings.heuresPrepa;
   const ajout = `<div class="row" style="margin-bottom:8px"><button class="btn" data-action="ajoutListeExamen" data-l="prets">+ Ajouter un élève à la main</button></div>`;
-  if (!list.length) return ajout + `<div class="card empty">Aucun élève n'a encore validé d'examen blanc.<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>`;
+  if (!list.length) return ajout + `<div class="card empty">Aucun élève n'a encore validé d'examen blanc.<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>` + sectionBientotPrets();
   return `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Auto-école</th><th>Épreuve</th><th>Examen blanc</th><th>Examen</th><th>Préparation (${min} à ${max}h)</th></tr></thead>
     <tbody>${list.map((r) => {
@@ -512,7 +512,7 @@ function viewPrets() {
         <td>${r.exam ? prepBadge(r.prepa) : `<span class="muted small">à planifier après l'inscription</span>`}</td>
       </tr>`;
     }).join('')}</tbody></table></div>
-    <p class="muted small" style="margin-top:8px">Un élève apparaît ici dès que son examen blanc est noté « Validé ✅ ». La préparation compte les leçons plateau ou circulation (selon l'épreuve) planifiées entre l'examen blanc et l'examen.</p>`;
+    <p class="muted small" style="margin-top:8px">Un élève apparaît ici dès que son examen blanc est noté « Validé ✅ ». La préparation compte les leçons plateau ou circulation (selon l'épreuve) planifiées entre l'examen blanc et l'examen.</p>${sectionBientotPrets()}`;
 }
 
 function nonFactures(eid) {
@@ -2660,6 +2660,7 @@ function viewFiche(id) {
       <div><span>Examen plateau</span><strong class="exam-res ${ex.exam_plateau.cls}">${ex.exam_plateau.txt}</strong></div>
       <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
       ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${alerteHeures(id, ex)} ${alertePaiementExamen(id, ex.type)} ${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
+      ${tuilePret(e)}
       ${tuileDossier(e)}
       ${(() => { const c = compteEleve(id); return `<div class="clickable" data-action="ongletFiche" data-o="compte"><span>${c.forfait ? '📦 ' + esc(c.forfait.libelle) : 'Sans forfait'}</span><strong style="color:${c.reste > 0.005 || c.montantNonPaye > 0.005 ? 'var(--bad)' : 'var(--ok)'}">${c.montantNonPaye > 0.005 ? '⚠️ ' + eur(c.montantNonPaye) + ' à encaisser' : c.reste > 0.005 ? 'Reste ' + eur(c.reste) : 'À jour ✅'}</strong></div>`; })()}
     </div>
