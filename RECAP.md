@@ -5,7 +5,7 @@ et que la direction voie les totaux du mois. Elle utilise **le même Firebase et
 
 - Adresse : la même que Go Moto, suivie de `recap/` (ex. `https://mazouzisouad.github.io/Mazouzi-Souad/recap/`).
 - **Propriétaires** (les e-mails écrits dans les règles Firebase) : se connectent avec leur compte Go Moto,
-  voient tout, créent les accès des secrétaires dans **Réglages**.
+  voient les totaux (**Mes chiffres**) et créent les accès des secrétaires (**Réglages**). Elles ne saisissent rien.
 - **Secrétaire** : ne voit que le formulaire de **son** agence. Elle ne peut relire aucun récap ni aucun total,
   et ne peut pas envoyer de récap pour une autre agence (bloqué par les règles Firebase, pas seulement caché).
 - Les comptes « direction / secrétariat » de Go Moto **n'ont pas accès** au récap.
@@ -82,7 +82,7 @@ Cliquez sur **Publier**. Le fichier [`firestore.rules`](firestore.rules) du dép
 2. **Réglages → Nouvelle secrétaire** : prénom, e-mail, mot de passe, agence → « Créer son accès ».
 3. Donnez-lui l'adresse de la page, son e-mail et son mot de passe.
    Sur téléphone : menu du navigateur → « Ajouter à l'écran d'accueil ».
-4. Chaque soir elle remplit « Récap du soir ». Vous voyez tout dans **Mes chiffres** (mois, agences, détail jour par jour, copie pour Excel).
+4. Chaque soir elle remplit son récap. Vous voyez tout dans **Mes chiffres** (mois, agences, détail jour par jour, copie pour Excel).
 
 « Retirer » une secrétaire lui enlève l'accès au récap (son compte de connexion reste dans Firebase → Authentication,
 vous pouvez l'y supprimer si besoin). Se déconnecter du récap déconnecte aussi Go Moto sur cet appareil (même compte).

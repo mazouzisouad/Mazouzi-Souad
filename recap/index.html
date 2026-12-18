@@ -245,7 +245,8 @@ function montrer(v){$('chargement').hidden=true;ECRANS.forEach(x=>$('v-'+x).hidd
 function route(){
   if(!role)return;
   let v=location.hash.slice(1);
-  if(role!=='patronne'||!['saisie','tableau','reglages'].includes(v))v='saisie';
+  if(role!=='patronne')v='saisie';
+  else if(!['tableau','reglages'].includes(v))v='tableau';
   montrer(v);
 }
 addEventListener('hashchange',route);
@@ -331,7 +332,7 @@ async function demarrerSecretaire(){
 
 // ---------- patronne ----------
 function demarrerPatronne(){
-  $('nav').hidden=false;$('r-agence').disabled=false;$('r-soir').hidden=false;
+  $('nav').hidden=false;$('n-saisie').hidden=true;
   let premiere=true;
   unsubs.push(C.ag.onSnapshot(s=>{
     if(premiere&&s.empty&&!s.metadata.fromCache){premiere=false;AGENCES_DE_DEPART.forEach((nom,i)=>C.ag.doc(slug(nom)).set({nom,ordre:i+1}).catch(()=>{}))}
