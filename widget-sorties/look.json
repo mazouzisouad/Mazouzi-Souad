@@ -1,0 +1,8 @@
+{"level": 3, "use": "personal", "core": "Plan de sortie du samedi et du dimanche, changer d'idée, marquer comme fait, jours avant le week-end", "asked": "", "theme": false, "build": "trip",
+ "things": ["billet de cinéma", "agenda papier", "panneau de sortie", "carte de randonnée", "affiche de concert", "sac à dos"],
+ "ideas": [
+  {"name": "Deux billets", "body": "2 billets de couleur, coins découpés, un par jour", "holds": "chaque billet porte le jour, l'icône et la sortie; tampon Fait", "detail": "pas de code-barres ni de texture", "own": false, "ground": "#FFF4EC, #FF6B4A, #2D5BFF, #1B1B2F; sombre #17151F", "type": "rounded", "rows": "billet = jour en petit, sortie en gros, boutons à droite", "fit": 5, "calm": false},
+  {"name": "Agenda samedi dimanche", "body": "2 colonnes de page d'agenda avec en-tête de jour", "holds": "colonne = jour et sa sortie", "detail": "pas de lignes de cahier", "own": false, "ground": "#FFFFFF, #E8505B, #1C1C1E; sombre #1C1C1E", "type": "default", "rows": "en-tête jour coloré, sortie dessous", "fit": 4, "calm": false},
+  {"name": "Panneau de sortie", "body": "panneau vert routier avec flèche vers la sortie", "holds": "flèche = jour, texte = destination", "detail": "pas de poteau", "own": true, "ground": "#0B6E4F, #FFFFFF, #FFD23F; sombre #07402E", "type": "default", "rows": "ligne de panneau par jour", "fit": 3, "calm": false},
+  {"name": "Carte blanche", "body": "fond blanc, encre et gris, accent corail pour icônes", "holds": "jours en lignes, sortie en gras", "detail": "aucun motif", "own": false, "ground": "#FFFFFF, #1C1C1E, #FF6B4A; sombre #1C1C1E", "type": "default", "rows": "icône, jour, sortie, coche", "fit": 4, "calm": true}
+ ]}
