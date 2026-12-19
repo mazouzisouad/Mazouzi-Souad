@@ -24,6 +24,12 @@ const rappelCfg = () => DB.settings.rappel;
 function heureRdv(s) {
   return s.rdvHeure || fromMin(Math.max(0, toMin(s.debut) - (Number(rappelCfg().avanceMin) || 0)));
 }
+// Sur le planning, un examen commence à l'heure du RDV des élèves (le moniteur est pris dès ce moment-là)
+function debutPlanning(s) {
+  if (!isExam(s.type)) return s.debut;
+  const r = heureRdv(s);
+  return r < s.debut ? r : s.debut;
+}
 function lieuRdv(s, e) {
   if (s.rdvLieu) return s.rdvLieu;
   if (rappelCfg().lieuDefaut) return rappelCfg().lieuDefaut;
@@ -211,7 +217,7 @@ function afficherFileSms() {
 const RAPPEL_ACTIONS = {
   async rappelsUnClic(d) {
     const date = d.date || addDays(todayISO(), 1);
-    const list = rappelsDu(date).filter((r) => !r.p.rappel);
+    const list = rappelsDu(date).filter((r) => !r.p.rappel && (!d.seance || r.s.id === d.seance));
     if (!list.length) return toast('Tout le monde est déjà prévenu ✅');
     const auto = emailAutoPret();
     const parMail = auto ? list.filter((r) => r.e.email) : [];
@@ -249,7 +255,12 @@ const RAPPEL_ACTIONS = {
   rappelsSeance() {
     readDraft();
     if (!draft.id) return toast('Placez d\'abord l\'examen sur le planning', true);
-    openRappels(draft.date, draft.id);
+    const s = byId('seances', draft.id);
+    if (s) { Object.assign(s, { rdvHeure: draft.rdvHeure || '', rdvLieu: draft.rdvLieu || '', lieu: draft.lieu || '' }); save(); }
+    const reste = rappelsDu(draft.date).filter((r) => r.s.id === draft.id && !r.p.rappel).length;
+    if (!reste) return openRappels(draft.date, draft.id);
+    closeModal();
+    RAPPEL_ACTIONS.rappelsUnClic({ date: draft.date, seance: draft.id });
   },
   async rappelEnvoyer(d) {
     const r = openRappels.list[+d.i];

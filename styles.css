@@ -1879,3 +1879,9 @@ td .tr-barre { width: 70px; }
 .pa-forfait.fini .paf-l span, .pa-forfait.fini .paf-l b, .pa-forfait.fini .paf-alerte { color: #b91c1c; }
 .pa-forfait.sans { display: block; text-align: center; font-size: 13px; color: #7c2d12; }
 .pa-forfait.sans span { color: #9a3412; }
+
+/* Examen : heure de fin + RDV au choix */
+.s-fin { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.s-fin input { width: auto; padding: 4px 6px; }
+.rdv-chips { align-self: flex-end; flex-wrap: wrap; }
+.ag-rdvh { font-weight: 700; }

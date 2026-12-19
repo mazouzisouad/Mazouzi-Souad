@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · carte RDV : à apporter le jour de l examen';
+const APP_VERSION = '2026-12-19 · examen : RDV sur le planning, heure de fin, envoyer à tous';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1003,11 +1003,11 @@ function agendaGrid(cols) {
 
 // Rendez-vous qui se chevauchent dans une même colonne : on les range côte à côte (voies)
 function voiesSeances(liste) {
-  const tri = [...liste].sort((a, b) => toMin(a.debut) - toMin(b.debut) || toMin(b.fin) - toMin(a.fin));
+  const tri = [...liste].sort((a, b) => toMin(debutPlanning(a)) - toMin(debutPlanning(b)) || toMin(b.fin) - toMin(a.fin));
   const res = []; let groupe = [], finGroupe = -1, voies = [];
   const clore = () => { const nb = voies.length; groupe.forEach((x) => { x.nb = nb; }); groupe = []; voies = []; };
   for (const s of tri) {
-    const d = toMin(s.debut), f = toMin(s.fin);
+    const d = toMin(debutPlanning(s)), f = toMin(s.fin);
     if (d >= finGroupe) { clore(); finGroupe = -1; }
     let v = voies.findIndex((fin) => fin <= d);
     if (v < 0) { v = voies.length; voies.push(f); } else voies[v] = f;
@@ -1070,8 +1070,9 @@ function choixHoraire(p, i) {
 }
 const nrmTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function blocSeance(s, hMin, coteACote, ajoutADroite) {
-  const top = ((toMin(s.debut) - hMin) / 30) * ROW_H;
-  const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(s.debut)) / 30) * ROW_H) - 2;
+  const d0 = debutPlanning(s);
+  const top = ((toMin(d0) - hMin) / 30) * ROW_H;
+  const height = Math.max(ROW_H, ((toMin(s.fin) - toMin(d0)) / 30) * ROW_H) - 2;
   const cap = capDe(s);
   const n = s.eleves.length;
   if (coteACote && categorie(s.type) === 'lecon' && n) return blocCoteACote(s, top, height, cap, coteACote === 'etroit'); // examens : un seul bloc
@@ -1100,7 +1101,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
   <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
-    <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? '🎓 ' + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
+    <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${isExam(s.type) && d0 !== s.debut ? `<span class="ag-rdvh">RDV ${d0}</span> · 🎓 ${s.debut}` : s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? (d0 !== s.debut ? '' : '🎓 ') + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
     <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && !s.annule && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
@@ -1182,7 +1183,7 @@ function commencerGlisse(g) {
     g.origine = g.el.querySelector(`[data-eid="${g.eid}"]`) || g.el;
   } else {
     g.dureeMin = toMin(s.fin) - toMin(s.debut);
-    g.decalY = g.y0 - r.top;
+    g.decalY = g.y0 - (r.top + ((toMin(s.debut) - toMin(debutPlanning(s))) / 30) * ROW_H);
     g.origine = g.el;
   }
   g.origine.classList.add('glisse-origine');
@@ -1290,7 +1291,8 @@ function finirGlisse(annule) {
   if (g.p) return poserEleve(g, c);
   if (c.date === s.date && c.mon === s.moniteurId && c.debut === s.debut) return;
   if (c.erreur) return toast(c.erreur, true);
-  const avant = { date: s.date, moniteurId: s.moniteurId, debut: s.debut, fin: s.fin };
+  const avant = { date: s.date, moniteurId: s.moniteurId, debut: s.debut, fin: s.fin, rdvHeure: s.rdvHeure };
+  if (s.rdvHeure) s.rdvHeure = fromMin(Math.max(0, toMin(s.rdvHeure) + toMin(c.debut) - toMin(s.debut))); // le RDV suit l'examen
   Object.assign(s, { date: c.date, moniteurId: c.mon, debut: c.debut, fin: c.fin });
   GLISSE.annuler = { id: s.id, avant };
   save(); render();
@@ -2170,6 +2172,7 @@ function openSeance(seance) {
         <div class="row" style="align-items:flex-end;gap:12px">
           <div style="flex:0 0 170px"><div class="lbl">RDV élèves à</div>
             <input id="s-rdvh" type="time" step="300" value="${esc(draft.rdvHeure || '')}"></div>
+          <div id="s-rdvchips" class="seg petit rdv-chips"></div>
           <div style="flex:1;min-width:200px"><div class="lbl">Lieu du rendez-vous</div>
             <input id="s-rdvl" value="${esc(draft.rdvLieu || '')}" placeholder="vide = à l'auto-école de chaque élève"></div>
         </div>
@@ -2191,11 +2194,11 @@ function openSeance(seance) {
         <button type="button" data-action="blocPoser" data-m="autre" title="Planning bloqué, pas payé">⛔ Absent</button></div>` : ''}
       ${draft.annule ? `<div class="alert bad" style="margin-top:10px">🚫 <b>Examen annulé par la ${esc(draft.annule.par || 'préfecture')}</b> (noté le ${fmtDate(draft.annule.le)}). Les élèves restent affichés pour savoir qui replacer.</div>` : ''}`,
     foot: `
-      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deleteSeance">Supprimer</button>${isExam(draft.type) ? (draft.annule ? '<button class="btn" data-action="annulerExam">↩️ Rétablir l\'examen</button>' : '<button class="btn" data-action="annulerExam" title="La date reste sur le planning, barrée">🚫 Annulé par la préfecture</button>') : ''}<button class="btn" data-action="duplicateSeance" title="Même leçon la semaine suivante">Copier à +7 j</button><button class="btn" id="s-rappel" data-action="rappelsSeance">🔔 Prévenir les élèves</button></div>` : ''}
+      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deleteSeance">Supprimer</button>${isExam(draft.type) ? (draft.annule ? '<button class="btn" data-action="annulerExam">↩️ Rétablir l\'examen</button>' : '<button class="btn" data-action="annulerExam" title="La date reste sur le planning, barrée">🚫 Annulé par la préfecture</button>') : ''}<button class="btn" data-action="duplicateSeance" title="Même leçon la semaine suivante">Copier à +7 j</button><button class="btn" id="s-rappel" data-action="rappelsSeance">📣 Envoyer à tous les élèves</button></div>` : ''}
       <button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" data-action="saveSeance">${isNew ? 'Placer sur le planning' : 'Enregistrer'}</button>`,
     onMount: (mod) => {
-      ['#s-date', '#s-debut', '#s-mon', '#s-places'].forEach((sel) => $(sel, mod).addEventListener('change', () => { readDraft(); refreshDraft(); }));
+      ['#s-date', '#s-debut', '#s-mon', '#s-places', '#s-rdvh'].forEach((sel) => $(sel, mod).addEventListener('change', () => { readDraft(); refreshDraft(); }));
       refreshDraft();
       if (isNew && !isExam(draft.type) && matchMedia('(pointer: fine)').matches) setTimeout(() => $('#s-search')?.focus(), 50);
     },
@@ -2233,7 +2236,12 @@ function refreshDraft() {
   if (isExam(draft.type)) $('#s-rdvh').placeholder = heureRdv({ ...draft, rdvHeure: '' });
   if ($('#s-rappel')) $('#s-rappel').hidden = !isExam(draft.type);
   $('#s-duree').innerHTML = DUREES.map((d) => `<button data-action="setDuree" data-d="${d}" class="${d === dur ? 'on' : ''}">${fmtH(d / 60)}</button>`).join('')
-    + `<span class="muted small" style="align-self:center;margin-left:8px">${draft.debut} → ${draft.fin}</span>`;
+    + `<span class="s-fin small"><span class="muted">${draft.debut} → fin</span><input type="time" id="s-fin" step="300" value="${draft.fin}" data-on-change="setFin" aria-label="Heure de fin"></span>`;
+  if (ex && $('#s-rdvchips')) {
+    const rdv = draft.rdvHeure || heureRdv({ ...draft, rdvHeure: '' });
+    const av = toMin(draft.debut) - toMin(rdv);
+    $('#s-rdvchips').innerHTML = [[0, 'Pile'], [30, '30 min avant'], [45, '45 min'], [60, '1 h avant']].map(([m, l]) => `<button type="button" data-action="setRdvAvance" data-m="${m}" class="${av === m ? 'on' : ''}">${l}</button>`).join('');
+  }
   const capEl = $('#s-cap');
   capEl.textContent = ex ? (Number(draft.places) > 0 ? `${n}/${Math.max(Number(draft.places), n)}` : `${n}`) : `${n}/${cap}`;
   capEl.className = 'fill ' + (!ex && n >= cap ? 'full' : 'free');
@@ -3878,6 +3886,16 @@ const ACTIONS = {
     refreshDraft();
   },
   setDuree(d) { draft.fin = fromMin(toMin(draft.debut) + Number(d.d)); refreshDraft(); },
+  setFin(d, el) {
+    readDraft();
+    if (!el.value || toMin(el.value) <= toMin(draft.debut)) { el.value = draft.fin; return toast('L\'heure de fin doit être après le début', true); }
+    draft.fin = el.value; refreshDraft();
+  },
+  setRdvAvance(d) {
+    readDraft();
+    draft.rdvHeure = fromMin(Math.max(0, toMin(draft.debut) - Number(d.m)));
+    $('#s-rdvh').value = draft.rdvHeure; refreshDraft();
+  },
   searchEleve() { renderResults(); },
   plChercheEleve(d, el) {
     const q = nrmTxt(el.value);

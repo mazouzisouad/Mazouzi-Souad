@@ -42,7 +42,7 @@ function viewMaJournee() {
     }).join('');
     return `<div class="mj-carte ${s.type} ${passee ? 'passee' : ''} ${enCours ? 'en-cours' : ''} ${s.annule ? 'annule' : ''}">
       <div class="mj-tete" data-action="mjOuvrir" data-id="${s.id}">
-        <span class="mj-heure">${s.debut}<small>${s.fin}</small></span>
+        <span class="mj-heure">${debutPlanning(s)}<small>${debutPlanning(s) !== s.debut ? '🎓 ' + s.debut : s.fin}</small></span>
         <span class="mj-type">${ICONE_TYPE[baseDe(s.type)] || '🏍️'} ${TYPES[s.type].label}${enCours ? ' <span class="badge ok">en cours</span>' : ''}${s.annule ? ' <span class="badge bad">🚫 annulé</span>' : ''}
           ${s.lieu ? `<div class="small muted">📍 ${esc(s.lieu)}</div>` : ''}</span>
         <span class="mj-nb">${s.eleves.length} 👤</span>
