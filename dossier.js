@@ -90,7 +90,7 @@ function viewDossierEleve(id) {
   const photos = Pieces.cache.get(id);
   if (!photos && !Pieces.enCours.has(id)) {
     Pieces.enCours.add(id);
-    Pieces.charger(id).catch(() => Pieces.cache.set(id, [])).finally(() => { Pieces.enCours.delete(id); render(); });
+    recupererDepot(e).catch(() => 0).then(() => Pieces.charger(id)).catch(() => Pieces.cache.set(id, [])).finally(() => { Pieces.enCours.delete(id); render(); });
   }
   const l = piecesDossier(e);
   return `
@@ -98,7 +98,7 @@ function viewDossierEleve(id) {
       <div class="dos-jauge"><i style="width:${Math.round(100 * d.ok / d.total)}%"></i></div>
       <strong>${d.complet ? '✅ Dossier complet' : `📁 ${d.ok} pièce${d.ok > 1 ? 's' : ''} sur ${d.total}`}</strong>
       ${d.complet ? '' : `<span class="muted small">Manque : ${esc(d.manque.map((p) => p.nom).join(' · '))}</span>`}
-      <button class="btn dos-ants" data-action="antsPreparer" data-id="${id}">🏛️ Préparer pour l'ANTS</button>
+      <span class="dos-btns">${d.complet ? '' : `<button class="btn" data-action="depotLien" data-id="${id}" title="L'élève envoie lui-même ses photos depuis son téléphone">📤 Lien pour l'élève</button>`}<button class="btn dos-ants" data-action="antsPreparer" data-id="${id}">🏛️ Préparer pour l'ANTS</button></span>
     </div>
     <div class="dos-grille">
     ${l.map((p) => {
@@ -108,7 +108,7 @@ function viewDossierEleve(id) {
       return `<div class="dos-piece ${ok ? 'ok' : ''}">
         <div class="dos-haut">
           <span class="dos-ico">${p.ico}</span>
-          <div class="dos-nom"><strong>${esc(p.nom)}</strong><span class="muted small">${ok ? (p.auto ? esc(p.autoTxt) : `reçu le ${fmtDate(info.le)}`) : esc(p.aide)}</span></div>
+          <div class="dos-nom"><strong>${esc(p.nom)}</strong><span class="muted small">${ok ? (p.auto ? esc(p.autoTxt) : `${info.parEleve ? '📤 envoyé par l\'élève' : 'reçu'} le ${fmtDate(info.le)}`) : esc(p.aide)}</span></div>
           ${p.auto ? '<span class="dos-coche on" title="Rempli depuis la fiche">✓</span>'
             : `<button class="dos-coche ${ok ? 'on' : ''}" data-action="dosCocher" data-id="${id}" data-cle="${p.cle}" title="${ok ? 'Décocher' : 'Reçu'}" aria-label="${ok ? 'Décocher' : 'Marquer comme reçu'} : ${esc(p.nom)}">${ok ? '✓' : ''}</button>`}
         </div>
@@ -121,6 +121,100 @@ function viewDossierEleve(id) {
     </div>
     <p class="small muted" style="margin-top:10px">📷 Les photos restent dans l'appli (direction seulement). ${Pieces.enLigne() ? '' : 'Mode « cet appareil » : elles sont seulement sur cet appareil.'}</p>`;
 }
+
+/* ---------- Lien pour que l'élève envoie lui-même ses documents ---------- */
+const lienDepot = (jeton) => new URL('depot.html?t=' + jeton, location.href).href;
+
+async function lienDepotEleve(id) {
+  const e = byId('eleves', id);
+  const a = agenceDe(e) || {};
+  if (!(Cloud.actif && !Cloud.moniteur)) { toast("Le lien demande que l'appli soit connectée en ligne (compte direction).", true); return null; }
+  if (e.depot && new Date(e.depot.expireLe) > new Date(Date.now() + 3 * 86400000)) return e.depot;
+  const pieces = piecesDossier(e).filter((p) => !p.auto && !p.sansPhoto).map(({ cle, ico, nom, aide }) => ({ cle, ico, nom, aide: cle === 'code' ? 'Attestation de réussite à l\'examen du code' : aide }));
+  try {
+    if (e.depot) Cloud.supprimerDepot(e.depot.jeton).catch(() => {});
+    const r = await Cloud.creerDepot({ eleveId: e.id, prenom: e.prenom || '', pieces, ecole: { nom: a.nom || '', logo: a.logo || '', couleur: a.couleur || '' } });
+    e.depot = { jeton: r.jeton, expireLe: r.expireLe };
+    save();
+    return e.depot;
+  } catch (err) {
+    toast('Le lien n\'a pas pu être créé : ' + (/permission/i.test(err.message) ? 'ajoutez la règle « Documents envoyés par les élèves » dans Firebase (voir FIREBASE.md).' : err.message), true);
+    return null;
+  }
+}
+
+function texteDepot(e, url) {
+  const a = agenceDe(e) || {};
+  const manque = etatDossier(e).manque.filter((p) => !p.auto && !p.sansPhoto);
+  return `Bonjour ${e.prenom || ''},\n\nPour compléter votre dossier, envoyez-nous la photo de vos documents directement depuis votre téléphone :\n${url}\n\n${manque.map((p) => `${p.ico} ${p.nom}`).join('\n')}\n\nMerci !\n${a.nom || ''}${a.tel ? ' - ' + a.tel : ''}`;
+}
+
+function ouvrirDepot(id) {
+  const e = byId('eleves', id);
+  const url = lienDepot(e.depot.jeton);
+  const texte = texteDepot(e, url);
+  const tel = e.tel || '', email = e.email || '';
+  openModal({
+    title: '📤 Documents : lien pour l\'élève',
+    body: `
+      <p><strong>${esc(eleveNom(e))}</strong> ouvre le lien sur son téléphone et prend ses documents en photo. Ils arrivent tout seuls dans son dossier ici.</p>
+      <div class="lien-signature"><input id="dp-url" readonly value="${esc(url)}" aria-label="Lien d'envoi des documents"><button class="btn" data-dp="copier">📋 Copier</button></div>
+      <div class="send-options" style="margin-top:10px">
+        <button class="btn primary" data-dp="wa" ${tel ? '' : 'disabled title="Pas de téléphone sur la fiche"'}>🟢 Par WhatsApp</button>
+        <button class="btn" data-dp="sms" ${tel ? '' : 'disabled title="Pas de téléphone sur la fiche"'}>💬 Par SMS</button>
+        <button class="btn" data-dp="mail" ${email ? '' : 'disabled title="Pas d\'e-mail sur la fiche"'}>✉️ Par e-mail</button>
+      </div>
+      <p class="muted small" style="margin-top:10px">Valable jusqu'au ${fmtDate(e.depot.expireLe.slice(0, 10))}. L'élève ne peut que déposer : il ne voit rien d'autre.</p>`,
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+    onMount: (m) => {
+      m.addEventListener('click', async (ev) => {
+        const b = ev.target.closest('[data-dp]'); if (!b) return;
+        const k = b.dataset.dp;
+        if (k === 'copier') { try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (err) { $('#dp-url').select(); } return; }
+        if (k === 'wa') window.open(`https://wa.me/${phoneIntl(tel)}?text=${encodeURIComponent(texte)}`, '_blank');
+        else if (k === 'sms') window.location.href = `sms:${encodeURIComponent(tel)}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(texte)}`;
+        else if (k === 'mail') window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Vos documents - ' + ((agenceDe(e) || {}).nom || ''))}&body=${encodeURIComponent(texte)}`;
+        e.depot.envoyeLe = new Date().toISOString(); save();
+      });
+    },
+  });
+}
+
+// Range dans le dossier les photos que l'élève a envoyées par son lien
+async function recupererDepot(e) {
+  if (!e || !e.depot || !(Cloud.actif && !Cloud.moniteur)) return 0;
+  const l = await Cloud.fichiersDepot(e.depot.jeton);
+  let n = 0;
+  for (const f of l) {
+    if (!f.image || !f.cle) continue;
+    const le = f.le && f.le.toDate ? f.le.toDate().toISOString() : new Date().toISOString();
+    await Pieces.ajouter({ eleveId: e.id, cle: f.cle, image: f.image, le, parEleve: true });
+    e.dossier = Object.assign({}, e.dossier);
+    if (!e.dossier[f.cle]) e.dossier[f.cle] = { le: le.slice(0, 10), parEleve: true };
+    await Cloud.supprimerFichierDepot(e.depot.jeton, f.id).catch(() => {});
+    n++;
+  }
+  if (n) {
+    if (new Date(e.depot.expireLe) < new Date() || etatDossier(e).complet) { Cloud.supprimerDepot(e.depot.jeton).catch(() => {}); delete e.depot; }
+    save();
+    toast(`📥 ${n} document${n > 1 ? 's' : ''} reçu${n > 1 ? 's' : ''} de ${e.prenom || eleveNom(e)}`);
+  }
+  return n;
+}
+
+// Au démarrage et quand on revient sur l'appli : on regarde les liens en cours
+let DEPOTS_VU = 0;
+async function recupererTousDepots() {
+  if (!(Cloud.actif && !Cloud.moniteur) || Date.now() - DEPOTS_VU < 60000) return;
+  DEPOTS_VU = Date.now();
+  let total = 0;
+  for (const e of DB.eleves.filter((x) => x.depot)) {
+    try { const n = await recupererDepot(e); if (n) { total += n; Pieces.cache.delete(e.id); } } catch (err) { /* lien supprimé ou règles pas à jour */ }
+  }
+  if (total) render();
+}
+setTimeout(recupererTousDepots, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recupererTousDepots(); });
 
 function photoPiece(file) {
   return new Promise((resolve, reject) => {
@@ -144,6 +238,10 @@ function photoPiece(file) {
 }
 
 const DOSSIER_ACTIONS = {
+  async depotLien(d) {
+    const dp = await lienDepotEleve(d.id);
+    if (dp) ouvrirDepot(d.id);
+  },
   dosCocher(d) {
     const e = byId('eleves', d.id);
     e.dossier = Object.assign({}, e.dossier);

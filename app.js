@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · examen : RDV sur le planning, heure de fin, envoyer à tous';
+const APP_VERSION = '2026-12-19 · lien pour que l élève envoie ses documents';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

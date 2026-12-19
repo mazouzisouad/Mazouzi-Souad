@@ -85,3 +85,28 @@ Sur téléphone : ouvrir l'adresse → menu du navigateur → **« Ajouter à l'
 
 > GitHub Pages est gratuit pour un dépôt **public**. Si le dépôt est privé, il faut un abonnement GitHub payant,
 > ou utiliser Firebase Hosting / Netlify (gratuits) — je peux vous guider.
+
+## Documents envoyés par les élèves (à faire une fois)
+
+Pour que les élèves puissent envoyer eux-mêmes les photos de leurs documents (fiche → Dossier → « 📤 Lien pour l'élève »),
+**ajoutez** ce bloc dans les règles Firebase, comme pour la signature à distance. **N'effacez rien.**
+
+1. <https://console.firebase.google.com> → votre projet → **Firestore Database** → onglet **Règles**.
+2. Repérez la ligne `match /seances/{id} {` (vers la fin).
+3. **Juste au-dessus**, collez ce bloc, puis **Publier** :
+
+```
+    // Documents envoyés par l'élève lui-même : il ouvre SON lien (jeton secret) et dépose des photos.
+    // Il ne peut ni les relire, ni voir celles des autres, ni lister les liens.
+    match /depots/{jeton} {
+      allow get: if resource.data.expireLe > request.time;
+      match /fichiers/{id} {
+        allow create: if get(/databases/$(database)/documents/depots/$(jeton)).data.expireLe > request.time
+          && request.resource.data.keys().hasOnly(['cle', 'image', 'le'])
+          && request.resource.data.cle is string && request.resource.data.cle.size() <= 20
+          && request.resource.data.image is string && request.resource.data.image.size() < 420000
+          && request.resource.data.image.matches('^data:image/jpeg;base64,.*')
+          && request.resource.data.le == request.time;
+      }
+    }
+```

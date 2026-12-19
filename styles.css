@@ -1885,3 +1885,5 @@ td .tr-barre { width: 70px; }
 .s-fin input { width: auto; padding: 4px 6px; }
 .rdv-chips { align-self: flex-end; flex-wrap: wrap; }
 .ag-rdvh { font-weight: 700; }
+.dos-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-self: start; margin-top: 4px; }
+.dos-btns .dos-ants { margin-top: 0; }

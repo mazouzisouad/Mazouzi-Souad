@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mes documents</title>
+  <style>
+    :root { --bg: #f1f5f9; --card: #fff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --c: #f97316; --ok: #16a34a; --bad: #dc2626; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); display: grid; gap: 14px; }
+    header { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 16px; padding: 14px; border-top: 5px solid var(--c); }
+    header img { max-height: 48px; max-width: 120px; object-fit: contain; }
+    header h1 { font-size: 18px; margin: 0; }
+    header p { margin: 0; color: var(--muted); font-size: 14px; }
+    .carte { background: var(--card); border-radius: 16px; padding: 16px; }
+    .contrat { max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; background: #fcfcfd; }
+    .contrat h3 { font-size: 15px; margin: 14px 0 4px; }
+    .contrat h3:first-child { margin-top: 0; font-size: 17px; }
+    .contrat p { margin: 0 0 4px; }
+    .contrat .sp { height: 8px; }
+    .astuce { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+    label.lu { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; margin: 4px 0 14px; }
+    label.lu input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--c); }
+    .champ { display: grid; gap: 4px; margin-bottom: 14px; }
+    .champ span { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .champ input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+    canvas { width: 100%; height: 190px; border: 2px dashed #cbd5e1; border-radius: 12px; background: #fff; touch-action: none; display: block; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+    button { font: inherit; border-radius: 12px; border: 1px solid var(--line); background: #fff; padding: 10px 14px; cursor: pointer; }
+    button.go { background: var(--c); color: #fff; border: 0; font-weight: 800; padding: 14px 18px; width: 100%; font-size: 17px; margin-top: 14px; }
+    button:disabled { opacity: .55; cursor: wait; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+    .msg { text-align: center; padding: 34px 18px; }
+    .msg .ico { font-size: 54px; }
+    .msg h2 { margin: 6px 0; }
+    .err { color: var(--bad); font-weight: 600; font-size: 14px; min-height: 1em; margin-top: 8px; }
+    .legal { color: var(--muted); font-size: 12px; text-align: center; }
+  
+    .piece { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .piece:first-child { border-top: 0; }
+    .piece .ico { font-size: 28px; flex: none; }
+    .piece .txt { flex: 1; min-width: 0; }
+    .piece .txt b { display: block; }
+    .piece .txt small { color: var(--muted); }
+    .piece label { flex: none; background: var(--c); color: #fff; font-weight: 800; border-radius: 12px; padding: 10px 14px; cursor: pointer; white-space: nowrap; }
+    .piece.ok label { background: #fff; color: var(--ok); border: 1px solid var(--ok); }
+    .piece .etat { font-size: 13px; font-weight: 700; color: var(--ok); }
+    .piece .etat.ko { color: var(--bad); }
+    .intro { margin: 0; }
+</style>
+</head>
+<body>
+  <div class="wrap" id="app"><div class="carte msg"><div class="ico">⏳</div><p>Chargement…</p></div></div>
+
+  <script src="vendor/firebase/firebase-app-compat.js"></script>
+  <script src="vendor/firebase/firebase-firestore-compat.js"></script>
+  <script src="config.js"></script>
+  <script>
+  'use strict';
+  /* Page publique : l'élève envoie lui-même les photos de ses documents (pièce d'identité, justificatif…).
+     Il ouvre le lien unique reçu (depot.html?t=…). Il ne peut rien relire : il dépose, c'est tout.
+     L'appli de l'auto-école récupère les photos et les range dans le dossier de l'élève. */
+  const app = document.getElementById('app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const message = (ico, titre, texte) => { app.innerHTML = `<div class="carte msg"><div class="ico">${ico}</div><h2>${esc(titre)}</h2><p>${esc(texte)}</p></div>`; };
+
+  // photo réduite (1100 px, JPEG < 300 Ko)
+  function photo(file) {
+    return new Promise((ok, ko) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1100 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        let q = 0.72, out = c.toDataURL('image/jpeg', q);
+        while (out.length > 300000 && q > 0.35) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+        ok(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('image')); };
+      img.src = url;
+    });
+  }
+
+  async function demarrer() {
+    const jeton = new URLSearchParams(location.search).get('t') || '';
+    if (!/^[A-Za-z0-9]{20,64}$/.test(jeton)) return message('🔗', 'Lien incomplet', 'Ouvrez le lien exactement comme vous l’avez reçu (SMS, WhatsApp ou e-mail).');
+    if (!window.firebase || !window.FIREBASE_CONFIG) return message('📶', 'Connexion impossible', 'Vérifiez votre connexion internet puis rechargez la page.');
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    const fs = firebase.firestore();
+    const emu = window.FIREBASE_CONFIG.emulator; // pour les tests
+    if (emu) { const [h, port] = emu.firestore.split(':'); fs.useEmulator(h, Number(port)); }
+    const ref = fs.collection('depots').doc(jeton);
+    let d;
+    try { d = await ref.get(); } catch (e) { return message('⌛', 'Lien expiré', 'Demandez un nouveau lien à votre auto-école.'); }
+    if (!d.exists) return message('⌛', 'Lien expiré', 'Demandez un nouveau lien à votre auto-école.');
+    const x = d.data();
+    const ec = x.ecole || {};
+    document.documentElement.style.setProperty('--c', /^#[0-9a-f]{3,8}$/i.test(ec.couleur || '') ? ec.couleur : '#f97316');
+    document.title = `Mes documents – ${ec.nom || ''}`;
+    const pieces = Array.isArray(x.pieces) ? x.pieces : [];
+    app.innerHTML = `
+      <header>${ec.logo && /^data:image\//.test(ec.logo) ? `<img src="${ec.logo}" alt="">` : ''}
+        <div><h1>${esc(ec.nom || 'Votre auto-école')}</h1><p>Documents de ${esc(x.prenom || '')}</p></div></header>
+      <div class="carte"><p class="intro">📷 Prenez chaque document en photo (bien à plat, lisible). Ils arrivent directement dans votre dossier à l’auto-école.</p></div>
+      <div class="carte">${pieces.map((p, i) => `
+        <div class="piece" id="p${i}">
+          <span class="ico">${esc(p.ico || '📄')}</span>
+          <div class="txt"><b>${esc(p.nom)}</b><small>${esc(p.aide || '')}</small><div class="etat" id="e${i}"></div></div>
+          <label>📷 Envoyer<input type="file" accept="image/*" data-i="${i}" hidden></label>
+        </div>`).join('') || '<p>Rien à envoyer pour le moment.</p>'}</div>
+      <p class="legal">Vos documents sont envoyés uniquement à ${esc(ec.nom || 'votre auto-école')}. Vous pouvez envoyer plusieurs photos (recto, verso).</p>`;
+    app.addEventListener('change', async (ev) => {
+      const inp = ev.target.closest('input[type=file]'); if (!inp || !inp.files[0]) return;
+      const i = +inp.dataset.i, p = pieces[i], etat = document.getElementById('e' + i), lab = inp.parentElement;
+      etat.className = 'etat'; etat.textContent = '⏳ Envoi…'; lab.style.opacity = .5;
+      try {
+        const image = await photo(inp.files[0]);
+        await ref.collection('fichiers').add({ cle: String(p.cle), image, le: firebase.firestore.FieldValue.serverTimestamp() });
+        const n = (+(lab.dataset.n || 0)) + 1; lab.dataset.n = n;
+        etat.textContent = n > 1 ? `✅ ${n} photos envoyées` : '✅ Envoyé, merci !';
+        document.getElementById('p' + i).classList.add('ok');
+        lab.firstChild.textContent = '＋ Autre photo';
+      } catch (e) {
+        etat.className = 'etat ko'; etat.textContent = 'Pas envoyé : vérifiez votre connexion et réessayez.';
+      }
+      lab.style.opacity = 1; inp.value = '';
+    });
+  }
+  demarrer();
+  </script>
+</body>
+</html>

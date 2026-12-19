@@ -481,6 +481,23 @@ const Cloud = {
   },
   supprimerSignatureDistance(jeton) { return this.fs.collection('signatures').doc(jeton).delete(); },
 
+  // Documents envoyés par l'élève : un lien unique (jeton) où il dépose ses photos
+  async creerDepot(data, jours = 30) {
+    const lettres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const jeton = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => lettres[n % lettres.length]).join('');
+    const expire = new Date(Date.now() + jours * 86400000);
+    await this.fs.collection('depots').doc(jeton).set(Object.assign({}, data, {
+      creeLe: firebase.firestore.FieldValue.serverTimestamp(),
+      expireLe: firebase.firestore.Timestamp.fromDate(expire),
+    }));
+    return { jeton, expireLe: expire.toISOString() };
+  },
+  async fichiersDepot(jeton) {
+    return (await this.fs.collection('depots').doc(jeton).collection('fichiers').get()).docs.map((d) => Object.assign({ id: d.id }, d.data()));
+  },
+  supprimerFichierDepot(jeton, id) { return this.fs.collection('depots').doc(jeton).collection('fichiers').doc(id).delete(); },
+  supprimerDepot(jeton) { return this.fs.collection('depots').doc(jeton).delete(); },
+
   // Pré-inscriptions (QR code à l'accueil)
   onPreinscription: () => {},
   supprimerPreinscription(id) { return this.fs.collection('preinscriptions').doc(id).delete(); },

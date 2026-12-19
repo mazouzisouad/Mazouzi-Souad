@@ -90,6 +90,19 @@ service cloud.firestore {
         && texte('ville', 80) && texte('formation', 40) && texte('dispo', 200) && texte('message', 500)
         && texte('agenceId', 40) && texte('ecole', 80) && texte('appareil', 250);
     }
+    // Documents envoyés par l'élève lui-même : il ouvre SON lien (jeton secret) et dépose des photos.
+    // Il ne peut ni les relire, ni voir celles des autres, ni lister les liens.
+    match /depots/{jeton} {
+      allow get: if resource.data.expireLe > request.time;
+      match /fichiers/{id} {
+        allow create: if get(/databases/$(database)/documents/depots/$(jeton)).data.expireLe > request.time
+          && request.resource.data.keys().hasOnly(['cle', 'image', 'le'])
+          && request.resource.data.cle is string && request.resource.data.cle.size() <= 20
+          && request.resource.data.image is string && request.resource.data.image.size() < 420000
+          && request.resource.data.image.matches('^data:image/jpeg;base64,.*')
+          && request.resource.data.le == request.time;
+      }
+    }
     match /seances/{id} {
       allow read: if moniteur(); // chaque moniteur voit le planning de tous
       allow update: if moniteur()
