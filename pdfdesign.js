@@ -203,9 +203,10 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       // détails
       f.reg(); doc.setFontSize(8); doc.setTextColor(...GRIS);
       const m = byId('moniteurs', s.moniteurId);
-      const detail1 = `Moniteur : ${moniteurNom(m)}`;
+      // examen : d'abord où et quand l'élève doit être (« RDV élèves à » + « Lieu du rendez-vous »), puis l'examen
+      const detail1 = isExam(s.type) ? `RDV à ${heureRdv(s)}  ·  ${lieuRdv(s, e)}` : `Moniteur : ${moniteurNom(m)}`;
       const lieu = isExam(s.type)
-        ? `Rendez-vous à ${heureRdv(s)}${s.lieu ? '  ·  Examen : ' + s.lieu : ''}`
+        ? `Examen à ${s.debut}${s.lieu ? '  ·  ' + s.lieu : ''}`
         : (s.lieu ? `Lieu : ${s.lieu}` : '');
       doc.text(f.t(detail1), M + 26, y + 13.5);
       if (lieu) doc.text(doc.splitTextToSize(f.t(lieu), w - 30)[0], M + 26, y + 17.8);
@@ -597,7 +598,7 @@ function buildCarteRdvPdfClassique(eleveId, seances) {
       const hz = horaireDe(s, eleveId);
       doc.text(`${hz.debut} - ${hz.fin}`, M + 52, y);
       doc.text(pdfText(isExam(s.type) ? 'Examen ' + (s.type === 'exam_plateau' ? 'plateau' : 'circu') : TYPES[s.type].label), M + 75, y);
-      doc.text(pdfText(moniteurNom(byId('moniteurs', s.moniteurId))), M + 96, y);
+      doc.text(pdfText(isExam(s.type) ? `RDV ${heureRdv(s)} : ${lieuRdv(s, byId('eleves', eleveId))}`.slice(0, 40) : moniteurNom(byId('moniteurs', s.moniteurId))), M + 96, y);
       doc.setDrawColor(226, 232, 240); doc.line(M, y + 2, W - M, y + 2);
       y += 6.6;
     }

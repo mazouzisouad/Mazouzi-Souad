@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · forfait posées / à poser';
+const APP_VERSION = '2026-12-19 · carte RDV : RDV examen (heure + lieu)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3188,7 +3188,10 @@ function texteCarteRdv(eleveId, seances) {
   const e = byId('eleves', eleveId);
   const ent = DB.entreprise;
   const ag = agenceDe(e);
-  const lignes = seances.map((s) => `- ${parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}${s.lieu ? ' (' + s.lieu + ')' : ''}`);
+  const jourDe = (s) => parseISO(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const lignes = seances.map((s) => (isExam(s.type)
+    ? `- ${jourDe(s)} : 🎓 ${TYPES[s.type].label} à ${s.debut}${s.lieu ? ' (' + s.lieu + ')' : ''}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}\n  👉 Rendez-vous à ${heureRdv(s)} : ${lieuRdv(s, e)}`
+    : `- ${jourDe(s)} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}${s.lieu ? ' (' + s.lieu + ')' : ''}`));
   const ec = ecoleDe(ag);
   const lien = lienAgenda(eleveId, seances);
   return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}${lien ? `\n\n📅 Ajoutez-les à votre agenda en un clic :\n${lien}` : ''}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
