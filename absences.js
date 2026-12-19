@@ -166,6 +166,12 @@ function heuresMoniteur(monId, du, au) {
   return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && !s.annule)) // en même temps : compté une fois
     + blocsPayes(monId, du, au).reduce((t, x) => t + x.h, 0); // + réunions / bureau
 }
+// Plus de 35 h dans la semaine (lundi → dimanche) : petit signe sur sa colonne du planning
+const HEURES_MAX_SEMAINE = 35;
+function heuresSemaineMoniteur(monId, date) {
+  const lundi = mondayOf(date);
+  return heuresMoniteur(monId, lundi, addDays(lundi, 6));
+}
 function viewMoniteurs() {
   const auj = todayISO(), mois = auj.slice(0, 7);
   const lundi = mondayOf(auj);

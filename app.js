@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-18 · passage de relais entre moniteurs';
+const APP_VERSION = '2026-12-19 · alerte 35 h moniteur';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -968,13 +968,15 @@ function agendaGrid(cols) {
       <div class="ag-corner"></div>
       ${cols.map((c) => {
         const ss = DB.seances.filter((s) => s.date === c.date && s.moniteurId === c.mon);
+        const hs = c.mon ? heuresSemaineMoniteur(c.mon, c.date) : 0;
+        const trop = hs > HEURES_MAX_SEMAINE + 0.01 ? `<span class="ag-trop" title="${esc(c.titre)} : ${fmtH(hs)} cette semaine (leçons + réunions), plus de ${HEURES_MAX_SEMAINE} h">⚠️${c.jour ? '' : ` ${fmtH(hs)} cette sem.`}</span>` : '';
         const h = heuresReelles(ss.filter((s) => !s.annule)); // en même temps : compté une fois
         return `<div class="ag-colhead ${c.today ? 'today' : ''} ${c.debutJour ? 'debut-jour' : ''} ${c.jour ? 'mini' : ''} ${c.vide ? 'vide' : ''}" title="${esc(c.titre || '')}">
           ${c.couleur && !c.jour ? `<div class="ag-moni" style="--c:${esc(c.couleur)}" ${estMoniteur() ? '' : `data-action="absencesMoniteur" data-id="${c.mon}" title="Absences de ce moniteur"`}><span class="ag-av">${esc((String(c.titre).trim()[0] || '?').toUpperCase())}</span>
-            <div><strong class="cap">${esc(c.titre)}</strong><div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : 'aucune leçon'}</div>
+            <div><strong class="cap">${esc(c.titre)}</strong><div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : 'aucune leçon'}</div>${trop}
             <span class="ag-jauge"><i style="width:${Math.min(100, (h / 8) * 100)}%"></i></span></div></div>`
           : `${c.couleur ? `<span class="ag-av mini" style="--c:${esc(c.couleur)}">${esc((String(c.titre).trim()[0] || '?').toUpperCase())}</span>` : ''}<strong class="cap">${esc(c.titre)}</strong>
-          <div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : '—'}</div>`}
+          <div class="muted small">${ss.length ? `${ss.length} leçon${ss.length > 1 ? 's' : ''} · ${fmtH(h)}` : '—'}${trop}</div>`}
         </div>`;
       }).join('')}
       <div class="ag-times">${times.join('')}${cols.some((c) => c.date === todayISO()) && nowMin >= hMin && nowMin <= hMax ? `<div class="ag-now-h" style="top:${((nowMin - hMin) / 30) * ROW_H}px">${pad(now.getHours())}:${pad(now.getMinutes())}</div>` : ''}</div>

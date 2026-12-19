@@ -1862,3 +1862,7 @@ td .tr-barre { width: 70px; }
 /* ---------- Passage de relais ---------- */
 .relais { margin: 6px 0 4px; padding: 8px 10px; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; font-size: 12.5px; line-height: 1.45; display: grid; gap: 2px; }
 .relais-t { font-weight: 700; color: #5b21b6; }
+
+/* ---------- Plus de 35 h dans la semaine ---------- */
+.ag-trop { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ag-colhead.mini .ag-trop { padding: 0 3px; background: none; margin: 0 0 0 3px; }
