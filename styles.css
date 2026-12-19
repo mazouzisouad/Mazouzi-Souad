@@ -1866,3 +1866,16 @@ td .tr-barre { width: 70px; }
 /* ---------- Plus de 35 h dans la semaine ---------- */
 .ag-trop { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px; background: #fee2e2; color: #b91c1c; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .ag-colhead.mini .ag-trop { padding: 0 3px; background: none; margin: 0 0 0 3px; }
+
+/* ---------- Forfait : posées / reste à poser (panneau du planning) ---------- */
+.pa-forfait { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; margin: 8px 0 6px; padding: 7px 9px; border: 2px solid #fdba74; border-radius: 10px; background: #fff7ed; cursor: pointer; }
+.pa-forfait .paf-l { display: flex; flex-direction: column; align-items: center; }
+.pa-forfait .paf-l span { font-size: 10.5px; color: #9a3412; text-transform: uppercase; letter-spacing: .02em; }
+.pa-forfait .paf-l b { font-size: 15px; color: #7c2d12; }
+.pa-forfait .paf-r b { color: #c2410c; }
+.pa-forfait .paf-alerte { grid-column: 1 / -1; text-align: center; font-size: 12px; font-weight: 700; color: #c2410c; margin-top: 3px; }
+.pa-forfait.bientot { border-color: #f97316; background: #ffedd5; }
+.pa-forfait.fini { border-color: #ef4444; background: #fef2f2; }
+.pa-forfait.fini .paf-l span, .pa-forfait.fini .paf-l b, .pa-forfait.fini .paf-alerte { color: #b91c1c; }
+.pa-forfait.sans { display: block; text-align: center; font-size: 13px; color: #7c2d12; }
+.pa-forfait.sans span { color: #9a3412; }

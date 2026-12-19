@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · reçu de paiement';
+const APP_VERSION = '2026-12-19 · forfait posées / à poser';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -763,6 +763,7 @@ function panneauEleve(e, du, nbJours) {
       <button class="btn small ghost pa-x" data-action="plSansEleve" aria-label="Fermer">✕</button>
     </div>
     ${postitHtml(e, true)}
+    ${cadreForfait(e.id)}
     <div class="pa-chiffres">
       <div><b>${fmtH(c.heuresFaites)}</b><span>faites</span></div>
       <div><b>${fmtH(c.heuresPrevues)}</b><span>prévues</span></div>

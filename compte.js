@@ -147,6 +147,21 @@ function fraisDus(eid, resteAutres) {
   }
   return { dus: out, autre: round2(r) };
 }
+// Panneau de gauche du planning (élève sélectionné) : heures du forfait posées / reste à poser, comme AGX.
+// Orange à 2 h ou moins, rouge quand tout est posé ou dépassé.
+function cadreForfait(eid) {
+  if (estMoniteur()) return '';
+  const c = compteEleve(eid);
+  if (!c.forfait || !(c.inclus > 0)) return `<div class="pa-forfait sans" data-action="plFiche" data-id="${eid}"><b>${fmtH(c.heuresPosees)}</b> posées · <span>sans forfait</span></div>`;
+  const reste = c.inclus - c.heuresPosees;
+  const cls = reste <= 0.01 ? 'fini' : reste <= 2.01 ? 'bientot' : '';
+  return `<div class="pa-forfait ${cls}" data-action="plFiche" data-id="${eid}" title="${esc(c.forfait.libelle || 'Forfait')} : ${fmtH(c.inclus)} · ${fmtH(c.heuresFaites)} faites + ${fmtH(c.heuresPrevues)} prévues">
+    <div class="paf-l"><span>Forfait</span><b>${fmtH(c.inclus)}</b></div>
+    <div class="paf-l"><span>Posées</span><b>${fmtH(c.heuresPosees)}</b></div>
+    <div class="paf-l paf-r"><span>${reste > 0.01 ? 'À poser' : c.heuresSup > 0.01 ? 'En plus' : 'Reste'}</span><b>${reste > 0.01 ? fmtH(reste) : c.heuresSup > 0.01 ? '+' + fmtH(c.heuresSup) : '0h'}</b></div>
+    ${cls ? `<div class="paf-alerte">${cls === 'fini' ? (c.heuresSup > 0.01 ? '⚠️ Forfait dépassé : proposez des heures' : '⚠️ Forfait terminé : proposez des heures') : `⚠️ Plus que ${fmtH(reste)} dans son forfait`}</div>` : ''}
+  </div>`;
+}
 function postesAEncaisser(eid) {
   const c = compteEleve(eid);
   let paye = c.paye;
