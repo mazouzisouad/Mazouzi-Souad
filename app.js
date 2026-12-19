@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · alerte 35 h moniteur';
+const APP_VERSION = '2026-12-19 · reçu de paiement';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3071,7 +3071,7 @@ function openPaiement(p, avecPostes) {
       ${p.pour ? `<div class="field full small muted">Pour : ${esc(p.pour)}</div>` : ''}
     </form>`,
     foot: `
-      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deletePaiement" data-id="${p.id}">Supprimer</button></div>` : ''}
+      ${!isNew ? `<div class="left"><button class="btn danger" data-action="deletePaiement" data-id="${p.id}">Supprimer</button><button class="btn" data-action="recu" data-id="${p.id}">🧾 Reçu</button></div>` : ''}
       <button class="btn" data-action="closeModal">Annuler</button>
       <button class="btn primary" id="save-paiement">Enregistrer</button>`,
     onMount: (m) => {
@@ -3119,12 +3119,14 @@ function openPaiement(p, avecPostes) {
         });
         if (manuels.length) { const el = byId('eleves', data.eleveId); if (el) el.fraisManuels = (el.fraisManuels || []).concat(manuels); }
         if (pour.length) data.pour = pour.join(', ');
-        if (isNew) DB.paiements.push({ id: uid(), ...data });
+        const nouveau = isNew ? { id: uid(), ...data } : null;
+        if (isNew) DB.paiements.push(nouveau);
         else Object.assign(byId('paiements', p.id), data);
         save();
         closeModal();
         toast(`Paiement de ${eur(data.montant)} enregistré`);
         render();
+        if (nouveau) openRecu(nouveau.id); // reçu prêt à envoyer, comme la carte de RDV
       });
     },
   });
@@ -4409,7 +4411,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS, ENDORMIS_ACTIONS, TRAME_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS, ENDORMIS_ACTIONS, TRAME_ACTIONS, RECU_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
