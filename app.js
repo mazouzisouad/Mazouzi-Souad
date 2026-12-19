@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · lien pour que l élève envoie ses documents';
+const APP_VERSION = '2026-12-19 · bienvenue, parrainage, bravo plateau';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2719,6 +2719,8 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
           <label class="field"><span>N° NEPH</span><input name="neph" value="${esc(e.neph || '')}"></label>
           <label class="field"><span>Code e-photo (ANTS)</span><input name="ephotoCode" autocapitalize="characters" value="${esc(e.ephotoCode || '')}"></label>
           <label class="field"><span>Code obtenu le</span><input name="code" type="date" value="${esc(e.code || '')}"></label>
+          <label class="field"><span>🤝 Parrainé par</span>
+            <select name="parrainId"><option value="">—</option>${DB.eleves.filter((x) => x.id !== e.id).slice().sort(triNom).map((x) => `<option value="${x.id}" ${e.parrainId === x.id ? 'selected' : ''}>${esc(eleveNom(x))}</option>`).join('')}</select></label>
           <label class="field"><span>Heures prévues (évaluation)</span><input name="heuresPrevues" type="number" min="0" value="${esc(e.heuresPrevues || '')}"></label>
           <label class="field"><span>Statut</span>
             <select name="statut">${Object.entries(STATUTS_ELEVE).map(([k, l]) => `<option value="${k}" ${(e.statut || 'en_cours') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2753,10 +2755,12 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
             for (const x of DB.seances) if (x.date >= auj) for (const q of x.eleves) if (q.eleveId === target.id && q.statut === 'prevu') q.vehicule = target.vehicule;
           }
         }
+        const nouveauParrain = target.parrainId && target.parrainId !== e.parrainId;
         save();
         closeModal();
         toast('Élève enregistré');
-        if (onSaved) onSaved(target); else { if (isNew) { UI.eleveOuvert = target.id; UI.ongletFiche = 'lecons'; } render(); }
+        if (nouveauParrain) setTimeout(() => annoncerParrainage(target), 1200);
+        if (onSaved) onSaved(target); else { if (isNew) { UI.eleveOuvert = target.id; UI.ongletFiche = 'lecons'; setTimeout(() => proposerBienvenue(target.id), 400); } render(); }
       });
     },
   });
@@ -3974,6 +3978,7 @@ const ACTIONS = {
     else { draft.id = uid(); DB.seances.push(draft); }
     save(); closeModal(); render(); toast(isExam(draft.type) ? 'Examen enregistré' : isBlanc(draft.type) ? 'Examen blanc enregistré' : 'Leçon enregistrée');
     if (recus.length) { apresAdmisCirculation(recus); render(); }
+    else if (draft.type === 'exam_plateau') apresAdmisPlateau(draft.eleves.filter((p) => p.statut === 'admis').map((p) => p.eleveId));
   },
   deleteSeance() {
     if (draft.eleves.some((p) => p.factureId)) return toast('Impossible : cette leçon est déjà facturée.', true);

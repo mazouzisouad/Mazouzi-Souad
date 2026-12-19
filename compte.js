@@ -61,6 +61,8 @@ function compteEleve(eid, ajout) {
   }
   // 1) leçons posées (faites + à venir), dans l'ordre : d'abord les heures du forfait, puis au tarif horaire
   let resteForfait = res.inclus;
+  res.heuresOffertes = heuresOffertesDe(eid);
+  let resteOffert = res.heuresOffertes;
   const lecons = [];
   for (const s of seances) {
     const p = s.eleves.find((x) => x.eleveId === eid);
@@ -81,7 +83,8 @@ function compteEleve(eid, ajout) {
     const h = durP(s, p);
     if (fait) res.heuresFaites += h; else res.heuresPrevues += h;
     const dans = Math.min(resteForfait, h); resteForfait -= dans;
-    const enPlus = h - dans;
+    const offert = Math.min(resteOffert, h - dans); resteOffert -= offert; // heures offertes (parrainage)
+    const enPlus = h - dans - offert;
     const tarif = DB.settings.tarifHeure[baseDe(s.type)] || 0;
     // heures au-delà du forfait : comptées dès qu'elles sont posées (le total et « à encaisser » restent d'accord)
     if (enPlus > 0) { res.heuresSup += enPlus; res.montantHeuresSup += enPlus * tarif; }
@@ -152,11 +155,12 @@ function fraisDus(eid, resteAutres) {
 function cadreForfait(eid) {
   if (estMoniteur()) return '';
   const c = compteEleve(eid);
-  if (!c.forfait || !(c.inclus > 0)) return `<div class="pa-forfait sans" data-action="plFiche" data-id="${eid}"><b>${fmtH(c.heuresPosees)}</b> posées · <span>sans forfait</span></div>`;
-  const reste = c.inclus - c.heuresPosees;
+  const cadeau = c.heuresOffertes ? ` · 🎁 ${fmtH(c.heuresOffertes)} offerte${c.heuresOffertes > 1 ? 's' : ''}` : '';
+  if (!c.forfait || !(c.inclus > 0)) return `<div class="pa-forfait sans" data-action="plFiche" data-id="${eid}"><b>${fmtH(c.heuresPosees)}</b> posées · <span>sans forfait${cadeau}</span></div>`;
+  const reste = c.inclus + (c.heuresOffertes || 0) - c.heuresPosees;
   const cls = reste <= 0.01 ? 'fini' : reste <= 2.01 ? 'bientot' : '';
   return `<div class="pa-forfait ${cls}" data-action="plFiche" data-id="${eid}" title="${esc(c.forfait.libelle || 'Forfait')} : ${fmtH(c.inclus)} · ${fmtH(c.heuresFaites)} faites + ${fmtH(c.heuresPrevues)} prévues">
-    <div class="paf-l"><span>Forfait</span><b>${fmtH(c.inclus)}</b></div>
+    <div class="paf-l"><span>Forfait</span><b>${fmtH(c.inclus)}${c.heuresOffertes ? ` <small title="Parrainage">+${fmtH(c.heuresOffertes)}🎁</small>` : ''}</b></div>
     <div class="paf-l"><span>Posées</span><b>${fmtH(c.heuresPosees)}</b></div>
     <div class="paf-l paf-r"><span>${reste > 0.01 ? 'À poser' : c.heuresSup > 0.01 ? 'En plus' : 'Reste'}</span><b>${reste > 0.01 ? fmtH(reste) : c.heuresSup > 0.01 ? '+' + fmtH(c.heuresSup) : '0h'}</b></div>
     ${cls ? `<div class="paf-alerte">${cls === 'fini' ? (c.heuresSup > 0.01 ? '⚠️ Forfait dépassé : proposez des heures' : '⚠️ Forfait terminé : proposez des heures') : `⚠️ Plus que ${fmtH(reste)} dans son forfait`}</div>` : ''}

@@ -100,6 +100,7 @@ const CASE_ELEVE_ACTIONS = {
     modifierPopEleve((s, p) => { p.statut = d.v; });
     const sx = byId('seances', POP.sid);
     if (d.v === 'admis' && sx && sx.type === 'exam_circulation' && byId('eleves', POP.eid)?.statut !== 'obtenu') { const id = POP.eid; fermerPopEleve(); apresAdmisCirculation([id]); render(); }
+    if (d.v === 'admis' && sx && sx.type === 'exam_plateau') { const id = POP.eid; fermerPopEleve(); apresAdmisPlateau([id]); }
     if (d.v === 'excuse') toast('Une place s\'est libérée : « ✏️ La leçon » vous propose des élèves pour la remplacer 💡');
   },
   popVehicule(d) { modifierPopEleve((s, p) => { p.vehicule = d.v === 'scooter' ? 'scooter' : 'moto'; }); },

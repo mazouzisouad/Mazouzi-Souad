@@ -86,6 +86,7 @@ const JOURNEE_ACTIONS = {
     save(); render();
     if (p.statut !== 'prevu') toast(`${eleveNom(byId('eleves', p.eleveId))} : ${statutsEleve(s, p)[p.statut]}`);
     if (p.statut === 'admis' && s.type === 'exam_circulation' && byId('eleves', p.eleveId)?.statut !== 'obtenu') { apresAdmisCirculation([p.eleveId]); render(); }
+    if (p.statut === 'admis' && s.type === 'exam_plateau') apresAdmisPlateau([p.eleveId]);
   },
   mjMoniteur(d) { UI.journeeMon = d.id; render(); },
   mjOuvrir(d) { const s = byId('seances', d.id); if (s) (estMoniteur() ? openSeanceMoniteur(s) : openSeance(s)); },

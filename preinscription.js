@@ -185,6 +185,7 @@ const PREINSC_ACTIONS = {
       adresse: p.adresse || '', cp: p.cp || '', ville: p.ville || '', naissance: p.naissance || '', neph: p.neph || '',
       agenceId: DB.agences.some((a) => a.id === p.agenceId) ? p.agenceId : DB.agences[0].id,
       formation: FORMATIONS.includes(p.formation) ? p.formation : undefined,
+      parrainId: parrainDuMessage(p.message),
       notes,
     };
     closeModal();
@@ -192,6 +193,7 @@ const PREINSC_ACTIONS = {
       onSaved: (e) => {
         Cloud.supprimerPreinscription(p.id).catch(() => toast('La demande n\'a pas pu être retirée de la liste', true));
         go('eleves', { eleveOuvert: e.id, ongletFiche: 'lecons' });
+        setTimeout(() => proposerBienvenue(e.id), 400);
       },
     });
   },

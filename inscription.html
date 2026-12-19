@@ -51,6 +51,8 @@
     const q = new URLSearchParams(location.search);
     const agenceId = (q.get('ae') || '').replace(/[^\w-]/g, '').slice(0, 40);
     const ecole = (q.get('n') || 'votre auto-école').slice(0, 80);
+    const parrain = (q.get('p') || '').replace(/[^\w-]/g, '').slice(0, 40);
+    const parrainNom = (q.get('pn') || '').slice(0, 40);
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const message = (ico, titre, txt) => { app.innerHTML = `<div class="carte msg"><div class="ico">${ico}</div><h2>${esc(titre)}</h2><p>${esc(txt)}</p></div>`; };
     if (!window.firebase || !window.FIREBASE_CONFIG) return message('📶', 'Connexion impossible', 'Vérifiez votre connexion internet puis rechargez la page.');
@@ -60,7 +62,7 @@
     if (emu) { const [h, port] = emu.firestore.split(':'); fs.useEmulator(h, Number(port)); }
 
     app.innerHTML = `
-      <header><h1>🏍️ Pré-inscription permis moto</h1><p>${esc(ecole)}</p></header>
+      <header><h1>🏍️ Pré-inscription permis moto</h1><p>${esc(ecole)}</p>${parrain && parrainNom ? `<p>🤝 Invité par ${esc(parrainNom)}</p>` : ''}</header>
       <form class="carte" id="f" novalidate>
         <h2>👤 Vous</h2>
         <div class="grille">
@@ -111,7 +113,7 @@
         agenceId, ecole, statut: 'nouvelle',
         prenom: v('prenom'), nom: v('nom'), tel: v('tel'), email: v('email'), naissance: v('naissance'), neph: v('neph'),
         adresse: v('adresse'), cp: v('cp'), ville: v('ville'), formation: (f.querySelector('input[name=formation]:checked') || {}).value || '',
-        dispo: v('dispo'), message: v('message'), accord: true,
+        dispo: v('dispo'), message: parrain ? (v('message').slice(0, 400) + `\n🤝 Parrainé par ${parrainNom} [${parrain}]`).trim() : v('message'), accord: true,
         appareil: String(navigator.userAgent || '').slice(0, 250),
         creeLe: firebase.firestore.FieldValue.serverTimestamp(),
       };
