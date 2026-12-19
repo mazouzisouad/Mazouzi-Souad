@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · bienvenue, parrainage, bravo plateau';
+const APP_VERSION = '2026-12-19 · examen : « Examen à » en haut, livret retiré des documents';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -208,6 +208,8 @@ function migrate(db) {
   if (db.settings && !('debutComptes' in db.settings)) db.settings.debutComptes = '2026-12-01'; // les paiements sont suivis dans Go Moto depuis décembre
   for (const k of ['capacite', 'tarifHeure', 'tarifExamen', 'fraisRepassage', 'heuresPrepa', 'heuresMinExamen', 'dureeDefaut', 'rappel']) db.settings[k] = Object.assign({}, def.settings[k], db.settings[k] || {});
   db.settings.rappel.documents = Object.assign({}, def.settings.rappel.documents, db.settings.rappel.documents || {});
+  // le livret d'apprentissage n'est pas à apporter à l'examen
+  for (const k of Object.keys(db.settings.rappel.documents)) db.settings.rappel.documents[k] = String(db.settings.rappel.documents[k] || '').split('\n').filter((l) => !/^\s*livret d.apprentissage\s*$/i.test(l)).join('\n');
   db.entreprise = Object.assign({}, def.entreprise, db.entreprise || {});
   for (const k of ['agences', 'moniteurs', 'prestations', 'eleves', 'seances', 'factures', 'paiements', 'contrats', 'suivi', 'motos', 'pleins']) db[k] = db[k] || [];
   // Forfaits : heures incluses lues dans le libellé (« Forfait 20h A2 » → 20 h), une seule fois
@@ -2151,6 +2153,7 @@ function openSeance(seance) {
     body: `
       <div class="row" style="margin-bottom:12px">
         <input type="date" id="s-date" value="${draft.date}" style="width:auto">
+        <span id="s-debut-lbl" class="lbl" style="margin:0" hidden>🎓 Examen à</span>
         <input type="time" id="s-debut" value="${draft.debut}" step="900" style="width:auto">
         <select id="s-mon" style="width:auto">
           ${DB.moniteurs.map((x) => `<option value="${x.id}" ${x.id === m?.id ? 'selected' : ''}>${esc(moniteurNom(x))}</option>`).join('')}
@@ -2234,6 +2237,7 @@ function refreshDraft() {
     ${ex ? `<div class="seg petit"><button data-action="setType" data-t="exam_plateau" class="${draft.type === 'exam_plateau' ? 'on' : ''}">Plateau</button><button data-action="setType" data-t="exam_circulation" class="${draft.type === 'exam_circulation' ? 'on' : ''}">Circulation</button></div>` : ''}`;
   $('#s-lieu-wrap').hidden = !isExam(draft.type);
   if (isExam(draft.type)) $('#s-rdvh').placeholder = heureRdv({ ...draft, rdvHeure: '' });
+  if ($('#s-debut-lbl')) $('#s-debut-lbl').hidden = !isExam(draft.type);
   if ($('#s-rappel')) $('#s-rappel').hidden = !isExam(draft.type);
   $('#s-duree').innerHTML = DUREES.map((d) => `<button data-action="setDuree" data-d="${d}" class="${d === dur ? 'on' : ''}">${fmtH(d / 60)}</button>`).join('')
     + `<span class="s-fin small"><span class="muted">${draft.debut} → fin</span><input type="time" id="s-fin" step="300" value="${draft.fin}" data-on-change="setFin" aria-label="Heure de fin"></span>`;
