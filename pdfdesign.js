@@ -137,6 +137,15 @@ function logoPdf(doc, logo, x, y, maxW, maxH, { fond = false } = {}) {
   } catch (e) { return 0; }
 }
 
+// Examen sur la carte : documents à apporter + équipement obligatoire (réglés dans Paramètres › Rappels)
+function aApporterExamen(seances) {
+  const ex = seances.filter((s) => isExam(s.type));
+  if (!ex.length) return null;
+  const lignes = (t) => String(t || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const docs = [...new Set(ex.flatMap((s) => lignes(rappelCfg().documents[s.type])))];
+  return { docs, equip: lignes(rappelCfg().equipement) };
+}
+
 /* =====================================================================
    CARTE DE RENDEZ-VOUS (A5 portrait, lisible sur téléphone)
    ===================================================================== */
@@ -217,6 +226,29 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
     f.reg(); doc.setFontSize(7);
     const cond = doc.splitTextToSize(f.t(DB.settings.conditionsRdv || ''), W - 2 * M - 8);
     const hc = cond.length * 3.2 + 6;
+    // Examen : à apporter + équipement (sur la dernière page ; une page de plus s'il n'y a pas la place)
+    const ap = pg === pages - 1 ? aApporterExamen(seances) : null;
+    if (ap) {
+      const cw = (W - 2 * M - 12) / 2;
+      doc.setFontSize(7.2);
+      const colD = ap.docs.flatMap((l) => doc.splitTextToSize(f.t('• ' + l), cw));
+      const colE = ap.equip.flatMap((l) => doc.splitTextToSize(f.t('• ' + l), cw));
+      const bh = 14 + Math.max(colD.length, colE.length) * 3.3;
+      if (y + bh > H - 14 - hc) {
+        doc.addPage('a5', 'portrait');
+        doc.setFillColor(248, 250, 252); doc.rect(0, 0, W, H, 'F');
+        y = 16;
+      }
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(...pl.accent); doc.setLineWidth(0.5);
+      doc.roundedRect(M, y, W - 2 * M, bh, 4, 4, 'FD'); doc.setLineWidth(0.2);
+      doc.setTextColor(...(pl.encre || pl.fonce)); f.bold(); doc.setFontSize(9.5);
+      doc.text(f.t("Le jour de l'examen, n'oubliez pas"), M + 5, y + 6.5);
+      f.semi(); doc.setFontSize(7.5); doc.setTextColor(...ENCRE);
+      doc.text(f.t('À apporter'), M + 5, y + 11.5); doc.text(f.t('Équipement obligatoire'), M + 7 + cw, y + 11.5);
+      f.reg(); doc.setFontSize(7.2); doc.setTextColor(...GRIS);
+      doc.text(colD, M + 5, y + 15.3, { lineHeightFactor: 1.3 }); doc.text(colE, M + 7 + cw, y + 15.3, { lineHeightFactor: 1.3 });
+      f.reg(); doc.setFontSize(7);
+    }
     doc.setFillColor(...pl.clair); doc.roundedRect(M, H - 10 - hc, W - 2 * M, hc, 3, 3, 'F');
     doc.setTextColor(...(pl.encre || pl.fonce)); doc.text(cond, M + 4, H - 10 - hc + 5.2);
     if (pages > 1) { doc.setTextColor(...GRIS); doc.setFontSize(7); doc.text(`${pg + 1}/${pages}`, W - M, H - 4, { align: 'right' }); }
@@ -612,6 +644,19 @@ function buildCarteRdvPdfClassique(eleveId, seances) {
     const cond = doc.splitTextToSize(pdfText(DB.settings.conditionsRdv || ''), W - 2 * M);
     doc.text(cond, M, H - 4 - (cond.length - 1) * 2.8);
     if (pages > 1) doc.text(`${pg + 1}/${pages}`, W - M, H - 4, { align: 'right' });
+  }
+  // examen : une page « à apporter + équipement »
+  const ap = aApporterExamen(seances);
+  if (ap) {
+    doc.addPage([148, 105], 'landscape');
+    doc.setFillColor(...palette().fonce); doc.rect(0, 0, W, 14, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    doc.text(pdfText("Le jour de l'examen, n'oubliez pas"), M, 9.5);
+    const cw = (W - 2 * M - 6) / 2;
+    doc.setTextColor(15, 23, 42); doc.setFontSize(9); doc.text(pdfText('A apporter'), M, 22); doc.text(pdfText('Equipement obligatoire'), M + cw + 6, 22);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    doc.text(ap.docs.flatMap((l) => doc.splitTextToSize(pdfText('- ' + l), cw)), M, 28, { lineHeightFactor: 1.35 });
+    doc.text(ap.equip.flatMap((l) => doc.splitTextToSize(pdfText('- ' + l), cw)), M + cw + 6, 28, { lineHeightFactor: 1.35 });
   }
   return doc;
 }

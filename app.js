@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · carte RDV : RDV examen (heure + lieu)';
+const APP_VERSION = '2026-12-19 · carte RDV : à apporter le jour de l examen';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3194,7 +3194,9 @@ function texteCarteRdv(eleveId, seances) {
     : `- ${jourDe(s)} de ${s.debut} à ${s.fin} : ${TYPES[s.type].label}${vehiculeDe(s, eleveId) === 'scooter' ? ' 🛵 en maxi scooter' : ''}${s.lieu ? ' (' + s.lieu + ')' : ''}`));
   const ec = ecoleDe(ag);
   const lien = lienAgenda(eleveId, seances);
-  return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}${lien ? `\n\n📅 Ajoutez-les à votre agenda en un clic :\n${lien}` : ''}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
+  const ap = aApporterExamen(seances);
+  const examTxt = ap ? `\n\n🎓 Le jour de l'examen, n'oubliez pas :\n📄 À apporter :\n${ap.docs.map((l) => '- ' + l).join('\n')}\n🧥 Équipement obligatoire :\n${ap.equip.map((l) => '- ' + l).join('\n')}` : '';
+  return `Bonjour ${e.prenom},\n\nVoici vos prochains rendez-vous moto :\n${lignes.join('\n') || '(aucun)'}${examTxt}${lien ? `\n\n📅 Ajoutez-les à votre agenda en un clic :\n${lien}` : ''}\n\n${DB.settings.conditionsRdv}\n\n${ec.nom}${ec.tel ? ' - ' + ec.tel : ''}`;
 }
 
 /* ---------------------------------------------------------------------
