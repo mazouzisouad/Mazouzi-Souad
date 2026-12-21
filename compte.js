@@ -333,6 +333,8 @@ function choixFraisDu() {
     { lib: 'Repassage examen circulation', m: fr.exam_circulation || 0, ico: '🔁' },
     { lib: 'Examen plateau', m: tx.exam_plateau || 0, ico: '🎓' },
     { lib: 'Examen circulation', m: tx.exam_circulation || 0, ico: '🎓' },
+    { lib: 'Évaluation de départ', m: DB.settings.tarifEvaluation ?? 50, ico: '🧭' },
+    { lib: 'Prépa examen', m: (DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle)) || {}).prix || 0, ico: '🎯' },
   ];
 }
 function ajouterFraisDu(eid, libelle, montant, date) {

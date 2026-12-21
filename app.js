@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-21 · recherche : liste toujours entière à l écran';
+const APP_VERSION = '2026-12-21 · encaisser : évaluation et prépa examen à la main';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3050,6 +3050,8 @@ function openPaiement(p, avecPostes) {
       { k: 'm_ex_p', lib: '🎓 Examen plateau', m: DB.settings.tarifExamen?.exam_plateau || 0 },
       { k: 'm_ex_c', lib: '🎓 Examen circulation', m: DB.settings.tarifExamen?.exam_circulation || 0 },
       ...(dossier ? [{ k: 'm_dossier', lib: `🧾 ${dossier.libelle}`, m: prixPour(dossier, e?.agenceId) }] : []),
+      { k: 'm_eval', lib: '🧭 Évaluation de départ', m: eid ? prixEvaluation(eid) : '' },
+      { k: 'm_prepa', lib: '🎯 Prépa examen', m: (() => { const pr = DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle)); return pr ? prixPour(pr, e?.agenceId) : ''; })() },
       { k: 'm_autre', lib: '✏️ Autre', m: '', libre: true },
     ];
   };
