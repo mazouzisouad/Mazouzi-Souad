@@ -47,6 +47,15 @@ function afficherRecherche() {
   if (!q.trim()) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   box.innerHTML = RG.res.length ? RG.res.map(ligneResultat).join('') : `<div class="rg-vide">Rien trouvé pour « ${esc(q)} »</div>`;
+  placerRecherche(box);
+}
+
+// la liste reste toujours entière à l'écran (iPad : la barre est à gauche)
+function placerRecherche(box) {
+  box.style.transform = '';
+  const r = box.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  const dx = r.left < 8 ? 8 - r.left : r.right > vw - 8 ? vw - 8 - r.right : 0;
+  if (dx) box.style.transform = `translateX(${Math.round(dx)}px)`;
 }
 
 function ouvrirResultat(r) {

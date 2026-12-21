@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-19 · examen : « Examen à » en haut, livret retiré des documents';
+const APP_VERSION = '2026-12-21 · recherche : liste toujours entière à l écran';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
