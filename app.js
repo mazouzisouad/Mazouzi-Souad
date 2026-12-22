@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · leçon offerte';
+const APP_VERSION = '2026-12-22 · fiche : sans la case dossier';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2711,7 +2711,6 @@ function viewFiche(id) {
       <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
       ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${alerteHeures(id, ex)} ${alertePaiementExamen(id, ex.type)} ${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
       ${tuilePret(e)}
-      ${tuileDossier(e)}
       ${(() => { const c = compteEleve(id); return `<div class="clickable" data-action="ongletFiche" data-o="compte"><span>${c.forfait ? '📦 ' + esc(c.forfait.libelle) : 'Sans forfait'}</span><strong style="color:${c.reste > 0.005 || c.montantNonPaye > 0.005 ? 'var(--bad)' : 'var(--ok)'}">${c.montantNonPaye > 0.005 ? '⚠️ ' + eur(c.montantNonPaye) + ' à encaisser' : c.reste > 0.005 ? 'Reste ' + eur(c.reste) : 'À jour ✅'}</strong></div>`; })()}
     </div>
     <div class="seg" style="margin:14px 0 12px">
