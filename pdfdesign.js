@@ -158,6 +158,8 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
   const f = polices(doc);
   const W = 148, H = 210, M = 12;
   const encre = ENCRE, gris = GRIS, filet = BORD;
+  const couleur = pl.encre || (pl.fonce[0] + pl.fonce[1] + pl.fonce[2] > 600 ? pl.accent : pl.fonce); // texte à la couleur de l'auto-école, toujours lisible
+  const vive = pl.encre ? pl.fonce : pl.accent;
   const parPage = 6;
   const pages = Math.max(1, Math.ceil(seances.length / parPage));
   const ligne = (y, couleur = filet, ep = 0.25) => { doc.setDrawColor(...couleur); doc.setLineWidth(ep); doc.line(M, y, W - M, y); doc.setLineWidth(0.2); };
@@ -173,36 +175,38 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
 
   for (let pg = 0; pg < pages; pg++) {
     if (pg > 0) doc.addPage('a5', 'portrait');
-    // En-tête : logo, nom, coordonnées ; un seul filet de couleur
+    // En-tête : barre aux couleurs de l'auto-école, puis logo, nom, coordonnées
+    doc.setFillColor(...pl.fonce); doc.rect(0, 0, W, 8, 'F');
+    doc.setFillColor(...pl.accent); doc.rect(0, 8, W, 0.9, 'F');
+    f.semi(); doc.setFontSize(6.8); doc.setTextColor(...surFonce());
+    doc.text('CARTE DE RENDEZ-VOUS', W - M, 5.3, { align: 'right', charSpace: 0.5 });
     let x = M;
-    const lw = logoPdf(doc, ec.logo, M, 10, 30, 14);
+    const lw = logoPdf(doc, ec.logo, M, 13, 34, 15);
     if (lw) x += lw + 5;
     doc.setTextColor(...encre); f.bold(); doc.setFontSize(13);
-    doc.text(f.t(ec.nom), x, 15);
+    doc.text(doc.splitTextToSize(f.t(ec.nom), W - M - x)[0], x, 18.5);
     f.reg(); doc.setFontSize(7.5); doc.setTextColor(...gris);
     const coord = [[ec.adresse, [ec.cp, ec.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), [ec.tel, ec.email].filter(Boolean).join('  ·  ')].filter(Boolean);
-    coord.forEach((l, i) => doc.text(f.t(l), x, 20 + i * 3.6));
-    f.semi(); doc.setFontSize(7); doc.setTextColor(...gris);
-    doc.text('CARTE DE RENDEZ-VOUS', W - M, 15, { align: 'right', charSpace: 0.4 });
-    doc.setFillColor(...pl.accent); doc.rect(M, 29, W - 2 * M, 0.7, 'F');
+    coord.forEach((l, i) => doc.text(f.t(l), x, 23.5 + i * 3.6));
+    ligne(33);
 
     // Élève
     doc.setTextColor(...encre); f.semi(); doc.setFontSize(11);
-    doc.text(f.t(`${e.prenom || ''} ${(e.nom || '').toUpperCase()}`.trim()), M, 39);
+    doc.text(f.t(`${e.prenom || ''} ${(e.nom || '').toUpperCase()}`.trim()), M, 41);
     f.reg(); doc.setFontSize(8); doc.setTextColor(...gris);
-    doc.text(f.t(`Vos prochains rendez-vous${e.formation ? '  ·  ' + e.formation : ''}`), M, 44);
+    doc.text(f.t(`Vos prochains rendez-vous${e.formation ? '  ·  ' + e.formation : ''}`), M, 46);
     const lienAg = seances.length ? lienAgenda(eleveId, seances) : '';
     if (lienAg) {
-      f.semi(); doc.setFontSize(7.5); doc.setTextColor(...pl.accent);
+      f.semi(); doc.setFontSize(7.5); doc.setTextColor(...couleur);
       const t = 'Ajouter à mon agenda  >';
       const tw = doc.getTextWidth(t);
-      doc.text(t, W - M, 44, { align: 'right' });
-      doc.link(W - M - tw, 40, tw, 6, { url: lienAg });
+      doc.text(t, W - M, 46, { align: 'right' });
+      doc.link(W - M - tw, 42, tw, 6, { url: lienAg });
     }
 
     // Liste des rendez-vous
-    let y = 50;
-    ligne(y, encre, 0.35);
+    let y = 52;
+    ligne(y, vive, 0.6);
     const chunk = seances.slice(pg * parPage, (pg + 1) * parPage);
     if (!chunk.length) {
       f.reg(); doc.setFontSize(9); doc.setTextColor(...gris);
@@ -216,7 +220,7 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       // date
       f.semi(); doc.setFontSize(6.5); doc.setTextColor(...gris);
       doc.text(d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase(), M, y + 6, { charSpace: 0.3 });
-      f.bold(); doc.setFontSize(11); doc.setTextColor(...encre);
+      f.bold(); doc.setFontSize(11); doc.setTextColor(...couleur);
       doc.text(f.t(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })), M, y + 11.5);
       // horaire + type
       const cx = M + 32;
@@ -227,7 +231,7 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       f.bold(); doc.setFontSize(11); doc.setTextColor(...encre);
       doc.text(ex ? `Examen ${s.debut}` : `${hz.debut} – ${hz.fin}`, cx, y + 6.2);
       f.semi(); doc.setFontSize(8.5);
-      doc.setTextColor(...(ex ? pl.accent : encre));
+      doc.setTextColor(...(ex ? couleur : encre));
       doc.text(f.t(ex ? TYPES[s.type].label : libType), W - M, y + 6.2, { align: 'right' });
       f.reg(); doc.setFontSize(7.8); doc.setTextColor(...gris);
       const m = byId('moniteurs', s.moniteurId);
@@ -259,7 +263,7 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       if (y + bh > H - 14 - hc) { piedCond(); doc.addPage('a5', 'portrait'); y = 16; }
       f.semi(); doc.setFontSize(7); doc.setTextColor(...gris);
       doc.text("LE JOUR DE L'EXAMEN", M, y, { charSpace: 0.4 });
-      ligne(y + 2.5, encre, 0.35);
+      ligne(y + 2.5, vive, 0.6);
       f.semi(); doc.setFontSize(8); doc.setTextColor(...encre);
       doc.text(f.t('À apporter'), M, y + 8.5); doc.text(f.t('Équipement obligatoire'), M + cw + 8, y + 8.5);
       f.reg(); doc.setFontSize(7.4); doc.setTextColor(...gris);

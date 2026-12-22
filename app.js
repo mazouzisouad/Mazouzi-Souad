@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · carte RDV sobre, préparation examen plateau / circulation';
+const APP_VERSION = '2026-12-22 · carte RDV aux couleurs de chaque auto-école, prépa 50 €';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -163,8 +163,8 @@ function defaultState() {
       { id: uid(), libelle: "Frais d'inscription / dossier", prix: 80 },
       { id: uid(), libelle: 'Frais de repassage examen plateau', prix: 100 },
       { id: uid(), libelle: 'Frais de repassage examen circulation', prix: 150 },
-      { id: uid(), libelle: 'Préparation examen plateau', prix: 0 },
-      { id: uid(), libelle: 'Préparation examen circulation', prix: 0 },
+      { id: uid(), libelle: 'Préparation examen plateau', prix: 50 },
+      { id: uid(), libelle: 'Préparation examen circulation', prix: 50 },
       { id: uid(), libelle: 'Forfait 20h A2', prix: 950 },
       { id: uid(), libelle: 'Formation passerelle A2 → A (7h)', prix: 350 },
     ],
@@ -216,9 +216,14 @@ function migrate(db) {
   // Préparation examen plateau / circulation : créées une seule fois (prix à mettre dans Paramètres → Prestations)
   if (!db.settings.prepaCreees && Array.isArray(db.prestations)) {
     for (const [lib, re] of [['Préparation examen plateau', /plateau/i], ['Préparation examen circulation', /circ/i]]) {
-      if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 0 });
+      if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 50 });
     }
     db.settings.prepaCreees = true;
+  }
+  // même prix qu'une heure de conduite : 50 € (une seule fois, pour celles créées à 0 €)
+  if (!db.settings.prepaPrix50 && Array.isArray(db.prestations)) {
+    for (const x of db.prestations) if (/^pr[ée]paration examen (plateau|circulation)$/i.test(x.libelle) && !(Number(x.prix) > 0)) x.prix = 50;
+    db.settings.prepaPrix50 = true;
   }
   for (const k of ['agences', 'moniteurs', 'prestations', 'eleves', 'seances', 'factures', 'paiements', 'contrats', 'suivi', 'motos', 'pleins']) db[k] = db[k] || [];
   // Forfaits : heures incluses lues dans le libellé (« Forfait 20h A2 » → 20 h), une seule fois
