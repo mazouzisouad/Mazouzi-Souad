@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · examen : tout le contenu visible sur le planning';
+const APP_VERSION = '2026-12-22 · heures offertes sur la fiche élève';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2758,6 +2758,7 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
           <label class="field"><span>Code obtenu le</span><input name="code" type="date" value="${esc(e.code || '')}"></label>
           <label class="field"><span>🤝 Parrainé par</span>
             <select name="parrainId"><option value="">—</option>${DB.eleves.filter((x) => x.id !== e.id).slice().sort(triNom).map((x) => `<option value="${x.id}" ${e.parrainId === x.id ? 'selected' : ''}>${esc(eleveNom(x))}</option>`).join('')}</select></label>
+          <label class="field"><span>🎁 Heures offertes</span><input name="heuresCadeau" type="number" min="0" step="0.5" placeholder="0" value="${esc(e.heuresCadeau || '')}"></label>
           <label class="field"><span>Heures prévues (évaluation)</span><input name="heuresPrevues" type="number" min="0" value="${esc(e.heuresPrevues || '')}"></label>
           <label class="field"><span>Statut</span>
             <select name="statut">${Object.entries(STATUTS_ELEVE).map(([k, l]) => `<option value="${k}" ${(e.statut || 'en_cours') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>

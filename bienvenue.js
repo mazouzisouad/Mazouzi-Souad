@@ -11,7 +11,8 @@ const PARRAINAGE_HEURES = 1;
 
 // Filleuls d'un élève (élèves inscrits grâce à lui)
 const filleulsDe = (eid) => DB.eleves.filter((x) => x.parrainId === eid && x.id !== eid);
-const heuresOffertesDe = (eid) => filleulsDe(eid).length * PARRAINAGE_HEURES;
+// parrainage + heures offertes à la main (fiche élève › Modifier › 🎁 Heures offertes)
+const heuresOffertesDe = (eid) => filleulsDe(eid).length * PARRAINAGE_HEURES + (Number(byId('eleves', eid)?.heuresCadeau) || 0);
 
 function lienParrainage(e) {
   const ag = agenceDe(e) || DB.agences[0];

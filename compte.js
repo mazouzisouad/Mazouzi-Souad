@@ -162,7 +162,7 @@ function cadreForfait(eid) {
   const reste = c.inclus + (c.heuresOffertes || 0) - c.heuresPosees;
   const cls = reste <= 0.01 ? 'fini' : reste <= 2.01 ? 'bientot' : '';
   return `<div class="pa-forfait ${cls}" data-action="plFiche" data-id="${eid}" title="${esc(c.forfait.libelle || 'Forfait')} : ${fmtH(c.inclus)} · ${fmtH(c.heuresFaites)} faites + ${fmtH(c.heuresPrevues)} prévues">
-    <div class="paf-l"><span>Forfait</span><b>${fmtH(c.inclus)}${c.heuresOffertes ? ` <small title="Parrainage">+${fmtH(c.heuresOffertes)}🎁</small>` : ''}</b></div>
+    <div class="paf-l"><span>Forfait</span><b>${fmtH(c.inclus)}${c.heuresOffertes ? ` <small title="Heures offertes">+${fmtH(c.heuresOffertes)}🎁</small>` : ''}</b></div>
     <div class="paf-l"><span>Posées</span><b>${fmtH(c.heuresPosees)}</b></div>
     <div class="paf-l paf-r"><span>${reste > 0.01 ? 'À poser' : c.heuresSup > 0.01 ? 'En plus' : 'Reste'}</span><b>${reste > 0.01 ? fmtH(reste) : c.heuresSup > 0.01 ? '+' + fmtH(c.heuresSup) : '0h'}</b></div>
     ${cls ? `<div class="paf-alerte">${cls === 'fini' ? (c.heuresSup > 0.01 ? '⚠️ Forfait dépassé : proposez des heures' : '⚠️ Forfait terminé : proposez des heures') : `⚠️ Plus que ${fmtH(reste)} dans son forfait`}</div>` : ''}
