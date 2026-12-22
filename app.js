@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · examen : plus de convocation à apporter';
+const APP_VERSION = '2026-12-22 · prépa examen : le paiement va sur les heures, pas compté deux fois';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -219,6 +219,10 @@ function migrate(db) {
       if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 50 });
     }
     db.settings.prepaCreees = true;
+  }
+  if (!db.settings.prepaPasFrais) {
+    for (const el of db.eleves || []) if (el.fraisManuels) el.fraisManuels = el.fraisManuels.filter((x) => !/^(prépa examen|préparation examen( plateau| circulation)?)$/i.test(String(x.libelle || '').trim()));
+    db.settings.prepaPasFrais = true;
   }
   // même prix qu'une heure de conduite : 50 € (une seule fois, pour celles créées à 0 €)
   if (!db.settings.prepaPrix50 && Array.isArray(db.prestations)) {
@@ -3146,7 +3150,8 @@ function openPaiement(p, avecPostes) {
           const v = Number($(`#pay-postes .pay-poste-m input[data-k="${x.dataset.k}"]`)?.value) || 0;
           if (x.dataset.main) {
             const lib = x.dataset.k === 'm_autre' ? ($('#pay-postes .pay-libre')?.value.trim() || 'Autre') : x.dataset.lib;
-            if (v > 0) manuels.push({ id: uid(), libelle: lib, montant: round2(v), date: data.date || todayISO() });
+            // prépa examen : le paiement va sur les heures (posées ou à poser), rien n'est ajouté à payer
+            if (v > 0 && !/^m_prepa/.test(x.dataset.k)) manuels.push({ id: uid(), libelle: lib, montant: round2(v), date: data.date || todayISO() });
             return `${lib} (${eur(v)})`;
           }
           return Math.abs(v - Number(x.dataset.m)) > 0.005 ? `${x.dataset.lib} (${eur(v)})` : x.dataset.lib;

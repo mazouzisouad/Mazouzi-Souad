@@ -336,8 +336,6 @@ function choixFraisDu() {
     { lib: 'Examen plateau', m: tx.exam_plateau || 0, ico: '🎓' },
     { lib: 'Examen circulation', m: tx.exam_circulation || 0, ico: '🎓' },
     { lib: 'Évaluation de départ', m: DB.settings.tarifEvaluation ?? 50, ico: '🧭' },
-    { lib: 'Préparation examen plateau', m: (prestationPrepa('plateau') || {}).prix || 0, ico: '🎯' },
-    { lib: 'Préparation examen circulation', m: (prestationPrepa('circulation') || {}).prix || 0, ico: '🎯' },
   ];
 }
 function ajouterFraisDu(eid, libelle, montant, date) {
