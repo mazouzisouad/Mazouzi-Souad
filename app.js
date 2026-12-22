@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · fiche : sans la case dossier';
+const APP_VERSION = '2026-12-22 · fiche : sans Trouve-moi un créneau';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2695,7 +2695,6 @@ function viewFiche(id) {
       </div>
       <div class="row">
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
-        <button class="btn" data-action="trouverCreneau" data-id="${id}" title="Les prochains créneaux libres pour cet élève, placés en un clic">✨ Trouve-moi un créneau</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
         ${e.statut === 'obtenu' && !e.avisDemande ? `<button class="btn" data-action="feliOuvrir" data-id="${id}" title="Félicitations + demander un avis Google">⭐ Avis</button>` : ''}
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
