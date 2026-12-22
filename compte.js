@@ -88,7 +88,7 @@ function compteEleve(eid, ajout) {
     const tarif = DB.settings.tarifHeure[baseDe(s.type)] || 0;
     // heures au-delà du forfait : comptées dès qu'elles sont posées (le total et « à encaisser » restent d'accord)
     if (enPlus > 0) { res.heuresSup += enPlus; res.montantHeuresSup += enPlus * tarif; }
-    lecons.push({ h, fait, valeur: dans * (tauxF || tarif) + enPlus * tarif });
+    lecons.push({ h, fait, prepa: modeDe(s, eid) === 'prepa', valeur: dans * (tauxF || tarif) + enPlus * tarif });
   }
   res.heuresPosees = res.heuresFaites + res.heuresPrevues;
   res.valeurPosee = round2(lecons.reduce((t, l) => t + l.valeur, 0));
@@ -115,6 +115,8 @@ function compteEleve(eid, ajout) {
     if (manque > 0.005) {
       res.heuresNonPayees += l.h * (1 - part); res.montantNonPaye += manque;
       if (l.fait) res.nonPayeFait += manque; else res.nonPayePrevu += manque;
+      // heures de prépa examen posées, pas encore payées (ligne à part dans Encaisser)
+      if (l.prepa) { res.prepaNonPaye = round2((res.prepaNonPaye || 0) + manque); res.prepaHeures = (res.prepaHeures || 0) + l.h * (1 - part); if (l.fait) res.prepaFait = round2((res.prepaFait || 0) + manque); }
     }
   }
   // frais déjà faits (évaluation, examens, autres) pas encore couverts par les paiements
@@ -173,13 +175,15 @@ function postesAEncaisser(eid) {
   const evaluation = prendre(c.evaluations);
   const examens = prendre(round2(c.examens - c.evaluations));
   const autres = prendre(c.autres);
-  const faites = round2(Math.max(0, c.nonPayeFait - c.fraisNonPayes));
-  const prevues = c.nonPayePrevu;
+  const prepaFait = c.prepaFait || 0, prepa = c.prepaNonPaye || 0;
+  const faites = round2(Math.max(0, c.nonPayeFait - c.fraisNonPayes - prepaFait));
+  const prevues = round2(Math.max(0, c.nonPayePrevu - (prepa - prepaFait)));
   const postes = [
     { k: 'evaluation', lib: '🧭 Évaluation de départ', m: evaluation },
     { k: 'examens', lib: "🎓 Frais d'examen", m: examens },
     ...fraisDus(eid, autres).dus.map((d) => ({ k: 'fm_' + d.x.id, lib: `💸 ${d.x.libelle}${d.x.du ? ` (dû depuis le ${fmtDate(d.x.date)})` : ''}`, m: d.reste })),
     { k: 'autres', lib: '🧾 Frais (dossier, code…)', m: fraisDus(eid, autres).autre },
+    { k: 'prepa', lib: `🎯 Heures de prépa examen posées (${fmtH(c.prepaHeures || 0)})`, m: prepa },
     { k: 'faites', lib: '🏍️ Heures déjà faites, non payées', m: faites },
     { k: 'prevues', lib: '📅 Heures déjà posées, à venir', m: prevues },
   ];

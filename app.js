@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · prépas remises sur les fiches';
+const APP_VERSION = '2026-12-22 · encaisser : heures de prépa posées sur une ligne à part';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
