@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-21 · encaisser : évaluation et prépa examen à la main';
+const APP_VERSION = '2026-12-22 · carte RDV sobre, préparation examen plateau / circulation';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -163,6 +163,8 @@ function defaultState() {
       { id: uid(), libelle: "Frais d'inscription / dossier", prix: 80 },
       { id: uid(), libelle: 'Frais de repassage examen plateau', prix: 100 },
       { id: uid(), libelle: 'Frais de repassage examen circulation', prix: 150 },
+      { id: uid(), libelle: 'Préparation examen plateau', prix: 0 },
+      { id: uid(), libelle: 'Préparation examen circulation', prix: 0 },
       { id: uid(), libelle: 'Forfait 20h A2', prix: 950 },
       { id: uid(), libelle: 'Formation passerelle A2 → A (7h)', prix: 350 },
     ],
@@ -211,6 +213,13 @@ function migrate(db) {
   // le livret d'apprentissage n'est pas à apporter à l'examen
   for (const k of Object.keys(db.settings.rappel.documents)) db.settings.rappel.documents[k] = String(db.settings.rappel.documents[k] || '').split('\n').filter((l) => !/^\s*livret d.apprentissage\s*$/i.test(l)).join('\n');
   db.entreprise = Object.assign({}, def.entreprise, db.entreprise || {});
+  // Préparation examen plateau / circulation : créées une seule fois (prix à mettre dans Paramètres → Prestations)
+  if (!db.settings.prepaCreees && Array.isArray(db.prestations)) {
+    for (const [lib, re] of [['Préparation examen plateau', /plateau/i], ['Préparation examen circulation', /circ/i]]) {
+      if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 0 });
+    }
+    db.settings.prepaCreees = true;
+  }
   for (const k of ['agences', 'moniteurs', 'prestations', 'eleves', 'seances', 'factures', 'paiements', 'contrats', 'suivi', 'motos', 'pleins']) db[k] = db[k] || [];
   // Forfaits : heures incluses lues dans le libellé (« Forfait 20h A2 » → 20 h), une seule fois
   if (db.settings && !db.settings.forfaitHeures1) {
@@ -3051,7 +3060,8 @@ function openPaiement(p, avecPostes) {
       { k: 'm_ex_c', lib: '🎓 Examen circulation', m: DB.settings.tarifExamen?.exam_circulation || 0 },
       ...(dossier ? [{ k: 'm_dossier', lib: `🧾 ${dossier.libelle}`, m: prixPour(dossier, e?.agenceId) }] : []),
       { k: 'm_eval', lib: '🧭 Évaluation de départ', m: eid ? prixEvaluation(eid) : '' },
-      { k: 'm_prepa', lib: '🎯 Prépa examen', m: (() => { const pr = DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle)); return pr ? prixPour(pr, e?.agenceId) : ''; })() },
+      { k: 'm_prepa_p', lib: '🎯 Préparation examen plateau', m: (() => { const pr = prestationPrepa('plateau'); return pr ? prixPour(pr, e?.agenceId) : ''; })() },
+      { k: 'm_prepa_c', lib: '🎯 Préparation examen circulation', m: (() => { const pr = prestationPrepa('circulation'); return pr ? prixPour(pr, e?.agenceId) : ''; })() },
       { k: 'm_autre', lib: '✏️ Autre', m: '', libre: true },
     ];
   };

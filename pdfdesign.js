@@ -156,102 +156,117 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
   const pl = palette();
   const doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'portrait' });
   const f = polices(doc);
-  const W = 148, H = 210, M = 11;
-  const parPage = 5;
+  const W = 148, H = 210, M = 12;
+  const encre = ENCRE, gris = GRIS, filet = BORD;
+  const parPage = 6;
   const pages = Math.max(1, Math.ceil(seances.length / parPage));
+  const ligne = (y, couleur = filet, ep = 0.25) => { doc.setDrawColor(...couleur); doc.setLineWidth(ep); doc.line(M, y, W - M, y); doc.setLineWidth(0.2); };
+
+  // Pied : conditions (petit texte gris, sous un filet)
+  const piedCond = () => {
+    f.reg(); doc.setFontSize(6.8);
+    const cond = doc.splitTextToSize(f.t(DB.settings.conditionsRdv || ''), W - 2 * M);
+    const hc = cond.length * 3 + 4;
+    if (cond.length) { ligne(H - 10 - hc); doc.setTextColor(...gris); doc.text(cond, M, H - 10 - hc + 4.5); }
+    return hc;
+  };
 
   for (let pg = 0; pg < pages; pg++) {
     if (pg > 0) doc.addPage('a5', 'portrait');
-    doc.setFillColor(248, 250, 252); doc.rect(0, 0, W, H, 'F');
-    bandeau(doc, f, pl, Object.assign({}, ec, { siret: '', agrement: '' }), { W, h: 34, M });
-    pastille(doc, f, W - M, 30, 'CARTE DE RENDEZ-VOUS', pl.accent, surAccent(), { taille: 7, droite: true });
+    // En-tête : logo, nom, coordonnées ; un seul filet de couleur
+    let x = M;
+    const lw = logoPdf(doc, ec.logo, M, 10, 30, 14);
+    if (lw) x += lw + 5;
+    doc.setTextColor(...encre); f.bold(); doc.setFontSize(13);
+    doc.text(f.t(ec.nom), x, 15);
+    f.reg(); doc.setFontSize(7.5); doc.setTextColor(...gris);
+    const coord = [[ec.adresse, [ec.cp, ec.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), [ec.tel, ec.email].filter(Boolean).join('  ·  ')].filter(Boolean);
+    coord.forEach((l, i) => doc.text(f.t(l), x, 20 + i * 3.6));
+    f.semi(); doc.setFontSize(7); doc.setTextColor(...gris);
+    doc.text('CARTE DE RENDEZ-VOUS', W - M, 15, { align: 'right', charSpace: 0.4 });
+    doc.setFillColor(...pl.accent); doc.rect(M, 29, W - 2 * M, 0.7, 'F');
 
-    // Accueil
-    doc.setTextColor(...(pl.encre || pl.fonce)); f.bold(); doc.setFontSize(18);
-    doc.text(f.t(`Bonjour ${e.prenom} !`), M, 50);
-    f.reg(); doc.setFontSize(9); doc.setTextColor(...GRIS);
-    doc.text(f.t(`Voici vos prochains rendez-vous moto${e.formation ? '  ·  ' + e.formation : ''}`), M, 56);
-    // lien cliquable « Ajouter à mon agenda »
+    // Élève
+    doc.setTextColor(...encre); f.semi(); doc.setFontSize(11);
+    doc.text(f.t(`${e.prenom || ''} ${(e.nom || '').toUpperCase()}`.trim()), M, 39);
+    f.reg(); doc.setFontSize(8); doc.setTextColor(...gris);
+    doc.text(f.t(`Vos prochains rendez-vous${e.formation ? '  ·  ' + e.formation : ''}`), M, 44);
     const lienAg = seances.length ? lienAgenda(eleveId, seances) : '';
     if (lienAg) {
-      const wl = pastille(doc, f, W - M, 49.5, '+ Ajouter à mon agenda', pl.accent, surAccent(), { taille: 7.5, droite: true });
-      doc.link(W - M - wl, 44.5, wl, 7, { url: lienAg });
+      f.semi(); doc.setFontSize(7.5); doc.setTextColor(...pl.accent);
+      const t = 'Ajouter à mon agenda  >';
+      const tw = doc.getTextWidth(t);
+      doc.text(t, W - M, 44, { align: 'right' });
+      doc.link(W - M - tw, 40, tw, 6, { url: lienAg });
     }
 
-    // Tickets
-    let y = 62;
+    // Liste des rendez-vous
+    let y = 50;
+    ligne(y, encre, 0.35);
     const chunk = seances.slice(pg * parPage, (pg + 1) * parPage);
     if (!chunk.length) {
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(...BORD); doc.roundedRect(M, y, W - 2 * M, 24, 4, 4, 'FD');
-      f.semi(); doc.setFontSize(10); doc.setTextColor(...GRIS);
-      doc.text('Aucun rendez-vous programmé pour le moment.', W / 2, y + 13.5, { align: 'center' });
+      f.reg(); doc.setFontSize(9); doc.setTextColor(...gris);
+      doc.text('Aucun rendez-vous programmé pour le moment.', M, y + 9);
+      y += 14; ligne(y);
     }
     for (const s of chunk) {
-      const w = W - 2 * M, h = 21;
-      transparent(doc, 0.08, () => { doc.setFillColor(15, 23, 42); doc.roundedRect(M + 0.4, y + 0.8, w, h, 4, 4, 'F'); });
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(...BORD); doc.roundedRect(M, y, w, h, 4, 4, 'FD');
-      // pavé date
+      const ex = isExam(s.type);
+      const h = ex ? 22 : 16;
       const d = parseISO(s.date);
-      doc.setFillColor(...pl.accent); doc.roundedRect(M, y, 22, h, 4, 4, 'F'); doc.rect(M + 18, y, 4, h, 'F');
-      doc.setTextColor(...surAccent());
-      f.semi(); doc.setFontSize(6.5); doc.text(d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').toUpperCase(), M + 11, y + 5.5, { align: 'center' });
-      f.bold(); doc.setFontSize(16); doc.text(String(d.getDate()), M + 11, y + 13.2, { align: 'center' });
-      f.semi(); doc.setFontSize(6.5); doc.text(d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '').toUpperCase(), M + 11, y + 18, { align: 'center' });
+      // date
+      f.semi(); doc.setFontSize(6.5); doc.setTextColor(...gris);
+      doc.text(d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase(), M, y + 6, { charSpace: 0.3 });
+      f.bold(); doc.setFontSize(11); doc.setTextColor(...encre);
+      doc.text(f.t(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })), M, y + 11.5);
       // horaire + type
-      doc.setTextColor(...ENCRE); f.bold(); doc.setFontSize(12);
+      const cx = M + 32;
       const hz = horaireDe(s, eleveId);
-      doc.text(`${hz.debut} – ${hz.fin}`, M + 26, y + 8);
-      const ct = couleurType(s.type);
-      let px = M + w - 3;
       const modeEl = modeDe(s, eleveId);
-      const libType = categorie(s.type) === 'lecon' && modeEl === 'blanc' ? 'Examen blanc ' + baseDe(s.type) : TYPES[s.type].label;
-      const ctAff = categorie(s.type) === 'lecon' && modeEl === 'blanc' ? COULEURS_TYPE.blanc : ct;
-      px -= pastille(doc, f, px, y + 7.6, f.t(libType), ctAff.fond, ctAff.texte, { taille: 7, droite: true }) + 1.5;
-      if (modeEl === 'prepa') pastille(doc, f, px, y + 7.6, 'Prépa examen', pl.clair, (pl.encre || pl.fonce), { taille: 6.5, droite: true });
-      if (vehiculeDe(s, eleveId) === 'scooter') pastilleScooter(doc, f, M + w - 3, y + 15.4);
-      // détails
-      f.reg(); doc.setFontSize(8); doc.setTextColor(...GRIS);
+      const libType = categorie(s.type) === 'lecon' && modeEl === 'blanc' ? 'Examen blanc ' + baseDe(s.type)
+        : TYPES[s.type].label + (modeEl === 'prepa' ? ' · préparation examen' : '') + (vehiculeDe(s, eleveId) === 'scooter' ? ' · maxi scooter' : '');
+      f.bold(); doc.setFontSize(11); doc.setTextColor(...encre);
+      doc.text(ex ? `Examen ${s.debut}` : `${hz.debut} – ${hz.fin}`, cx, y + 6.2);
+      f.semi(); doc.setFontSize(8.5);
+      doc.setTextColor(...(ex ? pl.accent : encre));
+      doc.text(f.t(ex ? TYPES[s.type].label : libType), W - M, y + 6.2, { align: 'right' });
+      f.reg(); doc.setFontSize(7.8); doc.setTextColor(...gris);
       const m = byId('moniteurs', s.moniteurId);
-      // examen : d'abord où et quand l'élève doit être (« RDV élèves à » + « Lieu du rendez-vous »), puis l'examen
-      const detail1 = isExam(s.type) ? `RDV à ${heureRdv(s)}  ·  ${lieuRdv(s, e)}` : `Moniteur : ${moniteurNom(m)}`;
-      const lieu = isExam(s.type)
-        ? `Examen à ${s.debut}${s.lieu ? '  ·  ' + s.lieu : ''}`
-        : (s.lieu ? `Lieu : ${s.lieu}` : '');
-      doc.text(f.t(detail1), M + 26, y + 13.5);
-      if (lieu) doc.text(doc.splitTextToSize(f.t(lieu), w - 30)[0], M + 26, y + 17.8);
-      y += h + 4.5;
+      const wTxt = W - M - cx;
+      if (ex) {
+        f.semi(); doc.setTextColor(...encre);
+        doc.text(doc.splitTextToSize(f.t(`Rendez-vous à ${heureRdv(s)}  ·  ${lieuRdv(s, e)}`), wTxt)[0], cx, y + 11.5);
+        f.reg(); doc.setTextColor(...gris);
+        if (s.lieu) doc.text(doc.splitTextToSize(f.t(`Centre d'examen  ·  ${s.lieu}`), wTxt)[0], cx, y + 15.6);
+        doc.text(f.t(`Moniteur  ·  ${moniteurNom(m)}`), cx, y + 19.7);
+      } else {
+        doc.text(doc.splitTextToSize(f.t(`Moniteur  ·  ${moniteurNom(m)}${s.lieu ? '   —   ' + s.lieu : ''}`), wTxt)[0], cx, y + 11.5);
+      }
+      y += h;
+      ligne(y);
     }
 
-    // Pied : conditions
-    f.reg(); doc.setFontSize(7);
-    const cond = doc.splitTextToSize(f.t(DB.settings.conditionsRdv || ''), W - 2 * M - 8);
-    const hc = cond.length * 3.2 + 6;
-    // Examen : à apporter + équipement (sur la dernière page ; une page de plus s'il n'y a pas la place)
+    // Examen : à apporter + équipement (dernière page ; une page de plus s'il n'y a pas la place)
     const ap = pg === pages - 1 ? aApporterExamen(seances) : null;
+    f.reg(); doc.setFontSize(6.8);
+    const hc = doc.splitTextToSize(f.t(DB.settings.conditionsRdv || ''), W - 2 * M).length * 3 + 4;
     if (ap) {
-      const cw = (W - 2 * M - 12) / 2;
-      doc.setFontSize(7.2);
-      const colD = ap.docs.flatMap((l) => doc.splitTextToSize(f.t('• ' + l), cw));
-      const colE = ap.equip.flatMap((l) => doc.splitTextToSize(f.t('• ' + l), cw));
-      const bh = 14 + Math.max(colD.length, colE.length) * 3.3;
-      if (y + bh > H - 14 - hc) {
-        doc.addPage('a5', 'portrait');
-        doc.setFillColor(248, 250, 252); doc.rect(0, 0, W, H, 'F');
-        y = 16;
-      }
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(...pl.accent); doc.setLineWidth(0.5);
-      doc.roundedRect(M, y, W - 2 * M, bh, 4, 4, 'FD'); doc.setLineWidth(0.2);
-      doc.setTextColor(...(pl.encre || pl.fonce)); f.bold(); doc.setFontSize(9.5);
-      doc.text(f.t("Le jour de l'examen, n'oubliez pas"), M + 5, y + 6.5);
-      f.semi(); doc.setFontSize(7.5); doc.setTextColor(...ENCRE);
-      doc.text(f.t('À apporter'), M + 5, y + 11.5); doc.text(f.t('Équipement obligatoire'), M + 7 + cw, y + 11.5);
-      f.reg(); doc.setFontSize(7.2); doc.setTextColor(...GRIS);
-      doc.text(colD, M + 5, y + 15.3, { lineHeightFactor: 1.3 }); doc.text(colE, M + 7 + cw, y + 15.3, { lineHeightFactor: 1.3 });
-      f.reg(); doc.setFontSize(7);
+      const cw = (W - 2 * M - 8) / 2;
+      doc.setFontSize(7.4);
+      const colD = ap.docs.flatMap((l) => doc.splitTextToSize(f.t('–  ' + l), cw));
+      const colE = ap.equip.flatMap((l) => doc.splitTextToSize(f.t('–  ' + l), cw));
+      const bh = 15 + Math.max(colD.length, colE.length) * 3.4;
+      y += 8;
+      if (y + bh > H - 14 - hc) { piedCond(); doc.addPage('a5', 'portrait'); y = 16; }
+      f.semi(); doc.setFontSize(7); doc.setTextColor(...gris);
+      doc.text("LE JOUR DE L'EXAMEN", M, y, { charSpace: 0.4 });
+      ligne(y + 2.5, encre, 0.35);
+      f.semi(); doc.setFontSize(8); doc.setTextColor(...encre);
+      doc.text(f.t('À apporter'), M, y + 8.5); doc.text(f.t('Équipement obligatoire'), M + cw + 8, y + 8.5);
+      f.reg(); doc.setFontSize(7.4); doc.setTextColor(...gris);
+      doc.text(colD, M, y + 12.8, { lineHeightFactor: 1.35 }); doc.text(colE, M + cw + 8, y + 12.8, { lineHeightFactor: 1.35 });
     }
-    doc.setFillColor(...pl.clair); doc.roundedRect(M, H - 10 - hc, W - 2 * M, hc, 3, 3, 'F');
-    doc.setTextColor(...(pl.encre || pl.fonce)); doc.text(cond, M + 4, H - 10 - hc + 5.2);
-    if (pages > 1) { doc.setTextColor(...GRIS); doc.setFontSize(7); doc.text(`${pg + 1}/${pages}`, W - M, H - 4, { align: 'right' }); }
+    piedCond();
+    if (pages > 1) { f.reg(); doc.setTextColor(...gris); doc.setFontSize(7); doc.text(`${pg + 1}/${pages}`, W - M, H - 5, { align: 'right' }); }
   }
   return doc;
 }

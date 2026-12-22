@@ -326,6 +326,8 @@ function openForfait(eid) {
 }
 
 // « Il nous doit… » : un frais à payer plus tard (repassage…), à cocher au moment d'encaisser
+// Prestation « Préparation examen plateau / circulation » (Paramètres → Prestations)
+const prestationPrepa = (base) => DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle) && (base === 'plateau' ? /plateau/i : /circ/i).test(x.libelle));
 function choixFraisDu() {
   const fr = DB.settings.fraisRepassage || {}; const tx = DB.settings.tarifExamen || {};
   return [
@@ -334,7 +336,8 @@ function choixFraisDu() {
     { lib: 'Examen plateau', m: tx.exam_plateau || 0, ico: '🎓' },
     { lib: 'Examen circulation', m: tx.exam_circulation || 0, ico: '🎓' },
     { lib: 'Évaluation de départ', m: DB.settings.tarifEvaluation ?? 50, ico: '🧭' },
-    { lib: 'Prépa examen', m: (DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle)) || {}).prix || 0, ico: '🎯' },
+    { lib: 'Préparation examen plateau', m: (prestationPrepa('plateau') || {}).prix || 0, ico: '🎯' },
+    { lib: 'Préparation examen circulation', m: (prestationPrepa('circulation') || {}).prix || 0, ico: '🎯' },
   ];
 }
 function ajouterFraisDu(eid, libelle, montant, date) {
