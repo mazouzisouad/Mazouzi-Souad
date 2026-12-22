@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · prépas : rien n est enlevé des fiches';
+const APP_VERSION = '2026-12-22 · prépas remises sur les fiches';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -219,6 +219,25 @@ function migrate(db) {
       if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 50 });
     }
     db.settings.prepaCreees = true;
+  }
+  // Remise des prépas enlevées par erreur (version du 22/12) : retrouvées grâce aux encaissements où elles étaient cochées
+  if (db.settings.prepaPasFrais && !db.settings.prepaRemises) {
+    const avant = 1797944417000; // encaissements faits avant ce changement (ensuite, la prépa cochée ne créait plus de ligne)
+    const re = /(Prépa examen|Préparation examen plateau|Préparation examen circulation) \(([\d\s\u202f\u00a0.,]+)\s*€\)/g;
+    for (const pa of db.paiements || []) {
+      const t = parseInt(String(pa.id || '').slice(0, 8), 36);
+      if (!pa.pour || !(t > 0 && t < avant)) continue;
+      const el = (db.eleves || []).find((x) => x.id === pa.eleveId); if (!el) continue;
+      for (const m of String(pa.pour).matchAll(re)) {
+        const montant = Number(m[2].replace(/[\s\u202f\u00a0.]/g, '').replace(',', '.')) || 0;
+        if (!(montant > 0)) continue;
+        el.fraisManuels = el.fraisManuels || [];
+        if (el.fraisManuels.some((x) => x.libelle === m[1] && Number(x.montant) === montant && x.date === (pa.date || x.date) && x.paiementId === pa.id)) continue;
+        el.fraisManuels.push({ id: uid(), libelle: m[1], montant, date: pa.date || todayISO(), paiementId: pa.id });
+        window.PREPA_A_ENREGISTRER = true;
+      }
+    }
+    db.settings.prepaRemises = true;
   }
   // même prix qu'une heure de conduite : 50 € (une seule fois, pour celles créées à 0 €)
   if (!db.settings.prepaPrix50 && Array.isArray(db.prestations)) {
@@ -4499,6 +4518,7 @@ Cloud.onChange = (db) => {
   renderPlusTard();
   setTimeout(appliquerSignaturesDistance, 0); // contrats signés à distance en attente
   setTimeout(sauvegardeAuto, 4000); // sauvegarde de la semaine
+  if (window.PREPA_A_ENREGISTRER) { window.PREPA_A_ENREGISTRER = false; setTimeout(save, 1500); } // prépas remises : enregistrées en ligne
 };
 Cloud.onState = () => render();
 
