@@ -78,6 +78,7 @@ function compteEleve(eid, ajout) {
     const fait = STATUTS_FAITS.includes(p.statut) || aNoter;
     // évaluation de départ : hors forfait, prix fixe
     if (modeDe(s, eid) === 'evaluation') { if (fait) { res.evaluations += prixEvaluation(eid); } continue; }
+    if (modeDe(s, eid) === 'offerte') continue; // leçon offerte : ni payée, ni prise sur le forfait
     const prevu = p.statut === 'prevu' && (s.date >= auj || s.id === ajout?.id);
     if (!fait && !prevu) continue;
     const h = durP(s, p);

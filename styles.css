@@ -1902,3 +1902,8 @@ td .tr-barre { width: 70px; }
 .ag-bloc.exam_plateau .ag-type > span:not(.resume-mode), .ag-bloc.exam_circulation .ag-type > span:not(.resume-mode) { flex-shrink: 1; white-space: normal; }
 .ag-bloc.exam_plateau .ag-els.en-lignes .ag-el, .ag-bloc.exam_circulation .ag-els.en-lignes .ag-el { white-space: normal; overflow: visible; flex-wrap: wrap; align-items: center; gap: 2px 4px; line-height: 16px; }
 .ag-bloc.exam_plateau .ag-rdv, .ag-bloc.exam_circulation .ag-rdv { white-space: normal; }
+/* Leçon offerte */
+.tag-el.offerte { background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; }
+.mode-sel.offerte, .mode-lu.offerte, .mode-el button.on.offerte { background: #fce7f3; color: #9d174d; border-color: #f9a8d4; }
+.ag-carte.offerte { background: linear-gradient(160deg, #fce7f3, #fdf2f8); }
+.ag-carte.offerte .c-t { color: #9d174d; }

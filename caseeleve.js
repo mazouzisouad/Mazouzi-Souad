@@ -38,7 +38,7 @@ function contenuPopEleve(s, p) {
     ${postitHtml(e, direction)}
     ${relaisHtml(s, p.eleveId, { postit: false })}
     <div class="pe-quand">${ICONE_TYPE[baseDe(s.type)] || '🏍️'} ${esc(TYPES[s.type].label)} · ${esc(fmtDayHead(s.date))} · <b>${heureCourte(hz.debut)}–${heureCourte(hz.fin)}</b>${DB.moniteurs.length > 1 ? ` · ${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}` : ''}</div>
-    ${lecon && direction ? `<div class="pe-lbl">Ce qu'il fait</div>${seg('popMode', { lecon: '🏍️ Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval' }, m)}` : ''}
+    ${lecon && direction ? `<div class="pe-lbl">Ce qu'il fait</div>${seg('popMode', { lecon: '🏍️ Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval', offerte: '🎁 Offerte' }, m)}` : ''}
     <div class="pe-lbl">${m === 'blanc' ? 'Examen blanc' : isExam(s.type) ? 'Résultat' : 'Présence'}</div>
     ${seanceAMoi(s) ? seg('popStatut', statutsEleve(s, p), p.statut) : `<div class="small"><b>${esc(statutsEleve(s, p)[p.statut] || p.statut)}</b> <span class="muted">· leçon d'un autre moniteur</span></div>`}
     ${direction ? `<div class="pe-lbl">Véhicule</div>${seg('popVehicule', VEHICULES, vehiculeP(p))}` : ''}

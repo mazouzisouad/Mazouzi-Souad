@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · heures offertes sur la fiche élève';
+const APP_VERSION = '2026-12-22 · leçon offerte';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -50,7 +50,7 @@ function vehiculeHabituel(eid) {
   for (const x of DB.seances) for (const q of x.eleves) if (q.eleveId === eid && q.vehicule && (!der || x.date + x.debut > der.k)) der = { k: x.date + x.debut, v: q.vehicule };
   return der ? der.v : 'moto';
 }
-const MODES_ELEVE = { lecon: 'Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Évaluation' };
+const MODES_ELEVE = { lecon: 'Leçon', blanc: '📝 Examen blanc', prepa: '🎯 Prépa', evaluation: '🧭 Évaluation', offerte: '🎁 Offerte' };
 function modeDe(s, eleveId) {
   if (categorie(s.type) !== 'lecon') return isBlanc(s.type) ? 'blanc' : 'exam';
   const p = s.eleves.find((x) => x.eleveId === eleveId);
@@ -1118,20 +1118,21 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
     const res = ['admis', 'valide'].includes(p.statut) ? ' ✅' : ['ajourne', 'nonvalide'].includes(p.statut) ? ' ❌' : p.statut === 'nonexam' ? ' ⛔' : '';
     const m = categorie(s.type) === 'lecon' ? modeP(s, p) : '';
     const hz = horaireP(s, p);
-    const ICO = { lecon: '⏱', blanc: '📝', prepa: '🎯', evaluation: '🧭' };
+    const ICO = { lecon: '⏱', blanc: '📝', prepa: '🎯', evaluation: '🧭', offerte: '🎁' };
     const hx = isExam(s.type) && !s.annule && p.statut === 'prevu' ? heuresAvantExamen(p.eleveId, s) : null;
     const px = isExam(s.type) && !s.annule && p.statut === 'prevu' ? paiementAvantExamen(p.eleveId, s.type) : null;
     const manque = (hx && hx.manque ? `<span class="tag-manque" title="Seulement ${fmtH(hx.total)} de ${hx.base} avant l'examen (minimum ${hx.min} h)">⚠️ ${fmtH(hx.total)}/${hx.min}h</span>` : '')
       + (px && !px.ok ? `<span class="tag-manque paie" title="Pas assez payé avant l'examen : manque ${eur(px.manque)} (${px.pct === 100 ? 'tout' : px.pct + ' %'} à payer)">💶 ${Math.round(px.manque)}€</span>` : '');
-    const tag = hz.partiel ? `<span class="tag-el ${m} tag-heure" title="${esc(MODES_ELEVE[m] || '')} de ${hz.debut} à ${hz.fin}">${ICO[m] || '⏱'} ${{ evaluation: 'Éval ', prepa: 'Prépa ', blanc: 'Blanc ' }[m] || ''}${heureCourte(hz.debut)}-${heureCourte(hz.fin)}</span>`
+    const tag = hz.partiel ? `<span class="tag-el ${m} tag-heure" title="${esc(MODES_ELEVE[m] || '')} de ${hz.debut} à ${hz.fin}">${ICO[m] || '⏱'} ${{ evaluation: 'Éval ', prepa: 'Prépa ', blanc: 'Blanc ', offerte: 'Offerte ' }[m] || ''}${heureCourte(hz.debut)}-${heureCourte(hz.fin)}</span>`
       : m === 'blanc' ? '<span class="tag-el blanc"><span class="long">📝 Examen blanc</span><span class="court">📝 Ex. blanc</span></span>'
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
-      : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>' : '';
+      : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>'
+      : m === 'offerte' ? '<span class="tag-el offerte">🎁 Offerte</span>' : '';
     return `<div class="ag-el ${barre ? 'abs' : ''} ${manque ? 'heures-manque' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}${manque}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
-  const nbEval = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'evaluation').length : 0;
+  const nbEval = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => ['evaluation', 'offerte'].includes(modeP(s, p))).length : 0;
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
@@ -1151,7 +1152,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
   const n = s.eleves.length;
   const libre = false; // plus de colonne « + » en pointillés : on planifie dans la bande libre à droite (comme Google Agenda)
   const lanes = n + (libre ? 1 : 0);
-  const MOTS = { blanc: '📝 Ex. blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval' };
+  const MOTS = { blanc: '📝 Ex. blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval', offerte: '🎁 Offerte' };
   const cartes = s.eleves.map((p, i) => {
     const e = byId('eleves', p.eleveId);
     const a = agenceDe(e);
@@ -2622,6 +2623,7 @@ function viewFiche(id) {
       const p = s.eleves.find((x) => x.eleveId === id);
       if (isExam(s.type) || p.statut === 'excuse') continue;
       if (modeDe(s, id) === 'evaluation') { cumul.set(s.id, { eval: true, h: durP(s, p) }); continue; } // hors forfait : à part
+      if (modeDe(s, id) === 'offerte') { cumul.set(s.id, { offerte: true, h: durP(s, p) }); continue; } // offerte : ne compte pas
       const h = durP(s, p); total += h; nb += 1;
       cumul.set(s.id, { h, total, nb });
     }
@@ -2633,10 +2635,10 @@ function viewFiche(id) {
         const annPref = s.annule && p.statut === 'prevu'; // examen annulé par la préfecture : il ne l'a pas passé
         return `<tr class="clickable ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
-          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}</td>
+          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}${modeDe(s, id) === 'offerte' ? ' <span class="badge ok">🎁 Offerte</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
           <td>${annPref ? `<span class="badge warn" title="Il ne l'a pas passé">🚫 Annulé par la préfecture</span>${s.annule.le ? `<div class="small muted">annulé le ${fmtDate(s.annule.le)} · pas passé</div>` : ''}` : `<span class="badge ${cls}">${statutLabelEleve(s, p)}</span>`}</td>
-          ${cumul.get(s.id)?.eval ? `<td class="num" colspan="2"><span class="muted small" title="Hors forfait : pas comptée dans les heures">hors forfait (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
+          ${cumul.get(s.id)?.eval || cumul.get(s.id)?.offerte ? `<td class="num" colspan="2"><span class="muted small" title="Pas comptée dans les heures">${cumul.get(s.id).offerte ? '🎁 offerte' : 'hors forfait'} (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
             : `<td class="num">${cumul.has(s.id) ? `<b class="cumul-h">${fmtH(cumul.get(s.id).total)}</b>` : '<span class="muted">—</span>'}</td>
           <td class="num">${cumul.has(s.id) ? cumul.get(s.id).nb : '<span class="muted">—</span>'}</td></tr>`}`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Aucune leçon. Placez-la depuis le planning.</div>';
@@ -2758,7 +2760,6 @@ function openEleve(eleve, { onSaved, onCancel } = {}) {
           <label class="field"><span>Code obtenu le</span><input name="code" type="date" value="${esc(e.code || '')}"></label>
           <label class="field"><span>🤝 Parrainé par</span>
             <select name="parrainId"><option value="">—</option>${DB.eleves.filter((x) => x.id !== e.id).slice().sort(triNom).map((x) => `<option value="${x.id}" ${e.parrainId === x.id ? 'selected' : ''}>${esc(eleveNom(x))}</option>`).join('')}</select></label>
-          <label class="field"><span>🎁 Heures offertes</span><input name="heuresCadeau" type="number" min="0" step="0.5" placeholder="0" value="${esc(e.heuresCadeau || '')}"></label>
           <label class="field"><span>Heures prévues (évaluation)</span><input name="heuresPrevues" type="number" min="0" value="${esc(e.heuresPrevues || '')}"></label>
           <label class="field"><span>Statut</span>
             <select name="statut">${Object.entries(STATUTS_ELEVE).map(([k, l]) => `<option value="${k}" ${(e.statut || 'en_cours') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2931,6 +2932,10 @@ function ligneSeance(s, eleveId) {
       return { libelle: `Accompagnement ${epreuve} du ${fmtDate(s.date)}${lieu} (1er passage${prix ? '' : ' - offert'})`, qte: 1, pu: prix, seanceId: s.id };
     }
     return { libelle: `Frais de repassage ${epreuve} du ${fmtDate(s.date)}${lieu} (${n}e passage)`, qte: 1, pu: DB.settings.fraisRepassage[s.type] || 0, seanceId: s.id };
+  }
+  if (modeDe(s, eleveId) === 'offerte') {
+    const hz = horaireP(s, p);
+    return { libelle: `Leçon ${TYPES[s.type].label.toLowerCase()} du ${fmtDate(s.date)} ${hz.debut}-${hz.fin} (offerte)`, qte: round2(durP(s, p)), pu: 0, seanceId: s.id };
   }
   if (modeDe(s, eleveId) === 'evaluation') {
     const hz = horaireP(s, p);
