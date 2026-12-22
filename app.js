@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · encaisser : heures de prépa posées sur une ligne à part';
+const APP_VERSION = '2026-12-22 · examen : tout le contenu visible sur le planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1135,10 +1135,10 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;${isExam(s.type) ? 'min-height' : 'height'}:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${isExam(s.type) && d0 !== s.debut ? `<span class="ag-rdvh">RDV ${d0}</span> · 🎓 ${s.debut}` : s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? (d0 !== s.debut ? '' : '🎓 ') + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
-    <div class="ag-els ${nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
+    <div class="ag-els ${isExam(s.type) || nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
     ${isExam(s.type) && !s.annule && n < placesAffichees(s) ? `<div class="ag-libre">${placesAffichees(s) - n} place${placesAffichees(s) - n > 1 ? 's' : ''} à attribuer</div>` : ''}
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     ${isExam(s.type) && byId('agences', s.agenceRdv) ? `<div class="ag-rdv" style="--a:${esc(byId('agences', s.agenceRdv).couleur || '#94a3b8')}" title="Places réservées sur le compte RdvPermis de cette auto-école">🎫 RdvPermis ${esc(byId('agences', s.agenceRdv).nom)}</div>` : ''}

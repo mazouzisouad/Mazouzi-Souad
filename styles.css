@@ -1894,3 +1894,11 @@ td .tr-barre { width: 70px; }
 .rg input { width: min(260px, 20vw); }
 @media (max-width: 1300px) and (min-width: 641px) { .brand span { display: none; } .topbar { gap: 10px; } .tabs button { padding: 8px 9px; } }
 @media (max-width: 1100px) and (min-width: 641px) { .tabs button { padding: 7px 6px; font-size: 13px; } .rg input { width: 150px; } .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; } }
+/* Examen : tout le contenu reste visible (le bloc s'agrandit si besoin), un élève par ligne */
+.ag-bloc.exam_plateau, .ag-bloc.exam_circulation { z-index: 2; }
+.agenda .ag-bloc.exam_plateau .ag-bloc-top, .agenda .ag-bloc.exam_circulation .ag-bloc-top { flex-wrap: wrap; row-gap: 2px; }
+.agenda .ag-bloc.exam_plateau .ag-type .ag-nomtype, .agenda .ag-bloc.exam_circulation .ag-type .ag-nomtype { max-width: none; overflow: visible; }
+.ag-bloc.exam_plateau .ag-type, .ag-bloc.exam_circulation .ag-type { white-space: normal; flex-wrap: wrap; min-width: 0; }
+.ag-bloc.exam_plateau .ag-type > span:not(.resume-mode), .ag-bloc.exam_circulation .ag-type > span:not(.resume-mode) { flex-shrink: 1; white-space: normal; }
+.ag-bloc.exam_plateau .ag-els.en-lignes .ag-el, .ag-bloc.exam_circulation .ag-els.en-lignes .ag-el { white-space: normal; overflow: visible; flex-wrap: wrap; align-items: center; gap: 2px 4px; line-height: 16px; }
+.ag-bloc.exam_plateau .ag-rdv, .ag-bloc.exam_circulation .ag-rdv { white-space: normal; }
