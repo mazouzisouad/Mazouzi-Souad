@@ -32,6 +32,7 @@ body {
   background: var(--dark); color: #fff;
   display: flex; align-items: center; gap: 16px;
   padding: 8px 16px; flex-wrap: wrap;
+  padding-top: max(8px, env(safe-area-inset-top)); /* iPad : laisse la place à la barre du système */
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; }
@@ -309,7 +310,8 @@ body.glisse-en-cours, body.glisse-en-cours * { cursor: grabbing !important; user
 /* ---------- Utilisateur connecté ---------- */
 .user-chip { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #cbd5e1; }
 .user-chip .btn { background: transparent; color: #e2e8f0; border-color: #475569; }
-@media (max-width: 640px) { .user-chip span { display: none; } .user-chip { position: absolute; right: 8px; top: 6px; } .topbar { padding-top: 40px; } }
+.user-chip .user-btn { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 16px; }
+@media (max-width: 640px) { .user-chip span { display: none; } .user-chip { position: absolute; right: 8px; top: max(6px, env(safe-area-inset-top)); } .topbar { padding-top: calc(40px + env(safe-area-inset-top)); } }
 
 /* ---------- Fiche de suivi ---------- */
 .avis-choix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1887,3 +1889,8 @@ td .tr-barre { width: 70px; }
 .ag-rdvh { font-weight: 700; }
 .dos-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-self: start; margin-top: 4px; }
 .dos-btns .dos-ants { margin-top: 0; }
+/* Barre du haut sur une seule ligne (iPad) : recherche plus étroite, nom de l'appli caché si ça manque de place */
+.rg + .user-chip { margin-left: 0; }
+.rg input { width: min(260px, 20vw); }
+@media (max-width: 1300px) and (min-width: 641px) { .brand span { display: none; } .topbar { gap: 10px; } .tabs button { padding: 8px 9px; } }
+@media (max-width: 1100px) and (min-width: 641px) { .tabs button { padding: 7px 6px; font-size: 13px; } .rg input { width: 150px; } .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; } }

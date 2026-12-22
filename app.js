@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · prépa examen : le paiement va sur les heures, pas compté deux fois';
+const APP_VERSION = '2026-12-22 · barre du haut sur une ligne (iPad)';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -665,7 +665,7 @@ function render() {
   const bloque = Cloud.enabled && !Cloud.actif;
   $('#tabs').hidden = bloque;
   $('#user-chip').innerHTML = Cloud.user
-    ? `<span class="small">${esc(Cloud.user.email)}${Cloud.role === 'moniteur' ? ' · moniteur' : Cloud.role === 'admin' ? ' · direction' : ''}</span> <button class="btn small" data-action="cloudLogout" title="Se déconnecter">⎋ Déconnexion</button>`
+    ? `<button class="btn small user-btn" data-action="cloudLogout" title="${esc(Cloud.user.email)} — se déconnecter">⏻</button>`
     : '';
   v.classList.toggle('pleine-largeur', !bloque && UI.view === 'planning'); // le planning prend toute la largeur de l'écran
   if (bloque) { v.innerHTML = viewConnexion(); return; }
@@ -4398,7 +4398,7 @@ const ACTIONS = {
     try { await Cloud.resetPassword(email); toast('E-mail de réinitialisation envoyé'); }
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
-  async cloudLogout() { await Cloud.logout(); },
+  async cloudLogout() { if (confirm(`Se déconnecter (${Cloud.user ? Cloud.user.email : ''}) ?`)) await Cloud.logout(); },
   async cloudUpload() {
     try { await Cloud.upload(DB); toast('Données envoyées en ligne ✅'); render(); }
     catch (e) { toast('Envoi impossible : ' + e.message, true); }
