@@ -10,8 +10,8 @@ const RAPPEL_DEFAUT = {
   avanceMin: 45, // rendez-vous X minutes avant l'heure de l'examen
   lieuDefaut: '', // vide = l'adresse de l'auto-école de l'élève
   documents: {
-    exam_plateau: "Pièce d'identité originale en cours de validité (carte d'identité, passeport ou titre de séjour)\nConvocation à l'examen",
-    exam_circulation: "Pièce d'identité originale en cours de validité (carte d'identité, passeport ou titre de séjour)\nConvocation à l'examen",
+    exam_plateau: "Pièce d'identité originale en cours de validité (carte d'identité, passeport ou titre de séjour)",
+    exam_circulation: "Pièce d'identité originale en cours de validité (carte d'identité, passeport ou titre de séjour)",
   },
   equipement: 'Casque homologué\nGants certifiés CE\nBlouson ou veste à manches longues\nPantalon résistant ou combinaison\nBottes ou chaussures montantes',
   lecons: true, // rappeler aussi les leçons (pas seulement les examens)

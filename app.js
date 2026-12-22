@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · carte RDV aux couleurs de chaque auto-école, prépa 50 €';
+const APP_VERSION = '2026-12-22 · examen : plus de convocation à apporter';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -210,8 +210,8 @@ function migrate(db) {
   if (db.settings && !('debutComptes' in db.settings)) db.settings.debutComptes = '2026-12-01'; // les paiements sont suivis dans Go Moto depuis décembre
   for (const k of ['capacite', 'tarifHeure', 'tarifExamen', 'fraisRepassage', 'heuresPrepa', 'heuresMinExamen', 'dureeDefaut', 'rappel']) db.settings[k] = Object.assign({}, def.settings[k], db.settings[k] || {});
   db.settings.rappel.documents = Object.assign({}, def.settings.rappel.documents, db.settings.rappel.documents || {});
-  // le livret d'apprentissage n'est pas à apporter à l'examen
-  for (const k of Object.keys(db.settings.rappel.documents)) db.settings.rappel.documents[k] = String(db.settings.rappel.documents[k] || '').split('\n').filter((l) => !/^\s*livret d.apprentissage\s*$/i.test(l)).join('\n');
+  // ni le livret d'apprentissage ni la convocation ne sont à apporter à l'examen
+  for (const k of Object.keys(db.settings.rappel.documents)) db.settings.rappel.documents[k] = String(db.settings.rappel.documents[k] || '').split('\n').filter((l) => !/^\s*(livret d.apprentissage|convocation( à l.examen)?)\s*$/i.test(l)).join('\n');
   db.entreprise = Object.assign({}, def.entreprise, db.entreprise || {});
   // Préparation examen plateau / circulation : créées une seule fois (prix à mettre dans Paramètres → Prestations)
   if (!db.settings.prepaCreees && Array.isArray(db.prestations)) {
