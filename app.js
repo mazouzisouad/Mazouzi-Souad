@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · barre du haut sur une ligne (iPad)';
+const APP_VERSION = '2026-12-22 · prépas : rien n est enlevé des fiches';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -219,10 +219,6 @@ function migrate(db) {
       if (!db.prestations.some((x) => /pr[ée]pa/i.test(x.libelle) && re.test(x.libelle))) db.prestations.push({ id: uid(), libelle: lib, prix: 50 });
     }
     db.settings.prepaCreees = true;
-  }
-  if (!db.settings.prepaPasFrais) {
-    for (const el of db.eleves || []) if (el.fraisManuels) el.fraisManuels = el.fraisManuels.filter((x) => !/^(prépa examen|préparation examen( plateau| circulation)?)$/i.test(String(x.libelle || '').trim()));
-    db.settings.prepaPasFrais = true;
   }
   // même prix qu'une heure de conduite : 50 € (une seule fois, pour celles créées à 0 €)
   if (!db.settings.prepaPrix50 && Array.isArray(db.prestations)) {
