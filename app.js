@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-23 · sans itinéraire';
+const APP_VERSION = '2026-12-23 · planning : bandeaux remplacés par des petits boutons';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -722,6 +722,34 @@ document.addEventListener('change', (e) => {
 /* ---------------------------------------------------------------------
    PLANNING (grille horaire, comme AGX)
    --------------------------------------------------------------------- */
+// Petits boutons à droite de la date (à la place des bandeaux) + menu « ⋯ » (imports, sauvegarde)
+function pastillesPlanning() {
+  const out = [];
+  const pre = typeof preinscriptions === 'function' ? preinscriptions().length : 0;
+  if (pre) out.push(`<button class="btn pastille-pl info" data-action="voirPreinscriptions" title="Pré-inscriptions reçues par QR code">📝 ${pre} pré-inscription${pre > 1 ? 's' : ''}</button>`);
+  const demain = addDays(todayISO(), 1);
+  const reste = rappelsDu(demain).filter((r) => !r.p.rappel).length;
+  if (reste) out.push(`<button class="btn pastille-pl warn" data-action="openRappels" data-date="${demain}" title="Élèves de demain à prévenir">🔔 ${reste} à prévenir</button>`);
+  const ech = echeancesAEncaisser();
+  if (ech.length) out.push(`<button class="btn pastille-pl ${ech.some((x) => x.l.etat === 'retard') ? 'bad' : 'warn'}" data-action="voirEcheances" title="Échéances à encaisser">💶 ${ech.length} échéance${ech.length > 1 ? 's' : ''}</button>`);
+  const ent = alertesEntretien();
+  if (ent.length) out.push(`<button class="btn pastille-pl ${ent.some((x) => x.e.etat === 'depasse') ? 'bad' : 'warn'}" data-action="voirEntretien" title="Entretien moto">🔧 ${ent.length}</button>`);
+  const sauve = bandeauSauvegarde() !== '';
+  out.push(`<button class="btn pastille-pl plus" data-action="menuPlanning" title="Importer, sauvegarde…">⋯${sauve ? '<i class="pt-rouge"></i>' : ''}</button>`);
+  return out.join('');
+}
+function openMenuPlanning() {
+  const sauve = bandeauSauvegarde() !== '';
+  openModal({
+    title: 'Plus',
+    body: `<div class="menu-pl">
+      <button class="btn" data-action="importExamens">📥 Importer des examens (RdvPermis)</button>
+      <button class="btn" data-action="importAgenda">📥 Importer Google Agenda</button>
+      <button class="btn ${sauve ? 'primary' : ''}" data-action="exportData">💾 Télécharger la sauvegarde${sauve ? ' (à faire cette semaine)' : ''}</button>
+    </div>`,
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+  });
+}
 function viewPlanning() {
   const moni = estMoniteur();
   if (moni && !UI.journeeInit) { UI.journeeInit = true; if (window.innerWidth < 700) UI.mode = 'journee'; } // téléphone : « Ma journée » d'abord
@@ -761,10 +789,8 @@ function viewPlanning() {
     ${moni ? '' : `<div class="pl-eleve pl-eleve-barre"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
     <div class="spacer"></div>
-    ${moni ? '' : `<button class="btn" data-action="importExamens" title="Coller l'e-mail RdvPermis pour placer les examens">📥 Importer des examens (RdvPermis)</button>
-      <button class="btn" data-action="importAgenda" title="Reprendre un planning Google Agenda (fichier exporté)">📥 Importer Google Agenda</button>`}
+    ${moni ? '' : pastillesPlanning()}
   </div>
-  ${moni ? '' : `<div class="bandeaux-fins">${bandeauPreinscriptions()}${bandeauRappels()}${bandeauEcheances()}${bandeauEntretien()}${bandeauSauvegarde()}</div>`}
   ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
       ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
       ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
@@ -4420,6 +4446,7 @@ const ACTIONS = {
     try { await Cloud.resetPassword(email); toast('E-mail de réinitialisation envoyé'); }
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
+  menuPlanning() { openMenuPlanning(); },
   async cloudLogout() { if (confirm(`Se déconnecter (${Cloud.user ? Cloud.user.email : ''}) ?`)) await Cloud.logout(); },
   async cloudUpload() {
     try { await Cloud.upload(DB); toast('Données envoyées en ligne ✅'); render(); }

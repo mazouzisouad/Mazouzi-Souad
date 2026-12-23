@@ -1907,3 +1907,12 @@ td .tr-barre { width: 70px; }
 .mode-sel.offerte, .mode-lu.offerte, .mode-el button.on.offerte { background: #fce7f3; color: #9d174d; border-color: #f9a8d4; }
 .ag-carte.offerte { background: linear-gradient(160deg, #fce7f3, #fdf2f8); }
 .ag-carte.offerte .c-t { color: #9d174d; }
+/* Planning : petits boutons à droite de la date (à la place des bandeaux) */
+.pastille-pl { font-weight: 600; border-radius: 999px; padding: 6px 12px; position: relative; }
+.pastille-pl.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+.pastille-pl.bad { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.pastille-pl.info { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+.pastille-pl.plus { font-size: 18px; line-height: 1; padding: 4px 12px 8px; }
+.pt-rouge { position: absolute; top: 2px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.menu-pl { display: grid; gap: 10px; }
+.menu-pl .btn { justify-content: flex-start; padding: 12px 14px; font-size: 15px; }
