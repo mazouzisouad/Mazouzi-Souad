@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-23 · prépa recomptée depuis le dernier passage';
+const APP_VERSION = '2026-12-23 · sans itinéraire';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
