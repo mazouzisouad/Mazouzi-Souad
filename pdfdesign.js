@@ -238,13 +238,7 @@ function buildCarteRdvPdfModerne(eleveId, seances) {
       const wTxt = W - M - cx;
       if (ex) {
         f.semi(); doc.setTextColor(...encre);
-        const itin = 'Itinéraire >';
-        f.semi(); doc.setFontSize(7.5); const wi = doc.getTextWidth(itin);
-        doc.setFontSize(7.8);
-        doc.text(doc.splitTextToSize(f.t(`Rendez-vous à ${heureRdv(s)}  ·  ${lieuRdv(s, e)}`), wTxt - wi - 3)[0], cx, y + 11.5);
-        doc.setFontSize(7.5); doc.setTextColor(...couleur); doc.text(f.t(itin), W - M, y + 11.5, { align: 'right' });
-        doc.link(cx, y + 8, W - M - cx, 4.8, { url: lienItineraire(lieuRdv(s, e)) });
-        doc.setFontSize(7.8); doc.setTextColor(...encre);
+        doc.text(doc.splitTextToSize(f.t(`Rendez-vous à ${heureRdv(s)}  ·  ${lieuRdv(s, e)}`), wTxt)[0], cx, y + 11.5);
         f.reg(); doc.setTextColor(...gris);
         if (s.lieu) doc.text(doc.splitTextToSize(f.t(`Centre d'examen  ·  ${s.lieu}`), wTxt)[0], cx, y + 15.6);
         doc.text(f.t(`Moniteur  ·  ${moniteurNom(m)}`), cx, y + 19.7);

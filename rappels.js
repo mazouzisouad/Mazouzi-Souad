@@ -36,9 +36,6 @@ function lieuRdv(s, e) {
   const ec = ecoleDe(agenceDe(e));
   return [ec.nom, [ec.adresse, ec.cp, ec.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }
-// Lien « Itinéraire » : ouvre le GPS du téléphone (Google Maps, Plans…) sur l'adresse
-const lienItineraire = (adresse) => (String(adresse || '').trim() ? 'https://maps.google.com/?q=' + encodeURIComponent(String(adresse).trim()).replace(/%20/g, '+').replace(/%2C/g, ',') : '');
-const ligneItineraire = (adresse) => (lienItineraire(adresse) ? `\n🗺️ Itinéraire : ${lienItineraire(adresse)}` : '');
 const liste = (txt) => String(txt || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => `- ${l}`).join('\n');
 
 function texteRappelLecon(s, eleveId) {
@@ -57,7 +54,7 @@ function texteRappelLecon(s, eleveId) {
 
 Rappel : vous avez ${jour} ${date} ${quoi}, de ${hz.debut.replace(':', 'h')} à ${hz.fin.replace(':', 'h')}.
 
-📍 Lieu : ${s.lieu || lieuRdv(s, e)}${ligneItineraire(s.lieu || lieuRdv(s, e))}
+📍 Lieu : ${s.lieu || lieuRdv(s, e)}
 🏍️ Moniteur : ${moniteurNom(m)}
 
 🧥 Pensez à votre équipement :
@@ -84,7 +81,7 @@ function texteRappel(s, eleveId) {
 
 Rappel : vous passez ${jour} ${date} votre examen moto ${epreuve}, à ${s.debut}.${s.lieu ? `\n🏁 Lieu de l'examen : ${s.lieu}` : ''}
 
-📍 Rendez-vous à ${heureRdv(s)} : ${lieuRdv(s, e)}${ligneItineraire(lieuRdv(s, e))}
+📍 Rendez-vous à ${heureRdv(s)} : ${lieuRdv(s, e)}
 🏍️ Moniteur : ${moniteurNom(m)}
 
 📄 Documents à apporter :
