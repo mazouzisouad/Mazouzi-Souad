@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-23 · repassage facturé dès qu il est posé';
+const APP_VERSION = '2026-12-23 · prépa recomptée depuis le dernier passage';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -432,7 +432,10 @@ function blancValide(eleveId, base, avant = '9999') {
 function preparation(eleveId, exam) {
   const base = baseDe(exam.type);
   const blanc = blancValide(eleveId, base, debutDe(exam));
-  const depuis = blanc ? finDe(blanc) : '';
+  // repassage : on recompte seulement depuis le dernier passage (raté, non examinable, absent)
+  const dernier = eleveSeances(eleveId).filter((x) => x.type === exam.type && x.id !== exam.id && debutDe(x) < debutDe(exam)
+    && ['ajourne', 'nonexam', 'absent', 'admis'].includes(statutDe(x, eleveId))).map(finDe).sort().pop() || '';
+  const depuis = [blanc ? finDe(blanc) : '', dernier].sort().pop();
   const res = { faites: 0, prevues: 0, total: 0, toutes: 0 };
   for (const s of eleveSeances(eleveId)) {
     if (s.type !== base || debutDe(s) < depuis || debutDe(s) >= debutDe(exam)) continue;
