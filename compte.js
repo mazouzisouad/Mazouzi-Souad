@@ -67,7 +67,9 @@ function compteEleve(eid, ajout) {
   for (const s of seances) {
     const p = s.eleves.find((x) => x.eleveId === eid);
     if (isExam(s.type)) {
-      if (!['admis', 'ajourne', 'nonexam', 'absent'].includes(p.statut)) continue;
+      // repassage (après un échec, non examinable, absent) : facturé dès qu'il est remis sur une date
+      const repassagePose = p.statut === 'prevu' && !s.annule && numeroPassage(eid, s) > 1 && !repassageDejaAjoute(e, s);
+      if (!repassagePose && !['admis', 'ajourne', 'nonexam', 'absent'].includes(p.statut)) continue;
       const l = ligneSeance(s, eid);
       if (l.pu > 0) res.examens += l.pu;
       continue;
@@ -333,6 +335,13 @@ function openForfait(eid) {
 // « Il nous doit… » : un frais à payer plus tard (repassage…), à cocher au moment d'encaisser
 // Prestation « Préparation examen plateau / circulation » (Paramètres → Prestations)
 const prestationPrepa = (base) => DB.prestations.find((x) => /pr[ée]pa/i.test(x.libelle) && (base === 'plateau' ? /plateau/i : /circ/i).test(x.libelle));
+// « Repassage examen … » déjà ajouté à la main (Encaisser ou « Il nous doit ») depuis le dernier passage raté : pas deux fois
+function repassageDejaAjoute(e, s) {
+  const base = baseDe(s.type);
+  const dernier = DB.seances.filter((x) => x.type === s.type && x.id !== s.id && (x.date + x.debut) < (s.date + s.debut) && x.eleves.some((q) => q.eleveId === e?.id && ['ajourne', 'nonexam', 'absent'].includes(q.statut)))
+    .map((x) => x.date).sort().pop() || '';
+  return ((e && e.fraisManuels) || []).some((x) => new RegExp('repassage examen ' + base, 'i').test(x.libelle || '') && (x.date || '') >= dernier);
+}
 function choixFraisDu() {
   const fr = DB.settings.fraisRepassage || {}; const tx = DB.settings.tarifExamen || {};
   return [

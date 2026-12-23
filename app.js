@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-22 · fiche : sans Trouve-moi un créneau';
+const APP_VERSION = '2026-12-23 · repassage facturé dès qu il est posé';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
