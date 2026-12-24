@@ -175,6 +175,36 @@ function fastNote(dt) {
   return l.length ? T('Jeûne recommandé : ', 'Recommended fast: ') + l.join(', ') + '.' : '';
 }
 
+/* sauvegarde de l'appli « Mes prières » : {months:{'2026-12':{days:{'05':{p:{fajr:'ok'},r,j,kahf}}}}, cfg:{method,asr}, extra:{owedBefore,sadaqa:[{id,d,a,t}]}} */
+function readBackup(txt) {
+  const a = txt.indexOf('{'), z = txt.lastIndexOf('}'); if (a < 0 || z < a) return null; const raw = txt.slice(a, z + 1); let o;
+  try { o = JSON.parse(raw); } catch { try { o = JSON.parse(raw.replace(/[“”„]/g, '"')); } catch { return null; } }
+  if (!o || !o.months || typeof o.months !== 'object') return null; const days = {}, c = o.cfg || {}, x = o.extra || {};
+  for (const [m, v] of Object.entries(o.months)) for (const [n, q] of Object.entries((v && v.days) || {})) {
+    const dt = `${m}-${n}`; if (!/^\d{4}-\d\d-\d\d$/.test(dt) || iso(D(dt)) !== dt || !q || typeof q !== 'object') continue;
+    const pray = {}; for (const [k] of PRAY) if (['ok', 'late', 'miss'].includes((q.p || {})[k])) pray[k] = q.p[k];
+    const e = q.r === true, fast = ['fast', 'qada', 'owed'].includes(q.j) ? q.j : e && hijriN(dt)[0] === 9 ? 'owed' : '';
+    if (Object.keys(pray).length || e || fast || q.kahf === true) days[dt] = { pray, exempt: e, fast, kahf: q.kahf === true };
+  }
+  return { days, pm: ['12,12', '15,15', '18,17'].includes(c.method) ? c.method : '', pa: ['1', '2'].includes(String(c.asr)) ? String(c.asr) : '', owed0: Math.min(9999, Math.max(0, Math.round(num(x.owedBefore)))),
+    sadaqa: (Array.isArray(x.sadaqa) ? x.sadaqa : []).filter((g) => g && num(g.a) > 0 && /^\d{4}-\d\d-\d\d$/.test(g.d) && iso(D(g.d)) === g.d && /^\d{1,20}$/.test(String(g.id))) };
+}
+// mine : en cas de différence, ce qui est déjà dans le planner gagne
+function importBackup(b, mine, sad) {
+  const old = {}, set = (id, d) => { if (JSON.stringify(S[id]) === JSON.stringify(d)) return false; old[id] = S[id] || null; return put(id, d, true); }; let days = 0, gifts = 0;
+  for (const [dt, n] of Object.entries(b.days)) {
+    const c = day(dt), had = Object.values(c.pray || {}).some(Boolean), o = { ...c, t: 'day' };
+    const pray = mine ? { ...n.pray, ...Object.fromEntries(Object.entries(c.pray || {}).filter((x) => x[1])) } : { ...c.pray, ...n.pray };
+    if (!mine) { o.exempt = n.exempt; if (n.fast) o.fast = n.fast; } else { if (c.exempt == null && !had && n.exempt) o.exempt = true; if (!c.fast && n.fast) o.fast = n.fast; }
+    if (Object.keys(pray).length) o.pray = pray; if (n.kahf) o.kahf = true; if (o.exempt === false && c.exempt == null) delete o.exempt;
+    if (set('day-' + dt, o)) days++;
+  }
+  const s0 = S.cfg || {}, c = { ...s0, t: 'cfg', ...(S.cfg ? {} : { pre: true }) }; for (const k of ['pm', 'pa', 'owed0']) if (b[k] && (!mine || !s0[k])) c[k] = b[k];
+  if (['pm', 'pa', 'owed0'].some((k) => c[k] !== s0[k])) set('cfg', c);
+  if (sad) for (const g of b.sadaqa) { const id = 'exp-sadaqa' + g.id; if (!S[id] && set(id, { t: 'exp', o: +g.id, amt: Math.round(num(g.a) * 100) / 100, title: 'Sadaqa' + (g.t ? ' · ' + String(g.t).slice(0, 60) : ''), date: g.d, cat: 'aut' })) gifts++; }
+  return { days, gifts, old };
+}
+
 /* ---------- interface ---------- */
 const TABS = () => [['today', T('Aujourd’hui', 'Today')], ['prayer', T('Prière', 'Prayer')], ['work', T('Travail', 'Work')], ['calendar', T('Calendrier', 'Calendar')], ['groceries', T('Courses', 'Groceries')], ['selfcare', T('Soins', 'Self-care')], ['fitness', T('Sport', 'Fitness')], ['notebook', T('Carnet', 'Notebook')], ['money', T('Budget', 'Money')], ['rules', T('Règles', 'Rules')]];
 let ui = { tab: 'today', dt: today(), day0: today(), ym: today().slice(0, 7), work: 'day', money: 'month', sc: 'routine', prio: 'med', cat: '', list: '', page: '', tool: 'type', ink: '#141011', draft: {} };
@@ -218,7 +248,7 @@ V.today = () => {
   const up = []; for (let i = 1; i <= 7; i++) events(add(today(), i)).forEach((e) => up.push([add(today(), i), e]));
   const rem = all('rem'), open = rem.filter((r) => !r.done), sch = on('sched', dt).sort(byTime), tr = on('track', dt), hb = on('habit', dt);
   const moods = T(['Lourd', 'Bas', 'Moyen', 'Bien', 'Top'], ['Heavy', 'Low', 'Okay', 'Good', 'Bright']);
-  return `${!S.cfg && ready ? `<section class="card" style="margin-bottom:16px"><h2>${T('Bienvenue dans ton planner', 'Welcome to your planner')}</h2><p class="mut" style="margin:6px 0 14px">${T('Pars d’un modèle de routine que tu modifies ensuite, ou d’une page vide.', 'Start from a sample routine you can edit, or from a blank page.')}</p><div class="row w">${btn('starter', T('Partir du modèle', 'Use the sample'), 'btn k')}${btn('blank', T('Commencer vide', 'Start blank'))}</div></section>` : ''}
+  return `${(!S.cfg || S.cfg.pre) && ready ? `<section class="card" style="margin-bottom:16px"><h2>${T('Bienvenue dans ton planner', 'Welcome to your planner')}</h2><p class="mut" style="margin:6px 0 14px">${T('Pars d’un modèle de routine que tu modifies ensuite, ou d’une page vide.', 'Start from a sample routine you can edit, or from a blank page.')}</p><div class="row w">${btn('starter', T('Partir du modèle', 'Use the sample'), 'btn k')}${btn('blank', T('Commencer vide', 'Start blank'))}</div></section>` : ''}
   <section class="card hero"><div><h1>${wdLong(dt)}</h1><button data-a="label" class="lnk mut">${fmt(dt, { day: 'numeric', month: 'long' })} · ${esc(dd.label || T('nommer la journée', 'name this day'))}</button></div>
   ${stones([s.sched, s.well, s.work, s.track].map(pct))}
   <div><div class="big">${pct(s.all)}%</div><span class="mut sm">${T(`${s.all[0]} sur ${s.all[1]} faits · ${s.all[1] - s.all[0]} à faire`, `${s.all[0]} of ${s.all[1]} done · ${s.all[1] - s.all[0]} not done`)}</span>
@@ -248,10 +278,11 @@ V.prayer = () => {
   <div class="row w" style="margin-top:16px">${btn('week', '‹', 'rd', { n: -7 }, T('Semaine précédente', 'Previous week'))}<span>${span(w)}</span>${btn('week', '›', 'rd', { n: 7 }, T('Semaine suivante', 'Next week'))}${btn('week', T('Aujourd’hui', 'Today'), 'btn', { n: 0 })}</div>
   <div class="week">${w.map((d) => `<button class="wd${d === dt ? ' on' : ''}" data-a="goto" data-d="${d}" aria-label="${esc(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}"${d === dt ? ' aria-current="date"' : ''}>${wdShort(d)}${ring(+d.slice(8), pct(prayed(d)), d === dt)}</button>`).join('')}</div>
   ${clashCard(dt)}<div class="pr5">${PRAY.map(([k, f, ar, a, b]) => `<section class="card${k === cur ? ' cur' : ''}"><div class="sky" style="--a:${a};--b:${b}"><span lang="ar" dir="rtl">${ar}</span><b>${ptm(t[k])}</b><span>${k === 'dhuhr' && dow(dt) === 4 ? 'Jumu’a' : f}</span></div>${dd.exempt ? `<p class="empty" style="text-align:center">${T('Dispensée', 'Exempt')}</p>` : PST().map(([v, l]) => btn('pray', l, `chip ${v}${p[k] === v ? ' on' : ''}`, { k, v }, `${f} : ${l}`).replace('<button', `<button aria-pressed="${p[k] === v}"`)).join('')}</section>`).join('')}</div>
-  <div class="g g2"><section class="card">${ch(T('Mon tapis', 'My rug') + ' · ' + monthName(ym), [`${live2.reduce((s, d) => s + prayed(d)[0], 0)}/${live2.length * 5}`])}<div class="rug" style="--n:${days.length}">${PRAY.map(([k]) => days.map((d) => `<i class="${day(d).exempt ? 'ex' : (day(d).pray || {})[k] || (d > today() ? 'fu' : '')}"></i>`).join('')).join('')}</div>
+  <div class="g g2"><section class="card">${ch(T('Mon tapis', 'My rug') + ' · ' + monthName(ym), [`${live2.reduce((s, d) => s + prayed(d)[0], 0)}/${live2.length * 5}`, `<span class="row" style="gap:6px">${btn('rugM', '‹', 'rd', { n: -1 }, T('Mois précédent', 'Previous month'))}${btn('rugM', '›', 'rd', { n: 1 }, T('Mois suivant', 'Next month'))}</span>`])}<div class="rug" style="--n:${days.length}">${PRAY.map(([k]) => days.map((d) => `<i class="${day(d).exempt ? 'ex' : (day(d).pray || {})[k] || (d > today() ? 'fu' : '')}"></i>`).join('')).join('')}</div>
   <div class="lg" style="margin-top:12px">${PST().map(([, l, x], i) => `<span>${dotC(x)}${l} <b>${k3[i]}</b></span>`).join('')}</div><p class="empty">${T('Une colonne par jour, de Fajr en haut à Isha en bas.', 'One column per day, Fajr at the top to Isha at the bottom.')}</p></section>
-  <div><section class="card"><h2>${T('Ce jour-là', 'This day')}</h2><div class="chips">${btn('exempt', T('Dispensée de prière', 'Exempt from prayer'), 'chip' + (dd.exempt ? ' on' : ''))}</div><div class="sub">${T('Jeûne', 'Fasting')}</div><div class="chips">${[['fast', T('Jeûné', 'Fasted')], ['qada', T('Rattrapage fait', 'Made up')], ['owed', T('À rattraper', 'To make up')]].map(([v, l]) => btn('fast', l, 'chip' + (dd.fast === v ? ' on' : ''), { v })).join('')}</div><p class="empty">${fastNote(dt)}${dow(dt) === 4 ? ' ' + T('Vendredi : sourate Al-Kahf.', 'Friday: Surah Al-Kahf.') : ''}</p></section>
-  <section class="card"><div class="ch"><h2>${T('Horaires', 'Times')}</h2>${btn('prayCfg', T('Régler', 'Adjust'))}</div><p class="empty">${T(`Calculés pour Paris. Lever du soleil à ${ptm(t.sunrise)}. Quelques minutes d’écart sont possibles avec ta mosquée.`, `Calculated for Paris. Sunrise at ${ptm(t.sunrise)}. They may differ from your mosque by a few minutes.`)}</p><a class="lnk" style="color:inherit" href="https://mazouzisouad.github.io/Prieres/" target="_blank" rel="noopener">${T('Ouvrir « Mes prières »', 'Open “Mes prières”')} →</a></section></div></div>`;
+  <div><section class="card"><h2>${T('Ce jour-là', 'This day')}</h2><div class="chips">${btn('exempt', T('Dispensée de prière', 'Exempt from prayer'), 'chip' + (dd.exempt ? ' on' : ''))}${dow(dt) === 4 ? btn('kahf', T('Al-Kahf lue', 'Al-Kahf read'), 'chip' + (dd.kahf ? ' on' : '')) : ''}</div><div class="sub">${T('Jeûne', 'Fasting')}</div><div class="chips">${[['fast', T('Jeûné', 'Fasted')], ['qada', T('Rattrapage fait', 'Made up')], ['owed', T('À rattraper', 'To make up')]].map(([v, l]) => btn('fast', l, 'chip' + (dd.fast === v ? ' on' : ''), { v })).join('')}</div><p class="empty">${fastNote(dt)}${dow(dt) === 4 ? ' ' + T('Vendredi : sourate Al-Kahf.', 'Friday: Surah Al-Kahf.') : ''}</p></section>
+  <section class="card"><div class="ch"><h2>${T('Horaires', 'Times')}</h2>${btn('prayCfg', T('Régler', 'Adjust'))}</div><p class="empty">${T(`Calculés pour Paris. Lever du soleil à ${ptm(t.sunrise)}. Quelques minutes d’écart sont possibles avec ta mosquée.`, `Calculated for Paris. Sunrise at ${ptm(t.sunrise)}. They may differ from your mosque by a few minutes.`)}</p><a class="lnk" style="color:inherit" href="https://mazouzisouad.github.io/Prieres/" target="_blank" rel="noopener">${T('Ouvrir « Mes prières »', 'Open “Mes prières”')} →</a></section>
+  <section class="card"><h2>${T('Mes anciennes coches', 'My earlier records')}</h2><p class="empty">${T('Récupère ici tout ce que tu as coché dans « Mes prières ».', 'Bring in everything you ticked in “Mes prières”.')}</p>${btn('prayImp', T('Importer ma sauvegarde', 'Import my backup'), 'btn k wide')}</section></div></div>`;
 };
 const taskLine = (x, more) => line({ ...x, time: undefined, ok: x.done, a: 'tickTask', past: x.date < today(), edit: 'eTask', note: x.nt ?? [tm(x.time), whenNote(x, x.date)].filter(Boolean).join(' · '), extra: clashTag(x, x.date), pre: `<i class="dot" style="--c:${prC(x.prio)};margin-right:7px"></i>`, right: more || '' });
 V.work = () => {
@@ -378,7 +409,7 @@ function render(force) {
   if (ui.tab === 'notebook') bindInk();
 }
 let toastT;
-function toast(msg, undo, label) { const e = $('#toast'); e.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${label || T('Annuler', 'Undo')}</button>` : ''}`; if (undo) $('button', e).onclick = () => { e.classList.remove('on'); undo(); }; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 5000); }
+function toast(msg, undo, label) { const e = $('#toast'); e.innerHTML = `<span>${esc(msg)}</span>${undo ? `<button>${label || T('Annuler', 'Undo')}</button>` : ''}`; if (undo) $('button', e).onclick = () => { e.classList.remove('on'); undo(); }; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), undo ? 10000 : 5000); }
 
 /* ---------- fenêtres ---------- */
 // champ : [clé, libellé, type, options]
@@ -392,11 +423,11 @@ function form(title, fields, v, ok, del, more) {
     if (ty === 'area') return `<label>${l}<textarea id="${id}">${x}</textarea></label>`;
     if (ty === 'amt' || ty === 'int') return `<label>${l}<input id="${id}" inputmode="${ty === 'amt' ? 'decimal' : 'numeric'}" value="${lang === 'fr' ? x.replace('.', ',') : x}"></label>`;
     return `<label>${l}<input id="${id}" type="${ty}" value="${x}"${o === 1 ? ' required' : ''}></label>`;
-  }).join('')}<button class="btn k wide">${T('Enregistrer', 'Save')}</button><div class="row">${del ? `<button type="button" class="btn red" id="f-del">${T('Supprimer', 'Delete')}</button>` : ''}${more ? `<button type="button" class="btn" id="f-more">${more[0]}</button>` : ''}<button type="button" class="btn sp" id="f-x">${T('Fermer', 'Close')}</button></div></form>`;
+  }).join('')}<button class="btn k wide">${T('Enregistrer', 'Save')}</button><div class="row">${del ? `<button type="button" class="btn red" id="b-del">${T('Supprimer', 'Delete')}</button>` : ''}${more ? `<button type="button" class="btn" id="b-more">${more[0]}</button>` : ''}<button type="button" class="btn sp" id="b-x">${T('Fermer', 'Close')}</button></div></form>`;
   dl.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => { const i = +b.dataset.day; days.has(i) ? days.delete(i) : days.add(i); b.classList.toggle('on'); b.setAttribute('aria-pressed', days.has(i)); }; });
   const read = () => { const r = {}; for (const [k, , ty] of fields) { const e = $('#f-' + k, dl); r[k] = ty === 'days' ? [...days].sort() : ty === 'check' ? e.checked : ty === 'amt' ? num(e.value) : ty === 'int' ? Math.max(0, Math.round(num(e.value))) : e.value.trim(); } return r; };
   $('form', dl).onsubmit = (e) => { e.preventDefault(); const r = read(); dl.close(); ok(r); };
-  $('#f-x', dl).onclick = () => dl.close(); if (del) $('#f-del', dl).onclick = () => { dl.close(); del(); }; if (more) $('#f-more', dl).onclick = () => { const r = read(); dl.close(); more[1](r); };
+  $('#b-x', dl).onclick = () => dl.close(); if (del) $('#b-del', dl).onclick = () => { dl.close(); del(); }; if (more) $('#b-more', dl).onclick = () => { const r = read(); dl.close(); more[1](r); };
   dl.showModal(); if (matchMedia('(pointer:coarse)').matches) document.activeElement.blur();
 }
 function listEdit(title, key) {
@@ -501,8 +532,18 @@ const A = {
   prayT(o) { const p = { ...day(ui.dt).pray }; p[o.k] = isP(p[o.k]) ? '' : 'ok'; setDay(ui.dt, { pray: p }); },
   exempt() { const d = day(ui.dt), e = !d.exempt, ram = hijriN(ui.dt)[0] === 9; setDay(ui.dt, { exempt: e, ...(ram && e && !d.fast ? { fast: 'owed' } : ram && !e && d.fast === 'owed' ? { fast: '' } : {}) }); },
   fast(o) { setDay(ui.dt, { fast: day(ui.dt).fast === o.v ? '' : o.v }); },
+  kahf() { setDay(ui.dt, { kahf: !day(ui.dt).kahf }); },
+  rugM(o) { ui.dt = inMonth(addMonth(ui.dt.slice(0, 7), +o.n), +ui.dt.slice(8)); render(); },
+  prayImp(o, v = { w: 'mine' }) {
+    form(T('Importer « Mes prières »', 'Import “Mes prières”'), [['x', T('Dans « Mes prières », ouvre la roue dentée, puis Sauvegarde, et appuie sur « Copier ma sauvegarde ». Colle le texte ici :', 'In “Mes prières”, open the gear, then Sauvegarde, and tap “Copier ma sauvegarde”. Paste the text here:'), 'area'], ['w', T('Si une prière est cochée des deux côtés', 'If a prayer is ticked in both'), 'select', [['mine', T('Garder ce qui est dans le planner', 'Keep what is in the planner')], ['app', T('Prendre « Mes prières »', 'Use “Mes prières”')]]], ['s', T('Ajouter aussi mes sadaqa aux dépenses du budget', 'Also add my sadaqa to budget expenses'), 'check']], v, (r) => {
+      const b = readBackup(r.x); if (!b) { A.prayImp({}, r); $('#dlg h2').insertAdjacentHTML('afterend', `<p role="alert" style="color:var(--no)">${T('Ce texte n’est pas une sauvegarde complète de « Mes prières ». Recopie-la en entier.', 'This is not a complete “Mes prières” backup. Copy the whole text again.')}</p>`); return; }
+      const k = importBackup(b, r.w === 'mine', r.s), ids = Object.keys(k.old), after = Object.fromEntries(ids.map((i) => [i, JSON.stringify(S[i])])); render();
+      if (!ids.length) return toast(T('Rien de nouveau : tout est déjà dans le planner.', 'Nothing new: it is all in the planner already.'));
+      toast(T(`${k.days} jour${k.days > 1 ? 's' : ''} importé${k.days > 1 ? 's' : ''}`, `${k.days} day${k.days === 1 ? '' : 's'} imported`) + (k.gifts ? T(` et ${k.gifts} sadaqa`, ` and ${k.gifts} sadaqa`) : ''), () => { for (const i of ids) if (JSON.stringify(S[i]) === after[i]) { if (k.old[i]) S[i] = k.old[i]; else delete S[i]; save(i); } render(); });
+    });
+  },
   prayCfg() { form(T('Horaires de prière', 'Prayer times'), [['pm', T('Méthode de calcul', 'Calculation method'), 'select', [['12,12', T('France, UOIF (12° / 12°)', 'France, UOIF (12° / 12°)')], ['15,15', 'France 15°'], ['18,17', T('Ligue islamique mondiale (18° / 17°)', 'Muslim World League (18° / 17°)')]]], ['pa', 'Asr', 'select', [['1', T('Standard', 'Standard')], ['2', T('Hanafite', 'Hanafi')]]], ['pmin', T('Minutes réservées à chaque prière', 'Minutes kept for each prayer'), 'int'], ['owed0', T('Jours de Ramadan déjà à rattraper', 'Ramadan days already owed'), 'int']], cfg(), (r) => setCfg({ ...r, pmin: Math.min(90, Math.max(5, r.pmin)) })); },
-  blank() { setCfg({}); }, starter,
+  blank() { setCfg({ pre: false }); }, starter,
 };
 const listId = () => (S[ui.list] ? ui.list : (all('list').pop() || {}).id);
 function starter() {
@@ -513,7 +554,7 @@ function starter() {
   mk('habit', T(['Debout à 6 h 30', 'Lumière du jour, 20 min', 'Bouger', 'Téléphone posé à 21 h', 'Au lit à 22 h'], ['Up at 6:30', 'Daylight, 20 min', 'Movement', 'Phone away by 9 pm', 'In bed by 10 pm']).map((title) => ({ title })));
   mk('step', [['am', T('Nettoyant doux', 'Gentle cleanser')], ['am', T('Sérum', 'Serum'), T('Antioxydant', 'Antioxidant')], ['am', T('Crème hydratante', 'Moisturizer')], ['am', T('Crème solaire', 'Sunscreen'), 'SPF 50'], ['pm', T('Démaquillant', 'Makeup remover')], ['pm', T('Nettoyant doux', 'Gentle cleanser')], ['pm', T('Contour des yeux', 'Eye cream')], ['pm', T('Crème de nuit', 'Night cream')], ['ha', T('Huile avant shampoing', 'Pre-wash oil'), T('1 à 2 h avant', '1–2 h before'), [2, 6]], ['ha', T('Shampoing', 'Shampoo'), '', [2, 6]], ['ha', T('Soin sans rinçage', 'Leave-in'), T('Longueurs humides', 'Damp lengths'), [2, 6]]].map(([sec, title, note = '', days = []]) => ({ sec, title, note, days })));
   mk('rule', T([['Une chose à la fois', 'Je finis avant de commencer autre chose.'], ['Jamais deux jours de suite', 'Je peux rater un jour, pas deux.'], ['Le soir, je prépare demain', 'Trois tâches, pas plus.']], [['One thing at a time', 'I finish before starting something else.'], ['Never miss twice', 'One day off is fine, two is not.'], ['Plan tomorrow tonight', 'Three tasks, no more.']]).map(([title, note]) => ({ title, note })));
-  setCfg({ sc: T({ 0: 'Exfoliation', 2: 'Shampoing', 4: 'Masque', 6: 'Shampoing' }, { 0: 'Exfoliate', 2: 'Wash day', 4: 'Mask', 6: 'Wash day' }) });
+  setCfg({ pre: false, sc: T({ 0: 'Exfoliation', 2: 'Shampoing', 4: 'Masque', 6: 'Shampoing' }, { 0: 'Exfoliate', 2: 'Wash day', 4: 'Mask', 6: 'Wash day' }) });
 }
 
 /* ---------- événements ---------- */
