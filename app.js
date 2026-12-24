@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-24 · carte RDV : tous les prochains RDV, e-mail court';
+const APP_VERSION = '2026-12-24 · carte RDV : message court aussi en partage et en copie';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3367,7 +3367,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, textMail =
         if (copieAuto) {
           const quand = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
           const canal = { sms: 'SMS', wa: 'WhatsApp', share: 'partage du PDF' }[k];
-          envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)} (${canal})`, text: `Copie de la carte envoyée par ${canal} à ${eleveNom(eleve)}${tel ? ` (${tel})` : ''} le ${quand}.\n\n————————————\n\n${text}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64: doc.output('datauristring').split(',')[1] } })
+          envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)} (${canal})`, text: `Copie de la carte envoyée par ${canal} à ${eleveNom(eleve)}${tel ? ` (${tel})` : ''} le ${quand}.\n\n————————————\n\n${textMail}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64: doc.output('datauristring').split(',')[1] } })
             .then((rc) => { if (rc.etat === 'erreur') toast(`Copie non envoyée à ${copie} : ${rc.erreur || 'erreur'}`, true); });
         }
         if (onEnvoi && k !== 'auto') onEnvoi(k, { copie: k === 'mail' || copieAuto ? copie : '' });
@@ -3391,7 +3391,7 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, textMail =
             b.disabled = false;
             if (m.ok && r.etat === 'ok') b.textContent = '✅ Envoyé — renvoyer ?';
             toast(m.txt, !m.ok);
-          } else if (k === 'share') await navigator.share({ files: [file], title: subject, text });
+          } else if (k === 'share') await navigator.share({ files: [file], title: subject, text: textMail }); // la carte est jointe : message court
           else if (k === 'mail') { downloadBlob(blob, filename); setTimeout(() => { window.location.href = mailto; }, 400); toast('PDF téléchargé : joignez-le à l\'e-mail'); }
           else if (k === 'sms') window.location.href = sms;
           else if (k === 'wa') window.open(wa, '_blank');
