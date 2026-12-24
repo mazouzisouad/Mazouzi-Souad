@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-24 · examen : le bloc garde sa durée et se resserre';
+const APP_VERSION = '2026-12-24 · élèves l un sous l autre, examen resserré quand la fenêtre change';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1190,7 +1190,12 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
 function blocCoteACote(s, top, height, cap, etroit) {
   const n = s.eleves.length;
   const libre = false; // plus de colonne « + » en pointillés : on planifie dans la bande libre à droite (comme Google Agenda)
-  const lanes = n + (libre ? 1 : 0);
+  // élèves qui ne se chevauchent pas (ex. 10h-12h puis 12h-14h) : l'un sous l'autre dans la même colonne
+  const voieEl = []; const finsVoies = [];
+  s.eleves.map((p, i) => ({ i, d: toMin(horaireP(s, p).debut), f: toMin(horaireP(s, p).fin) }))
+    .sort((a, b) => a.d - b.d || b.f - a.f || a.i - b.i)
+    .forEach((x) => { let v = finsVoies.findIndex((fin) => fin <= x.d); if (v < 0) { v = finsVoies.length; finsVoies.push(x.f); } else finsVoies[v] = x.f; voieEl[x.i] = v; });
+  const lanes = Math.max(1, finsVoies.length) + (libre ? 1 : 0);
   const MOTS = { blanc: '📝 Ex. blanc', prepa: '🎯 Prépa', evaluation: '🧭 Éval', offerte: '🎁 Offerte' };
   const cartes = s.eleves.map((p, i) => {
     const e = byId('eleves', p.eleveId);
@@ -1202,14 +1207,14 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
     if (isExam(s.type)) {
-      return `<div class="ag-carte exam ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
+      return `<div class="ag-carte exam ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
       <div class="c-h"><i>🎓</i>${s.debut}</div>
       <div class="c-n">${nomCase(e)}${res}</div>
       <div class="c-t">Examen ${baseDe(s.type) === 'plateau' ? 'plateau' : 'circu'}</div>
       ${s.lieu && !etroit ? `<div class="c-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     </div>`;
     }
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(i * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
+    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
@@ -1624,6 +1629,7 @@ new MutationObserver(() => {
 // Ouverture / fermeture d'un téléphone pliable, rotation : on redessine (hauteurs du planning, colonnes)
 let largeurPrec = window.innerWidth;
 window.addEventListener('resize', () => {
+  requestAnimationFrame(ajusterExamens); // fenêtre réduite / agrandie : l'examen se resserre à nouveau
   if (Math.abs(window.innerWidth - largeurPrec) < 80) return;
   largeurPrec = window.innerWidth;
   renderPlusTard();
