@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-23 · planning : bandeaux remplacés par des petits boutons';
+const APP_VERSION = '2026-12-24 · examen : le bloc garde sa durée et se resserre';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -665,6 +665,16 @@ function nomsComplets() {
     if (boite.scrollWidth > boite.clientWidth + 1 || boite.getBoundingClientRect().height > h + 1) el.textContent = court;
   }
 }
+// Examen : le bloc garde sa vraie durée ; si tout ne rentre pas, on resserre (lieu et RdvPermis cachés, puis étiquettes, puis plus petit)
+function ajusterExamens() {
+  for (const b of document.querySelectorAll('.ag-bloc.exam_plateau, .ag-bloc.exam_circulation')) {
+    b.classList.remove('ex-s1', 'ex-s2', 'ex-s3');
+    for (const c of ['ex-s1', 'ex-s2', 'ex-s3']) {
+      if (b.scrollHeight <= b.clientHeight + 1) break;
+      b.classList.add(c);
+    }
+  }
+}
 function ajusterHauteurPlanning() {
   nomsComplets();
   if (UI.view !== 'planning' || window.innerWidth < 900) return;
@@ -691,7 +701,7 @@ function render() {
   $$('#tabs button').forEach((b) => { b.hidden = estMoniteur() && !['planning', 'motos'].includes(b.dataset.view); });
   if (estMoniteur() && !['planning', 'motos'].includes(UI.view)) UI.view = 'planning';
   majMenu();
-  if (UI.view === 'planning') { v.innerHTML = viewPlanning(); requestAnimationFrame(ajusterHauteurPlanning); }
+  if (UI.view === 'planning') { v.innerHTML = viewPlanning(); requestAnimationFrame(() => { ajusterHauteurPlanning(); ajusterExamens(); }); }
   else if (UI.view === 'eleves') {
     // la fiche ouverte devient l'élève sélectionné à gauche du planning
     if (UI.eleveOuvert && !estMoniteur() && byId('eleves', UI.eleveOuvert) && UI.eleveSel !== UI.eleveOuvert) { UI.eleveSel = UI.eleveOuvert; TRACE.selection = null; memoEleveSel(); }
@@ -1165,7 +1175,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;${isExam(s.type) ? 'min-height' : 'height'}:${height}px" data-action="editSeance" data-id="${s.id}">
+  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${isExam(s.type) && d0 !== s.debut ? `<span class="ag-rdvh">RDV ${d0}</span> · 🎓 ${s.debut}` : s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? (d0 !== s.debut ? '' : '🎓 ') + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
     <div class="ag-els ${isExam(s.type) || nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>

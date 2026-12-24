@@ -1900,7 +1900,15 @@ td .tr-barre { width: 70px; }
 .agenda .ag-bloc.exam_plateau .ag-type .ag-nomtype, .agenda .ag-bloc.exam_circulation .ag-type .ag-nomtype { max-width: none; overflow: visible; }
 .ag-bloc.exam_plateau .ag-type, .ag-bloc.exam_circulation .ag-type { white-space: normal; flex-wrap: wrap; min-width: 0; }
 .ag-bloc.exam_plateau .ag-type > span:not(.resume-mode), .ag-bloc.exam_circulation .ag-type > span:not(.resume-mode) { flex-shrink: 1; white-space: normal; }
-.ag-bloc.exam_plateau .ag-els.en-lignes .ag-el, .ag-bloc.exam_circulation .ag-els.en-lignes .ag-el { white-space: normal; overflow: visible; flex-wrap: wrap; align-items: center; gap: 2px 4px; line-height: 16px; }
+.ag-bloc.exam_plateau .ag-els.en-lignes .ag-el, .ag-bloc.exam_circulation .ag-els.en-lignes .ag-el { white-space: nowrap; overflow: hidden; align-items: center; gap: 0 4px; line-height: 16px; }
+.ag-bloc.exam_plateau .ag-el .tag-manque, .ag-bloc.exam_circulation .ag-el .tag-manque { flex-shrink: 0; }
+/* resserrer quand ça ne rentre pas dans la durée de l'examen */
+.ag-bloc.ex-s1 .ag-lieu, .ag-bloc.ex-s1 .ag-rdv { display: none; }
+.ag-bloc.ex-s2 .ag-el .tag-manque { display: none; }
+.ag-bloc.ex-s2 .ag-bloc-top { margin-bottom: 0; }
+.ag-bloc.ex-s3 { font-size: 10.5px; padding-top: 2px; padding-bottom: 2px; }
+.ag-bloc.ex-s3 .ag-els.en-lignes .ag-el { line-height: 13px; }
+.ag-bloc.ex-s3 .ag-bloc-top .ag-type > i { display: none; }
 .ag-bloc.exam_plateau .ag-rdv, .ag-bloc.exam_circulation .ag-rdv { white-space: normal; }
 /* Leçon offerte */
 .tag-el.offerte { background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; }
