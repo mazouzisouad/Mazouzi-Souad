@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-24 · élèves l un sous l autre, examen resserré quand la fenêtre change';
+const APP_VERSION = '2026-12-24 · ajouter un élève plus longtemps que la leçon';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -891,10 +891,19 @@ function placerDirect(o) {
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà dans cette leçon.`, true);
     if (baseDe(l.type) !== typePose(e.id)) return toast(`Cette leçon est en ${TYPES[baseDe(l.type)].label.toLowerCase()} et vous avez choisi ${TYPES[typePose(e.id)].label.toLowerCase()} à gauche : changez le choix à gauche ou prenez un autre créneau.`, true);
     if (l.eleves.length >= capDe(l)) return toast(`Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`, true);
-    const tot = toMin(l.fin) - toMin(l.debut);
-    if (o.a != null) { const d0 = toMin(l.debut); const dec = Math.max(0, o.a - d0), dur = Math.min(tot - dec, o.b - Math.max(o.a, d0)); if (!(dec === 0 && dur >= tot)) { p.dec = dec; p.dur = dur; } }
+    let tot = toMin(l.fin) - toMin(l.debut);
+    let base = l, eleves = l.eleves;
+    // créneau tracé plus long que la leçon (ex. 16h-20h sur une leçon 16h-18h) : la leçon s'allonge,
+    // les autres élèves gardent leurs horaires
+    if (o.a != null && o.b != null && (o.b > toMin(l.fin) || o.a < toMin(l.debut))) {
+      const d0 = toMin(l.debut), nd = Math.min(d0, o.a), nf = Math.max(toMin(l.fin), o.b);
+      eleves = l.eleves.map((q) => { const hz = horaireP(l, q); return { ...q, dec: toMin(hz.debut) - nd, dur: toMin(hz.fin) - toMin(hz.debut) }; });
+      base = Object.assign({}, l, { debut: fromMin(nd), fin: fromMin(nf) });
+      tot = nf - nd;
+    }
+    if (o.a != null) { const d0 = toMin(base.debut); const dec = Math.max(0, o.a - d0), dur = Math.min(tot - dec, o.b - Math.max(o.a, d0)); if (!(dec === 0 && dur >= tot)) { p.dec = dec; p.dur = dur; } }
     else if (o.dec != null && tot > 60) { p.dec = Math.min(o.dec, tot - 60); p.dur = 60; }
-    essai = Object.assign({}, l, { eleves: l.eleves.concat([p]) });
+    essai = Object.assign({}, base, { eleves: eleves.concat([p]) });
     if (modePose(e.id) !== 'lecon') appliquerModeEleve(essai, p, modePose(e.id));
   } else {
     // type : celui de sa dernière leçon (sinon plateau), durée habituelle, arrêtée avant la leçon suivante du moniteur
@@ -913,8 +922,8 @@ function placerDirect(o) {
   const { errors } = seanceConflicts(essai);
   if (errors.length) return toast(errors[0], true);
   if (isExam(essai.type) && !verifierPaiementExamen(e.id, essai.type)) return; // pas assez payé : on confirme d'abord
-  const avant = l ? [{ id: l.id, eleves: l.eleves.map((q) => ({ ...q })) }] : [];
-  if (l) l.eleves = essai.eleves; else { nouvelle = essai; DB.seances.push(essai); }
+  const avant = l ? [{ id: l.id, debut: l.debut, fin: l.fin, eleves: l.eleves.map((q) => ({ ...q })) }] : [];
+  if (l) { l.eleves = essai.eleves; l.debut = essai.debut; l.fin = essai.fin; } else { nouvelle = essai; DB.seances.push(essai); }
   TRACE.selection = null;
   GLISSE.annuler = { eleve: true, avant, nouvelle: nouvelle && nouvelle.id };
   save(); render();
@@ -3795,7 +3804,7 @@ const ACTIONS = {
     if (a.eleve) {
       if (a.nouvelle) DB.seances = DB.seances.filter((x) => x.id !== a.nouvelle);
       if (a.supprimee && !byId('seances', a.supprimee.id)) DB.seances.push(a.supprimee);
-      for (const v of a.avant) { const x = byId('seances', v.id); if (x) x.eleves = v.eleves; }
+      for (const v of a.avant) { const x = byId('seances', v.id); if (x) { x.eleves = v.eleves; if (v.debut) { x.debut = v.debut; x.fin = v.fin; } } }
       GLISSE.annuler = null; save(); render();
       if (document.querySelector('.cr-filtres')) { UI_CR.poses.pop(); openTrouverCreneau(UI_CR.eid); } // « Trouve-moi un créneau » ouvert : on rafraîchit
       return toast('Déplacement annulé');
