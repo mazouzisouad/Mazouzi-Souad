@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-24 · ajouter un élève plus longtemps que la leçon';
+const APP_VERSION = '2026-12-24 · carte RDV : tous les prochains RDV, e-mail court';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3329,13 +3329,13 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody = '', onEnvoi = null, copie = '' }) {
+function openSendDialog({ title, doc, filename, eleve, subject, text, textMail = text, extraBody = '', onEnvoi = null, copie = '' }) {
   const blob = doc.output('blob');
   const file = new File([blob], filename, { type: 'application/pdf' });
   const canShareFile = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   const email = eleve?.email || '';
   const tel = eleve?.tel || '';
-  const mailto = `mailto:${encodeURIComponent(email)}?${copie ? `cc=${encodeURIComponent(copie)}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const mailto = `mailto:${encodeURIComponent(email)}?${copie ? `cc=${encodeURIComponent(copie)}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textMail)}`;
   const sms = `sms:${encodeURIComponent(tel)}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(text)}`;
   const wa = `https://wa.me/${phoneIntl(tel)}?text=${encodeURIComponent(text)}`;
 
@@ -3376,13 +3376,13 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, extraBody 
             b.disabled = true;
             $('#envoi-etat').textContent = '⏳ Envoi en cours…';
             const base64 = doc.output('datauristring').split(',')[1];
-            const r = await envoyerEmailAuto({ to: email, subject, text, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
+            const r = await envoyerEmailAuto({ to: email, subject, text: textMail, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
             const m = messageResultat(r, email);
             // copie pour l'auto-école (preuve de l'envoi), seulement si l'e-mail de l'élève est parti
             let copieOk = false;
             if (copie && r.etat !== 'erreur') {
               const quand = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-              const rc = await envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)}`, text: `Copie de l'e-mail envoyé à ${eleveNom(eleve)} (${email}) le ${quand}.\n\n————————————\n\n${text}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
+              const rc = await envoyerEmailAuto({ to: copie, subject: `📇 Copie — ${subject} — ${eleveNom(eleve)}`, text: `Copie de l'e-mail envoyé à ${eleveNom(eleve)} (${email}) le ${quand}.\n\n————————————\n\n${textMail}`, ecole: ecoleDe(agenceDe(eleve)), pj: { nom: filename, base64 } });
               copieOk = rc.etat !== 'erreur';
               if (copieOk) m.txt += ` · copie envoyée à ${copie}`;
             }
@@ -3436,7 +3436,7 @@ function openCartesRdv() {
   openModal({
     title: '📇 Cartes de rendez-vous à envoyer',
     wide: true,
-    body: lignes.length ? `<p class="small muted" style="margin-top:0">Élèves qui ont de <b>nouveaux</b> rendez-vous, pas encore envoyés. La carte ne contient que ces nouveaux RDV, comme sur AGX.</p>
+    body: lignes.length ? `<p class="small muted" style="margin-top:0">Élèves qui ont de <b>nouveaux</b> rendez-vous, pas encore envoyés. La carte reprend tous leurs prochains rendez-vous.</p>
       <div class="cartes-liste">${lignes.map(({ e, ss }) => `<div class="carte-ligne ${envoyees.has(e.id) ? 'faite' : ''}">
         <span class="dot" style="background:${esc(agenceDe(e)?.couleur || '#94a3b8')}"></span>
         <span class="carte-nom"><b>${esc(eleveNom(e))}</b><small>${envoyees.has(e.id) ? ss.length + ' RDV' : ss.length + ' nouveau' + (ss.length > 1 ? 'x' : '') + ' RDV'} · prochain ${esc(fmtDayHead(ss[0].date))} ${ss[0].debut}${e.tel ? '' : ' · <span class="txt-bad">pas de téléphone</span>'}</small></span>
@@ -3468,10 +3468,7 @@ function historiqueCartes(e) {
 function sendCarteRdv(eleveId, tous = false) {
   const e = byId('eleves', eleveId);
   const avenir = rdvAVenir(eleveId), nouveaux = rdvNouveaux(eleveId);
-  const seances = tous || !nouveaux.length ? avenir : nouveaux;
-  const choix = nouveaux.length && nouveaux.length < avenir.length
-    ? (tous ? `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="0">Seulement les ${nouveaux.length} nouveaux</button>`
-      : `<button class="btn small" data-action="carteRdvTous" data-id="${e.id}" data-tous="1">Mettre tous les prochains RDV (${avenir.length})</button>`) : '';
+  const seances = avenir; // toujours tous ses prochains rendez-vous
   openSendDialog({
     title: 'Envoyer la carte de RDV',
     doc: buildCarteRdvPdf(eleveId, seances),
@@ -3479,9 +3476,10 @@ function sendCarteRdv(eleveId, tous = false) {
     eleve: e,
     subject: `Vos rendez-vous moto - ${ecoleDe(agenceDe(e)).nom}`,
     text: texteCarteRdv(eleveId, seances),
+    textMail: `Bonjour ${e.prenom || ''},\n\nVoici votre carte de rendez-vous.\n\n${ecoleDe(agenceDe(e)).nom}${ecoleDe(agenceDe(e)).tel ? ' - ' + ecoleDe(agenceDe(e)).tel : ''}`,
     extraBody: (!e.email && !e.tel ? `<div class="alert bad carte-manque"><b>📵 Impossible d'envoyer : pas d'e-mail ni de téléphone</b> sur la fiche de ${esc(e.prenom || eleveNom(e))}.<br><button class="btn small primary" data-action="carteCompleter" data-id="${e.id}">✏️ Ajouter son téléphone / e-mail</button> <span class="small muted">ou « Télécharger » / « Imprimer » pour la donner en main propre.</span></div>` : '')
       + (seances.length
-      ? `<div class="alert info">${seances === nouveaux ? `📇 ${seances.length} nouveau${seances.length > 1 ? 'x' : ''} rendez-vous (pas encore envoyé${seances.length > 1 ? 's' : ''}).` : !nouveaux.length ? `Déjà tous envoyés — la carte reprend ses ${seances.length} prochains RDV (aucun RDV passé).` : `${seances.length} rendez-vous à venir sur la carte.`} ${choix}</div>`
+      ? `<div class="alert info">📇 Tous ses prochains rendez-vous sur la carte : ${seances.length}${nouveaux.length ? ` (dont ${nouveaux.length} nouveau${nouveaux.length > 1 ? 'x' : ''})` : ''}.</div>`
       : `<div class="alert warn"><b>📅 Aucun rendez-vous à venir</b> : la carte serait vide. Placez d'abord ses leçons sur le planning.<br><button class="btn small primary" data-action="planifierEleve" data-id="${e.id}">📅 Planifier ${esc(e.prenom || '')}</button></div>`) + historiqueCartes(e),
     copie: adresseCopie(ecoleDe(agenceDe(e))),
     onEnvoi: (canal, x) => { marquerRdvEnvoyes(eleveId, seances); noterEnvoiCarte(eleveId, canal, seances, x && x.copie); },
