@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · passerelle A2 → A pour un ancien élève';
+const APP_VERSION = '2026-12-25 · barre du planning sur une ligne';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2827,8 +2827,6 @@ function viewFiche(id) {
         <button class="btn primary" data-action="planifierEleve" data-id="${id}" title="Ouvrir le planning avec cet élève sélectionné">📅 Planifier</button>
         <button class="btn" data-action="carteRdv" data-id="${id}">📇 Carte de RDV</button>
         ${e.statut === 'obtenu' && !e.avisDemande ? `<button class="btn" data-action="feliOuvrir" data-id="${id}" title="Félicitations + demander un avis Google">⭐ Avis</button>` : ''}
-        ${e.passerelleVers && byId('eleves', e.passerelleVers) ? `<button class="btn" data-action="openFiche" data-id="${e.passerelleVers}">🔁 Voir sa passerelle</button>`
-          : e.statut === 'obtenu' && !/passerelle/i.test(e.formation || '') ? `<button class="btn" data-action="commencerPasserelle" data-id="${id}" title="Nouvelle formation passerelle A2 → A, avec ses infos">🔁 Commencer la passerelle A2 → A</button>` : ''}
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
     </div>
@@ -2837,8 +2835,7 @@ function viewFiche(id) {
       const c = compteEleve(id);
       const prochains = ['plateau', 'circulation'].map((b) => prochainExamen(id, b)).filter(Boolean).sort((x, y) => (x.date + x.debut).localeCompare(y.date + y.debut));
       const px = prochains[0];
-      const passerelle = /passerelle/i.test(e.formation || ''); // pas d'examen : formation de 7 h
-      const pret = passerelle ? '' : tuilePret(e).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const pret = tuilePret(e).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const etats = ['plateau', 'circulation'].filter((b) => ex['exam_' + b].txt && ex['exam_' + b].txt !== '—' && !prochainExamen(id, b))
         .map((b) => `<div>${b === 'plateau' ? 'Plateau' : 'Circulation'} : ${ex['exam_' + b].txt}</div>`).join('');
       return `<div class="fiche-tuiles">
@@ -2855,7 +2852,7 @@ function viewFiche(id) {
           const j = Math.round((parseISO(auj) - parseISO(der)) / 864e5);
           return j > 14 ? `<em title="Aucune leçon prévue">⚠️ dernière leçon il y a ${j} jours</em>` : '';
         })()}</div>
-      <div class="ft rouge"><i>🎓</i><b>${px ? `${fmtDate(px.date).slice(0, 5)} à ${px.debut}` : passerelle ? 'Passerelle : pas d\'examen' : 'Pas d\'examen prévu'}</b>
+      <div class="ft rouge"><i>🎓</i><b>${px ? `${fmtDate(px.date).slice(0, 5)} à ${px.debut}` : 'Pas d\'examen prévu'}</b>
         <span>${px ? TYPES[px.type].label.toLowerCase() : ''}</span>${etats ? `<div class="ft-l">${etats}</div>` : ''}
         ${prochains.map((x) => `<div class="ft-tags">${alerteHeures(id, x)} ${alertePaiementExamen(id, x.type)} ${prepBadge(preparation(id, x))}</div>`).join('')}
         ${pret ? `<div class="ft-l">${esc(pret)}</div>` : ''}</div>
@@ -4594,19 +4591,6 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
-  // Ancien élève (permis A2 obtenu) qui revient pour la passerelle : nouvelle fiche avec ses infos, compte à zéro
-  commencerPasserelle(d) {
-    const a = byId('eleves', d.id); if (!a) return;
-    if (!confirm(`Commencer la passerelle A2 → A pour ${eleveNom(a)} ?\n\nUne nouvelle fiche est créée avec ses infos (identité, téléphone, adresse, NEPH…). Son compte repart à zéro ; l'ancienne fiche (A2) reste dans les anciens élèves.`)) return;
-    const garder = ['nom', 'prenom', 'tel', 'email', 'adresse', 'cp', 'ville', 'naissance', 'lieuNaissance', 'neph', 'ephotoCode', 'code', 'agenceId', 'vehicule', 'dossier', 'postit'];
-    const n = { id: uid(), inscription: todayISO(), formation: 'Passerelle A2 → A', statut: 'en_cours', passerelleDe: a.id };
-    for (const k of garder) if (a[k] != null && a[k] !== '') n[k] = JSON.parse(JSON.stringify(a[k]));
-    const pr = DB.prestations.find((x) => /passerelle/i.test(x.libelle));
-    if (pr) { const xp = prixAvecPromo(pr, n.agenceId); n.forfait = { prestationId: pr.id, libelle: pr.libelle, prix: round2(xp.prix), heures: heuresDuForfait(pr), date: todayISO() }; }
-    DB.eleves.push(n); a.passerelleVers = n.id;
-    save(); go('eleves', { eleveOuvert: n.id, ongletFiche: 'lecons' });
-    toast(`🔁 Passerelle commencée pour ${eleveNom(n)}${pr ? ' · ' + pr.libelle : ''}`);
-  },
   voirANoter() { openANoter(); },
   anoterTous(d) {
     const s = byId('seances', d.id); if (!s) return;

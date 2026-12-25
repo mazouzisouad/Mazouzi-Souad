@@ -49,8 +49,7 @@ function groupesDoublons() {
   const parMot = new Map();
   liste.forEach((x, i) => { for (const m of new Set(x.mots)) if (m.length > 1) { if (!parMot.has(m)) parMot.set(m, []); parMot.get(m).push(i); } });
   const vus = new Set();
-  const meme = (a, b) => (a.e.passerelleDe === b.e.id || b.e.passerelleDe === a.e.id) ? false // A2 puis passerelle : pas un doublon
-    : a.cle === b.cle
+  const meme = (a, b) => a.cle === b.cle
     || (a.mots.length <= b.mots.length ? nomInclus(a.mots, b.mots) : nomInclus(b.mots, a.mots))
     || (a.tel.length === 9 && a.tel === b.tel);
   for (const idx of parMot.values()) {
