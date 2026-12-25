@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fenêtre d une leçon à sa couleur';
+const APP_VERSION = '2026-12-25 · récap : explications derrière ⓘ';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

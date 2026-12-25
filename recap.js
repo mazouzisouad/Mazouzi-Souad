@@ -193,15 +193,15 @@ function viewRecap() {
     <div class="rcp-hero h4"><div class="ic">🎯</div><div class="v">${pres ? Math.round((adm / pres) * 100) + ' %' : '—'}</div><div class="l">de réussite aux examens</div><div class="s">${pres ? `${adm} admis sur ${pres} · ${esc(periodeStats().nom)}` : 'aucun résultat sur la période'}</div></div>
   </div>
 
-  <div class="card rcp-carte"><h2>👨‍🏫 Moniteurs</h2>
+  <div class="card rcp-carte"><h2>👨‍🏫 Moniteurs <button type="button" class="rcp-i" data-action="rcpInfo" title="Comment c'est calculé">ⓘ</button></h2>
     ${moniteurs.length ? `<div class="rcp-mons">${moniteurs.map(carteMon).join('')}</div>` : '<p class="muted">Ajoutez vos moniteurs dans Paramètres.</p>'}
-    <p class="small muted">Le moniteur est payé <strong>à l'heure</strong> : durée des leçons × son taux, quel que soit le nombre d'élèves (un plateau de 2 h avec 5 élèves = 2 h). Une leçon compte dès qu'elle est passée et qu'au moins un élève n'était pas excusé. Les accompagnements d'examen comptent pour leur durée. Deux leçons du même moniteur au même moment ne comptent qu'une fois.</p>
+    <p class="small muted rcp-expl">Le moniteur est payé <strong>à l'heure</strong> : durée des leçons × son taux, quel que soit le nombre d'élèves (un plateau de 2 h avec 5 élèves = 2 h). Une leçon compte dès qu'elle est passée et qu'au moins un élève n'était pas excusé. Les accompagnements d'examen comptent pour leur durée. Deux leçons du même moniteur au même moment ne comptent qu'une fois.</p>
   </div>
 
-  <div class="card rcp-carte"><h2>🏢 Auto-écoles</h2>
+  <div class="card rcp-carte"><h2>🏢 Auto-écoles <button type="button" class="rcp-i" data-action="rcpInfo" title="Comment c'est calculé">ⓘ</button></h2>
     ${podium}
     <div class="rcp-ags">${ags.map(carteAg).join('')}</div>
-    <p class="small muted">Plateau / Circu : heures de leçon faites par les élèves de l'auto-école. Temps moniteur : les heures payées au moniteur, partagées selon le nombre d'élèves de chaque auto-école dans chaque leçon (ex. 2 h avec 3 élèves de Tremblay et 2 de Smile → Tremblay 1h12, Smile 0h48). Coût moniteur = ce temps × le taux horaire.</p>
+    <p class="small muted rcp-expl">Plateau / Circu : heures de leçon faites par les élèves de l'auto-école. Temps moniteur : les heures payées au moniteur, partagées selon le nombre d'élèves de chaque auto-école dans chaque leçon (ex. 2 h avec 3 élèves de Tremblay et 2 de Smile → Tremblay 1h12, Smile 0h48). Coût moniteur = ce temps × le taux horaire.</p>
   </div>
   ${blocReussite()}`;
 }
@@ -256,7 +256,7 @@ function blocReussite() {
   const mons = DB.moniteurs.filter((m) => parMon.has(m.id));
   return `
   <div class="card rcp-carte">
-    <div class="row between"><h2 style="margin:0">🎯 Réussite aux examens <span class="small muted" style="font-weight:600">· ${esc(per.nom)}</span></h2>
+    <div class="row between"><h2 style="margin:0">🎯 Réussite aux examens <span class="small muted" style="font-weight:600">· ${esc(per.nom)}</span> <button type="button" class="rcp-i" data-action="rcpInfo" title="Comment c'est calculé">ⓘ</button></h2>
       <div class="seg">${[['mois', 'Ce mois'], ['annee', 'Année'], ['12mois', '12 derniers mois']].map(([k, l]) => `<button class="${UI_RECAP.periodeStats === k ? 'on' : ''}" data-action="recapPeriode" data-p="${k}">${l}</button>`).join('')}</div></div>
     <div class="rcp-reu">
       <div class="rcp-jauges">${jaugeReussite('🅿️ Plateau', total.plateau)}${jaugeReussite('🛣️ Circulation', total.circulation)}</div>
@@ -266,7 +266,7 @@ function blocReussite() {
         ${mons.length ? `<div class="rang tete" style="margin-top:6px"><span>Par moniteur accompagnateur</span><span></span><span></span><span></span></div>${mons.map((m) => ligne(esc(moniteurNom(m)), m.couleur || '#64748b', parMon.get(m.id))).join('')}` : ''}
       </div>
     </div>
-    <p class="small muted">Examens notés « Admis » ou « Ajourné » ; les absents et « non examinables » sont comptés à part. Le moniteur est celui qui a accompagné l'élève à l'examen.</p>
+    <p class="small muted rcp-expl">Examens notés « Admis » ou « Ajourné » ; les absents et « non examinables » sont comptés à part. Le moniteur est celui qui a accompagné l'élève à l'examen.</p>
   </div>`;
 }
 
@@ -350,6 +350,7 @@ function openExportComptable() {
 }
 
 const RECAP_ACTIONS = {
+  rcpInfo(d, el) { const c = el.closest('.card'); if (c) c.classList.toggle('voir-info'); },
   recapMois(d) { const x = parseISO(UI_RECAP.mois + '-01'); x.setMonth(x.getMonth() + Number(d.d)); UI_RECAP.mois = toISODate(x).slice(0, 7); render(); },
   recapMoisChoisi(d, el) { if (el.value) { UI_RECAP.mois = el.value; render(); } },
   recapVoirJour(d) { UI.date = d.date; UI.mode = 'jour'; go('planning'); },
