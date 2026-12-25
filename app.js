@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · leçon : Tous présents, présence en 3 boutons';
+const APP_VERSION = '2026-12-25 · grisé seulement aujourd hui';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1214,7 +1214,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  ${(() => { const fini = !s.annule && finiePlanning(s.date, s.fin); blocSeance.etat = !fini ? '' : n && s.eleves.some((q) => q.statut === 'prevu') ? 'a-noter' : 'passee'; return ''; })()}
+  ${(() => { const fini = !s.annule && finiePlanning(s.date, s.fin); blocSeance.etat = !fini ? '' : n && s.eleves.some((q) => q.statut === 'prevu') ? 'a-noter' : s.date === todayISO() ? 'passee' : ''; return ''; })()}
   <div class="ag-bloc ${blocSeance.etat} ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${isExam(s.type) && d0 !== s.debut ? `<span class="ag-rdvh">RDV ${d0}</span> · 🎓 ${s.debut}` : s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? (d0 !== s.debut ? '' : '🎓 ') + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
@@ -1247,7 +1247,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const res = ['valide', 'admis'].includes(p.statut) ? ' ✅' : ['nonvalide', 'ajourne'].includes(p.statut) ? ' ❌' : p.statut === 'nonexam' ? ' ⛔' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
-    const etat = finiePlanning(s.date, hz.fin) ? (p.statut === 'prevu' ? 'a-noter' : 'passee') : '';
+    const etat = finiePlanning(s.date, hz.fin) ? (p.statut === 'prevu' ? 'a-noter' : s.date === todayISO() ? 'passee' : '') : ''; // grisé : seulement aujourd'hui
     if (isExam(s.type)) {
       return `<div class="ag-carte exam ${etat} ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
       <div class="c-h"><i>🎓</i>${s.debut}</div>
