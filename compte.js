@@ -259,7 +259,7 @@ function blocCompte(eid) {
 // Paiements de l'élève : de petites cartes, le plus récent en haut
 function paiementsCartes(list) {
   return `<div class="cl-paiements">${list.map((p) => `<button class="cl-pay" data-action="editPaiement" data-id="${p.id}">
-    <span class="cl-pay-d">${fmtDate(p.date)}</span><span class="cl-pay-m">${esc(p.mode || '')}</span>
+    <span class="cl-pay-d">${fmtDate(p.date)}</span><span class="cl-pay-m">${p.mode ? modeAvecIcone(p.mode) : ''}</span>
     <span class="cl-pay-pour">${esc(p.pour || p.reference || '')}</span><b>${eur(p.montant)}</b></button>`).join('')}</div>`;
 }
 

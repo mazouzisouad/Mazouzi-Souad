@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fiche : dernière leçon il y a X jours';
+const APP_VERSION = '2026-12-25 · icônes des modes de paiement';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -62,6 +62,8 @@ const statutLabelEleve = (s, p) => statutsEleve(s, p)[p.statut] || p.statut;
 const STATUTS_ELEVE = { en_cours: 'En formation', inactif: 'Inactif', obtenu: 'Permis obtenu', abandon: 'Abandon' };
 const FORMATIONS = ['A2', 'A', 'Passerelle A2 → A', 'Formation 125 cm³', 'Autre'];
 const MODES_PAIEMENT = ['CB', 'Espèces', 'Chèque', 'Virement', 'CPF', 'Autre'];
+const ICONE_MODE = { CB: '💳', 'Espèces': '💶', 'Chèque': '✍️', Virement: '🏦', CPF: '🎓' };
+const modeAvecIcone = (m) => `${ICONE_MODE[m] || '…'} ${esc(m || '')}`;
 const COULEURS_AGENCE = ['#f97316', '#16a34a', '#db2777', '#0891b2', '#ca8a04', '#7c3aed'];
 const DUREES = [60, 90, 120, 150, 180, 240];
 
@@ -2976,7 +2978,7 @@ function paiementsTable(list, withEleve = true) {
       <tr class="clickable" data-action="editPaiement" data-id="${p.id}">
         <td>${fmtDate(p.date)}</td>
         ${withEleve ? `<td>${esc(eleveNom(byId('eleves', p.eleveId)))}</td>` : ''}
-        <td>${esc(p.mode)}${p.reference ? ` <span class="muted small">${esc(p.reference)}</span>` : ''}${p.pour ? `<div class="small muted">pour : ${esc(p.pour)}</div>` : ''}</td>
+        <td>${modeAvecIcone(p.mode)}${p.reference ? ` <span class="muted small">${esc(p.reference)}</span>` : ''}${p.pour ? `<div class="small muted">pour : ${esc(p.pour)}</div>` : ''}</td>
         <td class="num"><strong>${eur(p.montant)}</strong></td>
       </tr>`).join('')}</tbody></table></div>`;
 }
@@ -3270,7 +3272,7 @@ function openPaiement(p, avecPostes) {
       <label class="field"><span>Montant (€) *</span><input type="number" name="montant" step="0.01" min="0.01" value="${p.montant ?? ''}" required id="pay-montant" class="pay-montant-gros"></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${p.date || todayISO()}" required></label>
       <div class="field full"><span>Mode</span><input type="hidden" name="mode" id="pay-mode" value="${esc(p.mode || MODES_PAIEMENT[0])}">
-        <div class="pay-modes">${MODES_PAIEMENT.map((m) => `<button type="button" class="${(p.mode || MODES_PAIEMENT[0]) === m ? 'on' : ''}" data-m="${esc(m)}"><i>${{ CB: '💳', 'Espèces': '💶', 'Chèque': '✍️', Virement: '🏦', CPF: '🎓' }[m] || '…'}</i>${esc(m)}</button>`).join('')}</div></div>
+        <div class="pay-modes">${MODES_PAIEMENT.map((m) => `<button type="button" class="${(p.mode || MODES_PAIEMENT[0]) === m ? 'on' : ''}" data-m="${esc(m)}"><i>${ICONE_MODE[m] || '…'}</i>${esc(m)}</button>`).join('')}</div></div>
       <label class="field" id="pay-facture-l"><span>Pour la facture</span>
         <select name="factureId" id="pay-facture">${optsFactures(p.eleveId, p.factureId)}</select></label>
       <label class="field full" id="pay-ref-l"><span>Référence (n° de chèque, virement…)</span><input name="reference" value="${esc(p.reference || '')}"></label>
