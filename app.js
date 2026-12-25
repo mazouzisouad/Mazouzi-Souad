@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fiche › Infos en 3 cartes';
+const APP_VERSION = '2026-12-25 · onglets de la fiche en grands boutons';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2867,13 +2867,13 @@ function viewFiche(id) {
         <b>${c.montantNonPaye > 0.005 ? eur(c.montantNonPaye) : c.reste > 0.005 ? eur(c.reste) : 'À jour ✅'}</b>
         <span>${c.montantNonPaye > 0.005 ? 'à encaisser' : c.reste > 0.005 ? 'reste à payer' : 'rien à encaisser'} · ${c.forfait ? esc(c.forfait.libelle) : 'sans forfait'}</span></div>
     </div>`; })()}
-    <div class="seg" style="margin:14px 0 12px">
-      <button class="${o === 'lecons' ? 'on' : ''}" data-action="ongletFiche" data-o="lecons">Leçons</button>
+    <div class="fiche-onglets">
+      <button class="${o === 'lecons' ? 'on' : ''}" data-action="ongletFiche" data-o="lecons">🏍️ Leçons</button>
       <button class="${o === 'suivi' ? 'on' : ''}" data-action="ongletFiche" data-o="suivi">📋 Suivi ${(DB.suivi || []).some((x) => x.eleveId === id) ? `<span class="muted small">(${DB.suivi.filter((x) => x.eleveId === id).length})</span>` : ''}</button>
-      <button class="${o === 'compte' ? 'on' : ''}" data-action="ongletFiche" data-o="compte">Compte</button>
-      <button class="${o === 'contrats' ? 'on' : ''}" data-action="ongletFiche" data-o="contrats">Contrats ${DB.contrats.some((c) => c.eleveId === id && c.statut !== 'signe') ? '<span class="count">!</span>' : ''}</button>
+      <button class="${o === 'compte' ? 'on' : ''}" data-action="ongletFiche" data-o="compte">💶 Compte</button>
+      <button class="${o === 'contrats' ? 'on' : ''}" data-action="ongletFiche" data-o="contrats">📝 Contrats ${DB.contrats.some((c) => c.eleveId === id && c.statut !== 'signe') ? '<span class="count">!</span>' : ''}</button>
       <button class="${o === 'dossier' ? 'on' : ''}" data-action="ongletFiche" data-o="dossier">📁 Dossier ${etatDossier(e).complet ? '✅' : ''}</button>
-      <button class="${o === 'infos' ? 'on' : ''}" data-action="ongletFiche" data-o="infos">Infos</button>
+      <button class="${o === 'infos' ? 'on' : ''}" data-action="ongletFiche" data-o="infos">👤 Infos</button>
     </div>
     ${contenu}
   </div>`;

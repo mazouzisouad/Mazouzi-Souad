@@ -2061,3 +2061,9 @@ tr.l-exam td { background: #fdf2f8; }
 .ic-notes { margin-top: 12px; }
 .ic-texte { padding: 10px 14px; font-size: 14px; }
 @media (max-width: 900px) { .ic-grille { grid-template-columns: 1fr; } }
+/* Fiche élève : onglets en grands boutons */
+.fiche-onglets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+.fiche-onglets button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.fiche-onglets button:hover { border-color: #94a3b8; }
+.fiche-onglets button.on { background: #0f172a; border-color: #0f172a; color: #fff; }
+.fiche-onglets button.on .muted { color: #cbd5e1; }
