@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fiche : bouton WhatsApp';
+const APP_VERSION = '2026-12-25 · paiements : caisse du jour';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3027,6 +3027,12 @@ function viewPaiements() {
     <button class="btn primary" data-action="newPaiement">💶 Encaisser</button>
     <button class="btn pastille-pl plus" data-action="menuPaiements" data-debut="${esc(debut)}" title="Facture, reprise des paiements, export comptable">⋯</button>
   </div>
+  ${(() => { // caisse du jour : ce qui a été encaissé aujourd'hui, par mode
+    const auj = paiements.filter((p) => p.date === todayISO());
+    const par = {}; for (const p of auj) par[p.mode || 'Autre'] = (par[p.mode || 'Autre'] || 0) + Number(p.montant || 0);
+    const modes = ['CB', 'Espèces', 'Chèque', ...Object.keys(par).filter((k) => !['CB', 'Espèces', 'Chèque'].includes(k))];
+    return `<div class="caisse-jour"><b>💶 Aujourd'hui</b>${modes.map((k) => `<span>${esc(k)} <b>${eur(par[k] || 0)}</b></span>`).join('')}<span class="cj-tot">Total <b>${eur(auj.reduce((s, p) => s + Number(p.montant || 0), 0))}</b></span></div>`;
+  })()}
   <div class="pay-tuiles">
     <div class="pt-t vert"><i>💰</i><b>${eur(encMois)}</b><span>encaissé ce mois</span></div>
     <div class="pt-t orange"><i>⚠️</i><b>${eur(impayes)}</b><span>reste à encaisser</span></div>
