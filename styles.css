@@ -1997,6 +1997,6 @@ td .tr-barre { width: 70px; }
 .tag-jx { display: inline-block; align-self: flex-start; background: #dc2626; color: #fff; font-weight: 800; font-size: 10.5px; line-height: 15px; border-radius: 6px; padding: 0 5px; margin: 2px 0 0 3px; white-space: nowrap; }
 .ag-carte .tag-jx { margin-left: 0; }
 /* Fiche › Leçons : lignes en couleur */
-tr.l-absent td { background: #fee2e2; }
+tr.l-absent td { background: #fecaca; }
 tr.l-excuse td { background: #fef9c3; }
-tr.l-exam td { background: #ffe4e6; }
+tr.l-exam td { background: #fdf2f8; }
