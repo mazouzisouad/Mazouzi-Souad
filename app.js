@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · page Moniteurs : heures comme le Récap';
+const APP_VERSION = '2026-12-25 · paramètres en tuiles';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -619,6 +619,7 @@ $('#tabs').addEventListener('click', (e) => {
   if (b.dataset.view === 'paiements' && UI.view === 'planning' && !estMoniteur() && UI.eleveSel && byId('eleves', UI.eleveSel)) {
     return go('eleves', { eleveOuvert: UI.eleveSel, ongletFiche: 'compte', retourPlanning: true });
   }
+  if (b.dataset.view === 'parametres') UI.paramSection = null; // l'onglet ramène toujours aux tuiles
   go(b.dataset.view, b.dataset.view === 'eleves' ? { eleveOuvert: null } : {});
 });
 
@@ -713,7 +714,7 @@ function render() {
   else if (UI.view === 'motos') v.innerHTML = viewMotos();
   else if (UI.view === 'moniteurs') v.innerHTML = viewMoniteurs();
   else if (UI.view === 'recap') v.innerHTML = viewRecap();
-  else if (UI.view === 'parametres') v.innerHTML = viewParametres();
+  else if (UI.view === 'parametres') { v.innerHTML = viewParametres(); paramEnTuiles(v); }
 }
 
 document.addEventListener('click', (e) => {
@@ -3598,6 +3599,39 @@ function sendCarteRdv(eleveId, tous = false) {
 /* ---------------------------------------------------------------------
    PARAMÈTRES
    --------------------------------------------------------------------- */
+// Paramètres : d'abord des tuiles ; un appui n'affiche que cette partie
+const TUILES_PARAM = [ // les plus précis d'abord (« Rappels (leçons et examens) », « Prestations (pour les factures) »)
+  [/rappels/i, '🔔', 'Rappels', '#f59e0b'], [/prestations/i, '🏷️', 'Prestations', '#6366f1'], [/pay\u00e9 avant/i, '🎓', 'Payé avant examen', '#dc2626'],
+  [/factur/i, '🧾', 'Facturation', '#64748b'], [/auto-?\u00e9coles|agences/i, '🏢', 'Auto-écoles', '#f97316'], [/moniteurs/i, '🧑‍🏫', 'Moniteurs', '#0ea5e9'],
+  [/le\u00e7ons|tarifs/i, '💶', 'Leçons & tarifs', '#10b981'], [/f\u00e9ri\u00e9s|fermetures/i, '🎌', 'Jours fériés', '#ef4444'], [/couleurs/i, '🎨', 'Couleurs', '#8b5cf6'],
+  [/rappels/i, '🔔', 'Rappels', '#f59e0b'], [/contrats/i, '📝', 'Contrats', '#0f766e'], [/prestations/i, '🏷️', 'Prestations', '#6366f1'],
+  [/promotions/i, '🎁', 'Promotions', '#ec4899'], [/examen/i, '🎓', 'Payé avant examen', '#dc2626'], [/e-?mails/i, '📧', 'E-mails', '#2563eb'],
+  [/en ligne|partag/i, '🌐', 'Planning en ligne', '#0891b2'], [/sauvegarde/i, '💾', 'Sauvegarde', '#475569'],
+];
+function paramEnTuiles(v) {
+  const cartes = [...v.querySelectorAll('.grid > .card')].filter((c) => c.querySelector(':scope > h2'));
+  if (!cartes.length) return;
+  const infos = cartes.map((c, i) => {
+    const titre = c.querySelector(':scope > h2').textContent.trim();
+    const t = TUILES_PARAM.find(([re]) => re.test(titre));
+    return { c, cle: titre, ico: t ? t[1] : '⚙️', lib: t ? t[2] : titre.replace(/^[^\p{L}]+/u, ''), coul: t ? t[3] : '#64748b', i };
+  });
+  const grille = cartes[0].parentElement;
+  const choisi = infos.find((x) => x.cle === UI.paramSection);
+  if (!choisi) {
+    UI.paramSection = null;
+    grille.hidden = true;
+    const t = document.createElement('div'); t.className = 'param-tuiles';
+    t.innerHTML = infos.map((x) => `<button type="button" class="param-tuile" data-action="paramOuvrir" data-cle="${esc(x.cle)}"><span style="background:${x.coul}1f">${x.ico}</span><b>${esc(x.lib)}</b></button>`).join('');
+    grille.before(t);
+    return;
+  }
+  for (const x of infos) x.c.hidden = x !== choisi;
+  grille.classList.add('param-seule');
+  const r = document.createElement('div'); r.className = 'param-retour';
+  r.innerHTML = `<button type="button" class="btn" data-action="paramRetour">◀ Paramètres</button><span class="param-titre">${choisi.ico} ${esc(choisi.lib)}</span>`;
+  grille.before(r);
+}
 function viewParametres() {
   const s = DB.settings;
   const ent = DB.entreprise;
@@ -4591,6 +4625,8 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
+  paramOuvrir(d) { UI.paramSection = d.cle; render(); window.scrollTo(0, 0); },
+  paramRetour() { UI.paramSection = null; render(); window.scrollTo(0, 0); },
   voirANoter() { openANoter(); },
   anoterTous(d) {
     const s = byId('seances', d.id); if (!s) return;

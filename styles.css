@@ -2018,3 +2018,16 @@ tr.l-exam td { background: #fdf2f8; }
 @media (min-width: 1000px) { .pl-toolbar h1 { flex-shrink: 0; overflow: visible; } }
 /* écran moyen (iPad) en semaine : « 🔔 5 » au lieu de « 🔔 5 à prévenir » pour tout garder sur une ligne */
 @media (max-width: 1300px) { .pl-toolbar:has(.sel-mon-sem) .pl-lib { display: none; } }
+
+/* Paramètres en tuiles */
+.param-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.param-tuile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: 0 3px 0 rgba(15,23,42,.05); cursor: pointer; font: inherit; color: var(--ink); }
+.param-tuile:hover { border-color: #94a3b8; }
+.param-tuile span { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; }
+.param-tuile b { font-size: 14px; text-align: center; }
+.param-retour { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.param-titre { font-weight: 700; font-size: 17px; }
+.grid.param-seule { grid-template-columns: 1fr; max-width: 900px; }
+.grid.param-seule > .card[hidden] { display: none; }
+@media (max-width: 640px) { .param-tuiles { grid-template-columns: repeat(2, 1fr); } }
+.grid.param-seule > .card > h2 { display: none; }
