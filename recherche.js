@@ -34,8 +34,10 @@ function ligneResultat(r, i) {
   if (r.k === 'eleve') {
     const e = r.e; const a = agenceDe(e);
     const proch = rdvAVenir(e.id)[0];
-    return `<button class="rg-l ${on}" data-rg="${i}"><span class="rg-ico">👤</span><span class="rg-t"><b>${esc(e.prenom)} ${esc((e.nom || '').toUpperCase())}</b>
-      <small>${a ? esc(a.nom) : ''}${e.tel ? ' · ' + esc(e.tel) : ''}${e.statut === 'obtenu' ? ' · 🏆 permis' : e.statut !== 'en_cours' ? ' · ' + esc(STATUTS_ELEVE[e.statut] || '') : ''}${proch ? ` · prochain RDV ${fmtDate(proch.date)}` : ''}</small></span>${r.pourquoi ? `<span class="rg-p">${r.pourquoi}</span>` : ''}</button>`;
+    // raccourcis : planifier, appeler, WhatsApp
+    const act = `<span class="rg-act"><button type="button" data-rgplan="${e.id}" title="Planifier ${esc(e.prenom || '')}">📅</button>${e.tel ? `<a href="tel:${esc(e.tel)}" data-rgact title="Appeler">📞</a><a href="https://wa.me/${phoneIntl(e.tel)}" target="_blank" rel="noopener" data-rgact title="WhatsApp">🟢</a>` : ''}</span>`;
+    return `<div class="rg-ligne ${on}"><button class="rg-l ${on}" data-rg="${i}"><span class="rg-ico">👤</span><span class="rg-t"><b>${esc(e.prenom)} ${esc((e.nom || '').toUpperCase())}</b>
+      <small>${a ? esc(a.nom) : ''}${e.tel ? ' · ' + esc(e.tel) : ''}${e.statut === 'obtenu' ? ' · 🏆 permis' : e.statut !== 'en_cours' ? ' · ' + esc(STATUTS_ELEVE[e.statut] || '') : ''}${proch ? ` · prochain RDV ${fmtDate(proch.date)}` : ''}</small></span>${r.pourquoi ? `<span class="rg-p">${r.pourquoi}</span>` : ''}</button>${act}</div>`;
   }
   if (r.k === 'moniteur') return `<button class="rg-l ${on}" data-rg="${i}"><span class="rg-ico">🧑‍🏫</span><span class="rg-t"><b>${esc(moniteurNom(r.m))}</b><small>moniteur</small></span></button>`;
   return `<button class="rg-l ${on}" data-rg="${i}"><span class="rg-ico">🏍️</span><span class="rg-t"><b>${esc(nomMoto(r.m))}</b><small>${esc(fmtPlaque(r.m.plaque))}</small></span></button>`;
@@ -90,7 +92,12 @@ function initRecherche() {
     } else if (e.key === 'Enter') { e.preventDefault(); ouvrirResultat(RG.res[RG.sel]); } else if (e.key === 'Escape') fermerRecherche(true);
   });
   $('#rg-res', w).addEventListener('mousedown', (e) => e.preventDefault()); // garder le focus
-  $('#rg-res', w).addEventListener('click', (e) => { const b = e.target.closest('[data-rg]'); if (b) ouvrirResultat(RG.res[+b.dataset.rg]); });
+  $('#rg-res', w).addEventListener('click', (e) => {
+    const pl = e.target.closest('[data-rgplan]');
+    if (pl) { fermerRecherche(true); if (typeof closeModal === 'function' && $('#modal-root').innerHTML) closeModal(); ACTIONS.planifierEleve({ id: pl.dataset.rgplan }); return; }
+    if (e.target.closest('[data-rgact]')) { setTimeout(() => fermerRecherche(true), 50); return; } // appel / WhatsApp : le lien s'ouvre
+    const b = e.target.closest('[data-rg]'); if (b) ouvrirResultat(RG.res[+b.dataset.rg]);
+  });
   $('.rg-loupe', w).addEventListener('click', () => { document.body.classList.add('rg-ouverte'); inp.focus(); });
   inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) fermerRecherche(false); }, 150));
   document.addEventListener('keydown', (e) => {

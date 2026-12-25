@@ -1982,3 +1982,13 @@ td .tr-barre { width: 70px; }
 .anoter-d { display: flex; flex-direction: column; min-width: 92px; text-transform: capitalize; }
 .anoter-d small { color: var(--muted); }
 .anoter-q { flex: 1; min-width: 0; }
+
+/* Recherche : raccourcis 📅 📞 🟢 */
+.rg-ligne { display: flex; align-items: center; gap: 6px; border-radius: 8px; }
+.rg-ligne.on, .rg-ligne:hover { background: #fff7ed; }
+.rg-ligne .rg-l { flex: 1; min-width: 0; background: none !important; }
+.rg-ligne .rg-t small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-ligne .rg-t { min-width: 0; }
+.rg-act { display: flex; gap: 5px; padding-right: 6px; flex-shrink: 0; }
+.rg-act > * { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; font-size: 17px; text-decoration: none; cursor: pointer; padding: 0; }
+.rg-act > *:hover { border-color: #94a3b8; }

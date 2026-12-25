@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · présences à noter en un seul endroit';
+const APP_VERSION = '2026-12-25 · recherche : planifier, appeler, WhatsApp';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
