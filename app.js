@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · paramètres en tuiles';
+const APP_VERSION = '2026-12-25 · page Moniteurs aux couleurs de chacun';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },

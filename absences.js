@@ -183,19 +183,24 @@ function viewMoniteurs() {
     const passees = absencesDe(m).filter((x) => finAbsence(x) < auj && finAbsence(x) >= addDays(auj, -60)).sort((x, y) => y.du.localeCompare(x.du));
     const absentAuj = absencesLe(m.id, auj)[0];
     const ligne = (x) => `<div class="moni-abs ${x.motif || 'autre'}"><span><b>${esc(libelleAbsence(x))}</b> ${esc(periodeAbsence(x))}${x.note ? ` <span class="muted">· ${esc(x.note)}</span>` : ''}</span><button class="btn small ghost" data-action="editAbsence" data-mon="${m.id}" data-id="${x.id}">Modifier</button></div>`;
-    return `<div class="card moni-carte">
-      <div class="moni-tete"><span class="ag-av" style="--c:${esc(m.couleur || '#94a3b8')}">${esc((m.prenom || '?').trim()[0].toUpperCase())}</span>
-        <div><strong>${esc(moniteurNom(m))}</strong>${m.tel ? `<div class="small"><a href="tel:${esc(m.tel)}">📞 ${esc(m.tel)}</a></div>` : ''}</div>
-        ${absentAuj ? `<span class="badge warn">${esc(libelleAbsence(absentAuj.a))} aujourd'hui</span>` : '<span class="badge ok">disponible</span>'}
-        <button class="btn small ghost" data-action="editMoniteur" data-id="${m.id}" title="Modifier le moniteur">✏️</button></div>
-      <div class="moni-chiffres"><div><b>${fmtH(heuresMoniteur(m.id, lundi, addDays(lundi, 6)))}</b><span>cette semaine</span></div><div><b>${fmtH(heuresMoniteur(m.id, mois + '-01', mois + '-31'))}</b><span>ce mois-ci</span></div><div><b>${joursAbsence(m, mois)}</b><span>jour${joursAbsence(m, mois) > 1 ? 's' : ''} d'absence ce mois</span></div></div>
-      <div class="pe-lbl">Ne travaille pas, chaque semaine</div>
-      <div class="repos-jours">${JOURS_SEMAINE.map((j, i) => { const v = (m.repos || {})[i + 1]; return `<button type="button" class="${v || ''}" data-action="reposCycle" data-mon="${m.id}" data-j="${i + 1}" title="${j} : ${v ? REPOS[v] : 'travaille'} (cliquez pour changer)"><b>${j.slice(0, 3)}</b><small>${v === 'journee' ? 'repos' : v === 'matin' ? 'matin' : v === 'apresmidi' ? 'ap.-midi' : '✓'}</small></button>`; }).join('')}</div>
-      <div class="small muted">Cliquez sur un jour : repos toute la journée → le matin → l'après-midi → travaille.</div>
-      <div class="pe-lbl">Congés et absences à venir</div>
-      ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="muted small" style="margin:2px 0">Aucune absence prévue.</p>'}
-      ${passees.length ? `<details><summary class="small muted">Passées (2 derniers mois) : ${passees.length}</summary>${passees.map(ligne).join('')}</details>` : ''}
-      <div class="row" style="margin-top:8px;gap:6px"><button class="btn primary small" data-action="absencesMoniteur" data-id="${m.id}">🌴 Ajouter un congé / une absence</button></div>
+    const coul = m.couleur || '#94a3b8';
+    const hSem = heuresMoniteur(m.id, lundi, addDays(lundi, 6)), hMois = heuresMoniteur(m.id, mois + '-01', mois + '-31');
+    const pct = Math.min(100, (hSem / HEURES_MAX_SEMAINE) * 100);
+    const repos = JOURS_SEMAINE.map((jr, k) => { const v = (m.repos || {})[k + 1]; return v ? `${jr.toLowerCase()}${v === 'matin' ? ' matin' : v === 'apresmidi' ? ' après-midi' : ''}` : ''; }).filter(Boolean);
+    const ouvert = (UI.reposOuvert || {})[m.id];
+    return `<div class="card moni-carte2">
+      <div class="mc2-tete" style="--c:${esc(coul)}"><span class="mc2-av">${esc((m.prenom || '?').trim()[0].toUpperCase())}</span>
+        <div><b>${esc(moniteurNom(m))}</b><div class="mc2-etat">${absentAuj ? `🌴 ${esc(libelleAbsence(absentAuj.a))} aujourd'hui` : '✅ disponible aujourd\'hui'}${m.tel ? ` · <a href="tel:${esc(m.tel)}">📞 ${esc(m.tel)}</a>` : ''}</div></div>
+        <button class="mc2-modif" data-action="editMoniteur" data-id="${m.id}" title="Modifier le moniteur">✏️</button></div>
+      <div class="mc2-corps">
+        <div class="mc2-anneau" style="background:conic-gradient(${esc(coul)} ${pct}%, #e2e8f0 0)" title="Heures cette semaine (alerte à ${HEURES_MAX_SEMAINE} h)"><div><b>${fmtH(hSem)}</b><small>/ ${HEURES_MAX_SEMAINE} h</small></div></div>
+        <div class="mc2-infos"><div><b>${fmtH(hMois)}</b> ce mois-ci</div><div><b>${joursAbsence(m, mois)}</b> jour${joursAbsence(m, mois) > 1 ? 's' : ''} d'absence ce mois</div><div class="muted small">Repos : ${repos.length ? esc(repos.join(', ')) : 'aucun'}</div></div>
+      </div>
+      ${aVenir.length ? `<div class="mc2-abs">${aVenir.map(ligne).join('')}</div>` : ''}
+      ${passees.length ? `<details class="mc2-abs"><summary class="small muted">Absences passées (2 derniers mois) : ${passees.length}</summary>${passees.map(ligne).join('')}</details>` : ''}
+      ${ouvert ? `<div class="mc2-repos"><div class="repos-jours">${JOURS_SEMAINE.map((jr, k) => { const v = (m.repos || {})[k + 1]; return `<button type="button" class="${v || ''}" data-action="reposCycle" data-mon="${m.id}" data-j="${k + 1}" title="${jr} : ${v ? REPOS[v] : 'travaille'} (appuyez pour changer)"><b>${jr.slice(0, 3)}</b><small>${v === 'journee' ? 'repos' : v === 'matin' ? 'matin' : v === 'apresmidi' ? 'ap.-midi' : '✓'}</small></button>`; }).join('')}</div>
+        <div class="small muted">Appuyez sur un jour : repos toute la journée → le matin → l'après-midi → travaille.</div></div>` : ''}
+      <div class="mc2-btns"><button class="btn primary small" data-action="absencesMoniteur" data-id="${m.id}">🌴 Congé / absence</button><button class="btn small ${ouvert ? 'on' : ''}" data-action="reposOuvrir" data-id="${m.id}">📅 Jours de repos</button></div>
     </div>`;
   }).join('')}</div>` : '<div class="card empty">Aucun moniteur. <button class="btn primary" data-action="editMoniteur">+ Ajouter un moniteur</button></div>'}`;
 }
@@ -208,6 +213,7 @@ const ABSENCE_ACTIONS = {
     const f = { motif: d.m, note: '', du: draft.date, au: draft.date, debut: draft.debut, fin: draft.fin };
     if (enregistrerAbsence(m, f, false)) { closeModal(); render(); }
   },
+  reposOuvrir(d) { UI.reposOuvert = Object.assign({}, UI.reposOuvert); UI.reposOuvert[d.id] = !UI.reposOuvert[d.id]; render(); },
   reposCycle(d) {
     const m = byId('moniteurs', d.mon); if (!m) return;
     const ordre = [undefined, 'journee', 'matin', 'apresmidi'];

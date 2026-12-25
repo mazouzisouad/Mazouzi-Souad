@@ -2031,3 +2031,22 @@ tr.l-exam td { background: #fdf2f8; }
 .grid.param-seule > .card[hidden] { display: none; }
 @media (max-width: 640px) { .param-tuiles { grid-template-columns: repeat(2, 1fr); } }
 .grid.param-seule > .card > h2 { display: none; }
+
+/* Page Moniteurs : cartes aux couleurs du moniteur */
+.moni-carte2 { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.mc2-tete { background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 75%, #fff)); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+.mc2-tete b { font-size: 18px; }
+.mc2-etat { font-size: 13px; opacity: .95; }
+.mc2-etat a { color: #fff; }
+.mc2-av { width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,.25); display: grid; place-items: center; font-weight: 800; font-size: 22px; flex-shrink: 0; }
+.mc2-modif { margin-left: auto; background: rgba(255,255,255,.2); border: 0; border-radius: 10px; width: 36px; height: 36px; font-size: 16px; cursor: pointer; }
+.mc2-corps { padding: 14px 16px 6px; display: flex; align-items: center; gap: 18px; }
+.mc2-anneau { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.mc2-anneau > div { width: 74px; height: 74px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mc2-anneau b { font-size: 19px; line-height: 1.1; }
+.mc2-anneau small { color: var(--muted); font-size: 11px; }
+.mc2-infos { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.mc2-infos b { color: var(--ink); }
+.mc2-abs, .mc2-repos { padding: 4px 16px; }
+.mc2-btns { padding: 8px 16px 14px; display: flex; gap: 6px; margin-top: auto; }
+.mc2-btns .btn.on { background: #0f172a; color: #fff; border-color: #0f172a; }
