@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · icônes des modes de paiement';
+const APP_VERSION = '2026-12-25 · barre du planning sur une ligne';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -741,13 +741,13 @@ function pastillesPlanning() {
   if (pre) out.push(`<button class="btn pastille-pl info" data-action="voirPreinscriptions" title="Pré-inscriptions reçues par QR code">📝 ${pre} pré-inscription${pre > 1 ? 's' : ''}</button>`);
   const demain = addDays(todayISO(), 1);
   const reste = rappelsDu(demain).filter((r) => !r.p.rappel).length;
-  if (reste) out.push(`<button class="btn pastille-pl warn" data-action="openRappels" data-date="${demain}" title="Élèves de demain à prévenir">🔔 ${reste} à prévenir</button>`);
+  if (reste) out.push(`<button class="btn pastille-pl warn" data-action="openRappels" data-date="${demain}" title="Élèves de demain à prévenir">🔔 ${reste}<span class="pl-lib"> à prévenir</span></button>`);
   const ech = echeancesAEncaisser();
   if (ech.length) out.push(`<button class="btn pastille-pl ${ech.some((x) => x.l.etat === 'retard') ? 'bad' : 'warn'}" data-action="voirEcheances" title="Échéances à encaisser">💶 ${ech.length} échéance${ech.length > 1 ? 's' : ''}</button>`);
   const ent = alertesEntretien();
   if (ent.length) out.push(`<button class="btn pastille-pl ${ent.some((x) => x.e.etat === 'depasse') ? 'bad' : 'warn'}" data-action="voirEntretien" title="Entretien moto">🔧 ${ent.length}</button>`);
   const an = seancesANoter().length;
-  if (an) out.push(`<button class="btn pastille-pl warn" data-action="voirANoter" title="Leçons passées dont la présence n'est pas notée">⚠️ ${an} à noter</button>`);
+  if (an) out.push(`<button class="btn pastille-pl warn" data-action="voirANoter" title="Leçons passées dont la présence n'est pas notée">⚠️ ${an}<span class="pl-lib"> à noter</span></button>`);
   const sauve = bandeauSauvegarde() !== '';
   out.push(`<button class="btn pastille-pl plus" data-action="menuPlanning" title="Importer, sauvegarde…">⋯${sauve ? '<i class="pt-rouge"></i>' : ''}</button>`);
   return out.join('');
@@ -844,7 +844,7 @@ function viewPlanning() {
     : fmtDayLong(UI.date);
 
   return `
-  <div class="toolbar">
+  <div class="toolbar pl-toolbar">
     ${segModesPlanning()}
     <div class="ag-datepill"><button class="btn" data-action="navPrev" aria-label="Précédent">◀</button>
       <input type="date" value="${UI.date}" data-on-change="navPick" aria-label="Date">

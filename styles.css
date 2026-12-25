@@ -2006,3 +2006,15 @@ tr.l-exam td { background: #fdf2f8; }
 .caisse-jour span { color: var(--muted); }
 .caisse-jour span b { color: var(--ink); }
 .caisse-jour .cj-tot { margin-left: auto; }
+/* Barre du planning (jour et semaine) sur une seule ligne quand il y a la place */
+@media (min-width: 1000px) {
+  .pl-toolbar { flex-wrap: nowrap; gap: 6px; }
+  .pl-toolbar h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+  .pl-toolbar .seg { flex-wrap: nowrap; flex-shrink: 0; }
+  .pl-toolbar .seg button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+  .pl-toolbar .ag-datepill input { width: 130px; }
+  .pl-toolbar > .btn, .pl-toolbar .pastille-pl { flex-shrink: 0; white-space: nowrap; }
+}
+@media (min-width: 1000px) { .pl-toolbar h1 { flex-shrink: 0; overflow: visible; } }
+/* écran moyen (iPad) en semaine : « 🔔 5 » au lieu de « 🔔 5 à prévenir » pour tout garder sur une ligne */
+@media (max-width: 1300px) { .pl-toolbar:has(.sel-mon-sem) .pl-lib { display: none; } }
