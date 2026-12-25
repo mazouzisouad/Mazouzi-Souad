@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · grisé seulement aujourd hui';
+const APP_VERSION = '2026-12-25 · présences à noter en un seul endroit';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -744,6 +744,8 @@ function pastillesPlanning() {
   if (ech.length) out.push(`<button class="btn pastille-pl ${ech.some((x) => x.l.etat === 'retard') ? 'bad' : 'warn'}" data-action="voirEcheances" title="Échéances à encaisser">💶 ${ech.length} échéance${ech.length > 1 ? 's' : ''}</button>`);
   const ent = alertesEntretien();
   if (ent.length) out.push(`<button class="btn pastille-pl ${ent.some((x) => x.e.etat === 'depasse') ? 'bad' : 'warn'}" data-action="voirEntretien" title="Entretien moto">🔧 ${ent.length}</button>`);
+  const an = seancesANoter().length;
+  if (an) out.push(`<button class="btn pastille-pl warn" data-action="voirANoter" title="Leçons passées dont la présence n'est pas notée">⚠️ ${an} à noter</button>`);
   const sauve = bandeauSauvegarde() !== '';
   out.push(`<button class="btn pastille-pl plus" data-action="menuPlanning" title="Importer, sauvegarde…">⋯${sauve ? '<i class="pt-rouge"></i>' : ''}</button>`);
   return out.join('');
@@ -770,6 +772,30 @@ function openMenuPaiements(debut) {
       <button class="btn" data-action="exportComptable">⬇️ Export comptable</button>
       <label class="field"><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut || '')}" data-on-change="debutComptes" title="Les élèves qui conduisent depuis cette date sont comptés en entier (même avant) ; les anciens qui ne conduisent plus ne sont pas comptés"></label>
     </div>`,
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+  });
+}
+// Leçons et examens terminés dont la présence (ou le résultat) n'est pas notée — 90 derniers jours
+function seancesANoter() {
+  const depuis = addDays(todayISO(), -90);
+  return DB.seances.filter((s) => !s.annule && s.date >= depuis && s.eleves.some((q) => q.statut === 'prevu') && finiePlanning(s.date, s.fin))
+    .sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
+}
+function openANoter() {
+  const l = seancesANoter();
+  openModal({
+    title: `⚠️ Présences à noter (${l.length})`,
+    wide: true,
+    body: l.length ? `<div class="anoter-liste">${l.map((s) => {
+      const lecon = categorie(s.type) === 'lecon' && !isBlanc(s.type);
+      const noms = s.eleves.filter((q) => q.statut === 'prevu').map((q) => esc(eleveCourt(byId('eleves', q.eleveId)) || '?')).join(', ');
+      return `<div class="anoter-l">
+        <span class="anoter-d"><b>${esc(fmtDayHead(s.date))}</b><small>${s.debut} – ${s.fin}</small></span>
+        <span class="anoter-q"><span class="badge ${s.type}">${TYPES[s.type].short}</span> <span class="muted small">${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</span><br><span class="small">${noms}</span></span>
+        ${lecon ? `<button class="btn small primary" data-action="anoterTous" data-id="${s.id}">✅ Tous présents</button>` : ''}
+        <button class="btn small" data-action="anoterOuvrir" data-id="${s.id}">${lecon ? 'Ouvrir' : 'Noter le résultat'}</button>
+      </div>`; }).join('')}</div>`
+      : '<div class="card empty">✅ Toutes les présences sont notées.</div>',
     foot: '<button class="btn" data-action="closeModal">Fermer</button>',
   });
 }
@@ -4536,6 +4562,13 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
+  voirANoter() { openANoter(); },
+  anoterTous(d) {
+    const s = byId('seances', d.id); if (!s) return;
+    for (const p of s.eleves) if (p.statut === 'prevu') p.statut = 'present';
+    save(); render(); openANoter(); toast('✅ Présences notées');
+  },
+  anoterOuvrir(d) { const s = byId('seances', d.id); if (s) { closeModal(); openSeance(s); } },
   menuEleves() { openMenuEleves(); },
   menuPaiements(d) { openMenuPaiements(d.debut); },
   async cloudLogout() { if (confirm(`Se déconnecter (${Cloud.user ? Cloud.user.email : ''}) ?`)) await Cloud.logout(); },

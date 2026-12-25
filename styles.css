@@ -1975,3 +1975,10 @@ td .tr-barre { width: 70px; }
 .es-droite:has(.pres-btns) .mode-sel { width: 112px; }
 .es-droite:has(.pres-btns) .vehicule-sel { width: 104px; }
 .es-droite:has(.pres-btns) .pres-btns button { padding: 5px 6px; }
+
+/* Présences à noter */
+.anoter-liste { display: grid; gap: 6px; }
+.anoter-l { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.anoter-d { display: flex; flex-direction: column; min-width: 92px; text-transform: capitalize; }
+.anoter-d small { color: var(--muted); }
+.anoter-q { flex: 1; min-width: 0; }
