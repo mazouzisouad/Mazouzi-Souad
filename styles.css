@@ -1938,3 +1938,18 @@ td .tr-barre { width: 70px; }
 .pt-t.orange { background: linear-gradient(135deg, #f97316, #ef4444); }
 .pt-t.violet { background: linear-gradient(135deg, #8b5cf6, #6366f1); }
 @media (max-width: 640px) { .pay-tuiles { grid-template-columns: 1fr; gap: 8px; } .pt-t b { font-size: 22px; } }
+/* Fiche élève : 3 grandes cartes */
+.fiche-tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+.ft { color: #fff; border-radius: 16px; padding: 14px 18px; box-shadow: 0 5px 0 rgba(15,23,42,.08); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ft i { font-style: normal; font-size: 22px; }
+.ft b { font-size: 24px; font-weight: 800; }
+.ft span, .ft .ft-l { font-weight: 600; font-size: 13px; opacity: .95; }
+.ft em { font-style: normal; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.22); border-radius: 8px; padding: 2px 8px; align-self: flex-start; margin-top: 4px; }
+.ft .ft-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ft .ft-tags .badge { font-size: 11px; }
+.ft .exam-res { color: #fff !important; }
+.ft.violet { background: linear-gradient(135deg, #8b5cf6, #6366f1); }
+.ft.rouge { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.ft.orange { background: linear-gradient(135deg, #f97316, #ef4444); }
+.ft.vert { background: linear-gradient(135deg, #10b981, #059669); }
+@media (max-width: 760px) { .fiche-tuiles { grid-template-columns: 1fr; gap: 8px; } .ft b { font-size: 20px; } }

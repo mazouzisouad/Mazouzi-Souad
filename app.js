@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · sans les phrases d aide du planning';
+const APP_VERSION = '2026-12-25 · fiche élève : 3 grandes cartes';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2786,18 +2786,26 @@ function viewFiche(id) {
         <button class="btn" data-action="editEleve" data-id="${id}">✏️</button>
       </div>
     </div>
-    <div class="mini-stats">
-      <div><span>Plateau</span><strong>${fmtH(h.plateau)}</strong></div>
-      <div><span>Circulation</span><strong>${fmtH(h.circulation)}</strong></div>
-      <div><span>À venir</span><strong>${fmtH(h.aVenir)}</strong></div>
-      ${h.evaluation ? `<div title="Hors forfait, comptée à part"><span>🧭 Évaluation</span><strong>${fmtH(h.evaluation)}</strong></div>` : ''}
-      ${h.aNoter ? `<div title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites"><span>⚠️ Présence à noter</span><strong style="color:var(--warn)">${fmtH(h.aNoter)}</strong></div>` : ''}
-      <div><span>Examen plateau</span><strong class="exam-res ${ex.exam_plateau.cls}">${ex.exam_plateau.txt}</strong></div>
-      <div><span>Examen circulation</span><strong class="exam-res ${ex.exam_circulation.cls}">${ex.exam_circulation.txt}</strong></div>
-      ${['plateau', 'circulation'].map((b) => { const ex = prochainExamen(id, b); return ex ? `<div><span>Prépa examen ${b} (le ${fmtDate(ex.date)})</span><strong>${alerteHeures(id, ex)} ${alertePaiementExamen(id, ex.type)} ${prepBadge(preparation(id, ex))}</strong></div>` : ''; }).join('')}
-      ${tuilePret(e)}
-      ${(() => { const c = compteEleve(id); return `<div class="clickable" data-action="ongletFiche" data-o="compte"><span>${c.forfait ? '📦 ' + esc(c.forfait.libelle) : 'Sans forfait'}</span><strong style="color:${c.reste > 0.005 || c.montantNonPaye > 0.005 ? 'var(--bad)' : 'var(--ok)'}">${c.montantNonPaye > 0.005 ? '⚠️ ' + eur(c.montantNonPaye) + ' à encaisser' : c.reste > 0.005 ? 'Reste ' + eur(c.reste) : 'À jour ✅'}</strong></div>`; })()}
-    </div>
+    ${(() => {
+      // 3 grandes cartes : heures, examen (en rouge), compte
+      const c = compteEleve(id);
+      const prochains = ['plateau', 'circulation'].map((b) => prochainExamen(id, b)).filter(Boolean).sort((x, y) => (x.date + x.debut).localeCompare(y.date + y.debut));
+      const px = prochains[0];
+      const pret = tuilePret(e).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const etats = ['plateau', 'circulation'].filter((b) => ex['exam_' + b].txt && ex['exam_' + b].txt !== '—' && !prochainExamen(id, b))
+        .map((b) => `<div>${b === 'plateau' ? 'Plateau' : 'Circulation'} : ${ex['exam_' + b].txt}</div>`).join('');
+      return `<div class="fiche-tuiles">
+      <div class="ft violet"><i>🏍️</i><b>${fmtH(h.plateau + h.circulation)} faites</b>
+        <span>+ ${fmtH(h.aVenir)} à venir · plateau ${fmtH(h.plateau)} · circu ${fmtH(h.circulation)}${h.evaluation ? ` · 🧭 éval ${fmtH(h.evaluation)}` : ''}</span>
+        ${h.aNoter ? `<em title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites">⚠️ ${fmtH(h.aNoter)} présence à noter</em>` : ''}</div>
+      <div class="ft rouge"><i>🎓</i><b>${px ? `${fmtDate(px.date).slice(0, 5)} à ${px.debut}` : 'Pas d\'examen prévu'}</b>
+        <span>${px ? TYPES[px.type].label.toLowerCase() : ''}</span>${etats ? `<div class="ft-l">${etats}</div>` : ''}
+        ${prochains.map((x) => `<div class="ft-tags">${alerteHeures(id, x)} ${alertePaiementExamen(id, x.type)} ${prepBadge(preparation(id, x))}</div>`).join('')}
+        ${pret ? `<div class="ft-l">${esc(pret)}</div>` : ''}</div>
+      <div class="ft ${c.montantNonPaye > 0.005 || c.reste > 0.005 ? 'orange' : 'vert'} clickable" data-action="ongletFiche" data-o="compte"><i>${c.montantNonPaye > 0.005 ? '⚠️' : '💶'}</i>
+        <b>${c.montantNonPaye > 0.005 ? eur(c.montantNonPaye) : c.reste > 0.005 ? eur(c.reste) : 'À jour ✅'}</b>
+        <span>${c.montantNonPaye > 0.005 ? 'à encaisser' : c.reste > 0.005 ? 'reste à payer' : 'rien à encaisser'} · ${c.forfait ? esc(c.forfait.libelle) : 'sans forfait'}</span></div>
+    </div>`; })()}
     <div class="seg" style="margin:14px 0 12px">
       <button class="${o === 'lecons' ? 'on' : ''}" data-action="ongletFiche" data-o="lecons">Leçons</button>
       <button class="${o === 'suivi' ? 'on' : ''}" data-action="ongletFiche" data-o="suivi">📋 Suivi ${(DB.suivi || []).some((x) => x.eleveId === id) ? `<span class="muted small">(${DB.suivi.filter((x) => x.eleveId === id).length})</span>` : ''}</button>
