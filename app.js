@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · mêmes onglets partout';
+const APP_VERSION = '2026-12-25 · fenêtre d une leçon à sa couleur';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2386,6 +2386,14 @@ function readDraft() {
 }
 
 function refreshDraft() {
+  // haut de la fenêtre à la couleur de la leçon, avec le jour, l'horaire et le moniteur
+  const tete = $('.modal-head');
+  if (tete && draft) {
+    const base = baseDe(draft.type), ex = isExam(draft.type);
+    tete.classList.add('mh-lecon'); tete.style.setProperty('--c', ex ? 'var(--exam)' : base === 'plateau' ? 'var(--plateau)' : 'var(--circu)');
+    const h2 = $('h2', tete), m = byId('moniteurs', draft.moniteurId);
+    if (h2) h2.innerHTML = `${ex ? '🎓' : ICONE_TYPE[base] || '🏍️'} ${esc(TYPES[draft.type]?.label || 'Leçon')} <span class="mh-info">${esc(fmtDayHead(draft.date))} · ${ex ? (draft.rdvHeure ? 'RDV ' + draft.rdvHeure + ' · ' : '') + '🎓 ' + draft.debut : draft.debut + ' – ' + draft.fin}${m ? ' · ' + esc(moniteurNom(m)) : ''}</span>`;
+  }
   const cap = capDe(draft);
   const n = draft.eleves.length;
   const dur = toMin(draft.fin) - toMin(draft.debut);

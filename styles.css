@@ -2067,3 +2067,8 @@ tr.l-exam td { background: #fdf2f8; }
 .fiche-onglets button:hover { border-color: #94a3b8; }
 .fiche-onglets button.on { background: #0f172a; border-color: #0f172a; color: #fff; }
 .fiche-onglets button.on .muted { color: #cbd5e1; }
+/* Fenêtre d'une leçon : haut à la couleur de la leçon */
+.modal-head.mh-lecon { background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 65%, #fff)); color: #fff; border-bottom-color: transparent; }
+.modal-head.mh-lecon h2 { color: #fff; }
+.modal-head.mh-lecon .btn { color: #fff; }
+.mh-info { font-weight: 600; font-size: 14px; opacity: .92; margin-left: 8px; }
