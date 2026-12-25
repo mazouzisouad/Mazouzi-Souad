@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · leçons passées grisées, présence à noter en orange';
+const APP_VERSION = '2026-12-25 · page Élèves : boutons dans ⋯';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -747,6 +747,19 @@ function pastillesPlanning() {
   const sauve = bandeauSauvegarde() !== '';
   out.push(`<button class="btn pastille-pl plus" data-action="menuPlanning" title="Importer, sauvegarde…">⋯${sauve ? '<i class="pt-rouge"></i>' : ''}</button>`);
   return out.join('');
+}
+function openMenuEleves() {
+  const n = nbDoublons(), pre = preinscriptions().length;
+  openModal({
+    title: 'Plus',
+    body: `<div class="menu-pl">
+      <button class="btn ${n ? 'warn-btn' : ''}" data-action="openDoublons">🧹 Doublons${n ? ` <span class="count">${n}</span>` : ''}</button>
+      <button class="btn" data-action="${pre ? 'voirPreinscriptions' : 'qrInscription'}">📱 QR inscription${pre ? ` <span class="count">${pre}</span>` : ''}</button>
+      <button class="btn" data-action="annonce">📢 Message à tous</button>
+      <button class="btn" data-action="importEleves">📥 Importer des élèves</button>
+    </div>`,
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+  });
 }
 function openMenuPlanning() {
   const sauve = bandeauSauvegarde() !== '';
@@ -2633,11 +2646,8 @@ function viewEleves() {
     <div class="spacer"></div>
     <input type="search" placeholder="🔍 Rechercher" value="${esc(UI.rechercheEleve)}" data-on-input="rechercheEleve" style="max-width:220px" id="search-eleve">
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
-    ${(() => { const n = nbDoublons(); return `<button class="btn ${n ? 'warn-btn' : ''}" data-action="openDoublons" title="Le même élève enregistré plusieurs fois">🧹 Doublons${n ? ` <span class="count">${n}</span>` : ''}</button>`; })()}
-    <button class="btn" data-action="${preinscriptions().length ? 'voirPreinscriptions' : 'qrInscription'}" title="QR code à l'accueil : le futur élève se pré-inscrit avec son téléphone">📱 QR inscription${preinscriptions().length ? ` <span class="count">${preinscriptions().length}</span>` : ''}</button>
-    <button class="btn" data-action="annonce" title="Une info pour tous les élèves : fermeture, piste fermée, météo…">📢 Message à tous</button>
-    <button class="btn" data-action="importEleves" title="PDF « Statistiques élèves » d'AGX, Excel ou CSV">📥 Importer des élèves</button>
     <button class="btn primary" data-action="newEleve">+ Nouvel élève</button>
+    <button class="btn pastille-pl plus" data-action="menuEleves" title="Doublons, QR inscription, message à tous, importer">⋯${nbDoublons() || preinscriptions().length ? '<i class="pt-rouge"></i>' : ''}</button>
   </div>
   ${ongletsEleves()}
   ${UI.ongletEleves === 'repassage' ? viewRepassages() : UI.ongletEleves === 'prets' ? viewPrets() : UI.ongletEleves === 'examens' ? viewExamens() : UI.ongletEleves === 'endormis' ? viewEndormis() : `
@@ -4482,6 +4492,7 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
+  menuEleves() { openMenuEleves(); },
   async cloudLogout() { if (confirm(`Se déconnecter (${Cloud.user ? Cloud.user.email : ''}) ?`)) await Cloud.logout(); },
   async cloudUpload() {
     try { await Cloud.upload(DB); toast('Données envoyées en ligne ✅'); render(); }
