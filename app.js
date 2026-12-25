@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fiche élève : 3 grandes cartes';
+const APP_VERSION = '2026-12-25 · vue semaine sur une ligne';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -811,7 +811,8 @@ function viewPlanning() {
   }
 
   const titre = semaine
-    ? `Semaine du ${parseISO(lundi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} au ${parseISO(addDays(lundi, 5)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`
+    ? (() => { const a = parseISO(lundi), z = parseISO(addDays(lundi, 5)); const mois = (d) => d.toLocaleDateString('fr-FR', { month: 'short' });
+      return a.getMonth() === z.getMonth() ? `${a.getDate()} – ${z.getDate()} ${mois(z)} ${z.getFullYear()}` : `${a.getDate()} ${mois(a)} – ${z.getDate()} ${mois(z)} ${z.getFullYear()}`; })()
     : fmtDayLong(UI.date);
 
   return `
@@ -823,14 +824,13 @@ function viewPlanning() {
     <button class="btn" data-action="navToday">Aujourd'hui</button>
     ${moni ? '' : `<div class="pl-eleve pl-eleve-barre"><input id="pl-eleve" placeholder="👤 Élève…" autocomplete="off" data-on-input="plChercheEleve" aria-label="Voir les leçons d'un élève"><div id="pl-res" class="results pl-res"></div></div>`}
     <h1 class="cap">${esc(titre)}</h1>
+    ${semaine && DB.moniteurs.length > 1 ? `<select class="sel-mon-sem" data-on-change="choixMonSemaine" aria-label="Moniteur">
+      <option value="tous" ${UI.moniteurSemaine === 'tous' ? 'selected' : ''}>👥 Tous</option>
+      ${moniteursVus.map((m) => `<option value="${m.id}" ${UI.moniteurSemaine === m.id ? 'selected' : ''}>${esc(moniteurNom(m))}</option>`).join('')}</select>` : ''}
     <div class="spacer"></div>
+    ${semaine && DB.seances.some((x) => x.date === addDays(lundi, 6) && (!moni || x.moniteurId === Cloud.monId)) ? `<button class="btn pastille-pl warn" data-action="voirDimanche" data-d="${addDays(lundi, 6)}" title="Il y a des leçons ce dimanche : voir en vue Jour">📅 dim. ${parseISO(addDays(lundi, 6)).getDate()}</button>` : ''}
     ${moni ? '' : pastillesPlanning()}
   </div>
-  ${semaine && (!moni || DB.moniteurs.length > 1) ? `<div class="seg" style="margin-bottom:10px">
-      ${DB.moniteurs.length > 1 ? `<button class="${UI.moniteurSemaine === 'tous' ? 'on' : ''}" data-action="setMonSemaine" data-id="tous">👥 Tous les moniteurs</button>` : ''}
-      ${moniteursVus.map((m) => `<button class="${UI.moniteurSemaine === m.id ? 'on' : ''}" data-action="setMonSemaine" data-id="${m.id}"><span class="dot" style="background:${esc(m.couleur)}"></span>${esc(moniteurNom(m))}</button>`).join('')}
-    </div>` : ''}
-  ${semaine && DB.seances.some((x) => x.date === addDays(lundi, 6) && (!moni || x.moniteurId === Cloud.monId)) ? `<div class="alert warn" style="margin-bottom:8px">⚠️ Il y a des leçons le dimanche ${esc(fmtDayHead(addDays(lundi, 6)))} : <button class="btn small" data-action="voirDimanche" data-d="${addDays(lundi, 6)}">Voir en vue Jour</button></div>` : ''}
   ${(() => {
     const grille = cols.length ? agendaGrid(cols) : `<div class="card empty">${moni ? "Votre compte n'est relié à aucun moniteur : contactez la direction." : 'Ajoutez vos moniteurs dans Paramètres.'}</div>`;
     const e = !moni && UI.eleveSel && byId('eleves', UI.eleveSel);
@@ -3833,6 +3833,7 @@ const ACTIONS = {
   /* Navigation planning */
   setMode(d) { UI.mode = d.m; render(); },
   setMonSemaine(d) { UI.moniteurSemaine = d.id; render(); },
+  choixMonSemaine(d, el) { UI.moniteurSemaine = el.value; render(); },
   voirDimanche(d) { UI.date = d.d; UI.mode = 'jour'; render(); },
   annulerDeplacement() {
     const a = GLISSE.annuler; if (!a) return;

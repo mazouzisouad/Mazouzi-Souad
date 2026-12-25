@@ -1953,3 +1953,6 @@ td .tr-barre { width: 70px; }
 .ft.orange { background: linear-gradient(135deg, #f97316, #ef4444); }
 .ft.vert { background: linear-gradient(135deg, #10b981, #059669); }
 @media (max-width: 760px) { .fiche-tuiles { grid-template-columns: 1fr; gap: 8px; } .ft b { font-size: 20px; } }
+.sel-mon-sem { width: auto; max-width: 200px; }
+@media (min-width: 1000px) { .toolbar:has(.sel-mon-sem) { flex-wrap: nowrap; gap: 6px; } .toolbar:has(.sel-mon-sem) h1 { font-size: 18px; white-space: nowrap; } }
+@media (min-width: 1000px) { .toolbar:has(.sel-mon-sem) .seg { flex-wrap: nowrap; flex-shrink: 0; } .toolbar:has(.sel-mon-sem) .seg button { white-space: nowrap; padding-left: 10px; padding-right: 10px; } .toolbar:has(.sel-mon-sem) .sel-mon-sem { max-width: 170px; min-width: 110px; } .toolbar:has(.sel-mon-sem) .ag-datepill input { width: 130px; } }
