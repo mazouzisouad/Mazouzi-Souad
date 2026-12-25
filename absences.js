@@ -163,7 +163,8 @@ function absenceDepuisPlanning(monId, date, a, b) {
 
 /* ---------- Onglet « Moniteurs » : congés et absences de chacun ---------- */
 function heuresMoniteur(monId, du, au) {
-  return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && !s.annule)) // en même temps : compté une fois
+  // comme dans le Récap : leçon annulée ou où tous les élèves sont excusés = pas comptée ; en même temps : compté une fois
+  return heuresReelles(DB.seances.filter((s) => s.moniteurId === monId && s.date >= du && s.date <= au && seanceCompte(s)))
     + blocsPayes(monId, du, au).reduce((t, x) => t + x.h, 0); // + réunions / bureau
 }
 // Plus de 35 h dans la semaine (lundi → dimanche) : petit signe sur sa colonne du planning
