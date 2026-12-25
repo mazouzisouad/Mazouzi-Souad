@@ -1956,3 +1956,12 @@ td .tr-barre { width: 70px; }
 .sel-mon-sem { width: auto; max-width: 200px; }
 @media (min-width: 1000px) { .toolbar:has(.sel-mon-sem) { flex-wrap: nowrap; gap: 6px; } .toolbar:has(.sel-mon-sem) h1 { font-size: 18px; white-space: nowrap; } }
 @media (min-width: 1000px) { .toolbar:has(.sel-mon-sem) .seg { flex-wrap: nowrap; flex-shrink: 0; } .toolbar:has(.sel-mon-sem) .seg button { white-space: nowrap; padding-left: 10px; padding-right: 10px; } .toolbar:has(.sel-mon-sem) .sel-mon-sem { max-width: 170px; min-width: 110px; } .toolbar:has(.sel-mon-sem) .ag-datepill input { width: 130px; } }
+
+/* Encaisser : gros montant, mode en gros boutons */
+.pay-montant-gros { font-size: 24px; font-weight: 800; }
+.pay-modes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pay-modes button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--ink); }
+.pay-modes button i { font-style: normal; font-size: 20px; }
+.pay-modes button.on { background: #0f172a; border-color: #0f172a; color: #fff; }
+@media (max-width: 520px) { .pay-modes { grid-template-columns: repeat(3, 1fr); } }
+.field[hidden] { display: none !important; }

@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · vue semaine sur une ligne';
+const APP_VERSION = '2026-12-25 · encaisser : élève en haut, mode en gros boutons';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3203,19 +3203,19 @@ function openPaiement(p, avecPostes) {
     title: isNew ? 'Encaisser un paiement' : 'Paiement',
     body: `
     <form id="paiement-form" class="form-grid" onsubmit="return false">
-      ${isNew ? `<div class="field full" id="pay-postes">${postesHtml(p.eleveId)}</div>` : ''}
       <label class="field full"><span>Élève *</span>
         <select name="eleveId" id="pay-eleve" required>
           <option value="">— Choisir —</option>
           ${DB.eleves.slice().sort(triNom).map((e) => `<option value="${e.id}" ${p.eleveId === e.id ? 'selected' : ''}>${esc(e.nom.toUpperCase())} ${esc(e.prenom)}</option>`).join('')}
         </select></label>
-      <label class="field"><span>Montant (€) *</span><input type="number" name="montant" step="0.01" min="0.01" value="${p.montant ?? ''}" required id="pay-montant"></label>
-      <label class="field"><span>Mode</span>
-        <select name="mode">${MODES_PAIEMENT.map((m) => `<option ${p.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      ${isNew ? `<div class="field full" id="pay-postes">${postesHtml(p.eleveId)}</div>` : ''}
+      <label class="field"><span>Montant (€) *</span><input type="number" name="montant" step="0.01" min="0.01" value="${p.montant ?? ''}" required id="pay-montant" class="pay-montant-gros"></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${p.date || todayISO()}" required></label>
-      <label class="field"><span>Pour la facture</span>
+      <div class="field full"><span>Mode</span><input type="hidden" name="mode" id="pay-mode" value="${esc(p.mode || MODES_PAIEMENT[0])}">
+        <div class="pay-modes">${MODES_PAIEMENT.map((m) => `<button type="button" class="${(p.mode || MODES_PAIEMENT[0]) === m ? 'on' : ''}" data-m="${esc(m)}"><i>${{ CB: '💳', 'Espèces': '💶', 'Chèque': '✍️', Virement: '🏦', CPF: '🎓' }[m] || '…'}</i>${esc(m)}</button>`).join('')}</div></div>
+      <label class="field" id="pay-facture-l"><span>Pour la facture</span>
         <select name="factureId" id="pay-facture">${optsFactures(p.eleveId, p.factureId)}</select></label>
-      <label class="field full"><span>Référence (n° de chèque…)</span><input name="reference" value="${esc(p.reference || '')}"></label>
+      <label class="field full" id="pay-ref-l"><span>Référence (n° de chèque, virement…)</span><input name="reference" value="${esc(p.reference || '')}"></label>
       ${p.pour ? `<div class="field full small muted">Pour : ${esc(p.pour)}</div>` : ''}
     </form>`,
     foot: `
@@ -3227,6 +3227,18 @@ function openPaiement(p, avecPostes) {
         const f = byId('factures', $('#pay-facture').value);
         if (f) $('#pay-montant').value = round2(Math.max(0, factureTotaux(f).ttc - facturePaye(f)));
       };
+      // « Pour la facture » seulement s'il a des factures ; « Référence » pour un chèque ou un virement
+      const majChamps = () => {
+        const eid = $('#pay-eleve').value;
+        $('#pay-facture-l').hidden = !facturesDe(eid).length && !$('#pay-facture').value;
+        $('#pay-ref-l').hidden = !['Chèque', 'Virement'].includes($('#pay-mode').value) && !$('#paiement-form [name=reference]').value;
+      };
+      $$('.pay-modes button', m).forEach((b) => b.addEventListener('click', () => {
+        $$('.pay-modes button', m).forEach((x) => x.classList.toggle('on', x === b));
+        $('#pay-mode').value = b.dataset.m; majChamps();
+      }));
+      $('#pay-eleve', m).addEventListener('change', () => setTimeout(majChamps, 0));
+      majChamps();
       const preselect = (eid) => {
         $('#pay-facture').innerHTML = optsFactures(eid, '');
         const due = premiereDue(eid);
