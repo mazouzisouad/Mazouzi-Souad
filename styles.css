@@ -2050,3 +2050,14 @@ tr.l-exam td { background: #fdf2f8; }
 .mc2-abs, .mc2-repos { padding: 4px 16px; }
 .mc2-btns { padding: 8px 16px 14px; display: flex; gap: 6px; margin-top: auto; }
 .mc2-btns .btn.on { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+/* Fiche › Infos : 3 cartes */
+.ic-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ic-carte { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ic-tete { background: color-mix(in srgb, var(--c) 9%, #fff); color: var(--c); font-weight: 700; padding: 10px 14px; }
+.ic-corps { padding: 10px 14px; display: grid; grid-template-columns: minmax(110px, auto) 1fr; gap: 6px 10px; font-size: 14px; }
+.ic-corps > span { min-width: 0; overflow-wrap: anywhere; }
+.ic-manque { color: #d97706; font-weight: 600; }
+.ic-notes { margin-top: 12px; }
+.ic-texte { padding: 10px 14px; font-size: 14px; }
+@media (max-width: 900px) { .ic-grille { grid-template-columns: 1fr; } }

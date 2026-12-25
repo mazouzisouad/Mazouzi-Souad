@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · page Moniteurs aux couleurs de chacun';
+const APP_VERSION = '2026-12-25 · fiche › Infos en 3 cartes';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2793,22 +2793,28 @@ function viewFiche(id) {
   } else if (o === 'dossier') {
     contenu = viewDossierEleve(id);
   } else {
-    contenu = `<dl class="kv">
-      <dt>Agence</dt><dd>${esc(a?.nom || '—')}</dd>
-      <dt>Formation</dt><dd>${esc(e.formation || '—')}</dd>
-      <dt>Il roule sur</dt><dd>${VEHICULES[vehiculeHabituel(e.id)]}</dd>
-      <dt>Téléphone</dt><dd>${e.tel ? `<a href="tel:${esc(e.tel)}">${esc(e.tel)}</a>` : '—'}</dd>
-      <dt>E-mail</dt><dd>${e.email ? `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : '—'}</dd>
-      <dt>Adresse</dt><dd>${esc([e.adresse, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—')}</dd>
-      <dt>Naissance</dt><dd>${e.naissance ? fmtDate(e.naissance) : '—'}</dd>
-      <dt>Lieu de naissance</dt><dd>${esc(e.lieuNaissance || '—')}</dd>
-      <dt>N° NEPH</dt><dd>${esc(e.neph || '—')}</dd>
-      <dt>Code e-photo</dt><dd>${esc(e.ephotoCode || '—')}</dd>
-      <dt>Heures prévues</dt><dd>${e.heuresPrevues ? esc(e.heuresPrevues) + ' h' : '—'}</dd>
-      <dt>Code obtenu le</dt><dd>${e.code ? fmtDate(e.code) : '—'}</dd>
-      <dt>Statut</dt><dd>${esc(STATUTS_ELEVE[e.statut] || '')}</dd>
-      <dt>Notes</dt><dd>${esc(e.notes || '—').replace(/\n/g, '<br>')}</dd>
-    </dl>
+    // 3 cartes : contact, identité, formation ; ce qui manque est en orange « à compléter »
+    const v = (x) => (x ? x : '<span class="ic-manque">à compléter</span>');
+    const carte = (ico, titre, coul, lignes) => `<div class="ic-carte" style="--c:${coul}"><div class="ic-tete">${ico} ${titre}</div><div class="ic-corps">${lignes.map(([k, x]) => `<span class="muted">${k}</span><span>${x}</span>`).join('')}</div></div>`;
+    contenu = `<div class="ic-grille">
+      ${carte('📞', 'Contact', '#0ea5e9', [
+        ['Téléphone', v(e.tel && `<a href="tel:${esc(e.tel)}">${esc(e.tel)}</a>`)],
+        ['E-mail', v(e.email && `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>`)],
+        ['Adresse', v(esc([e.adresse, [e.cp, e.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')))]])}
+      ${carte('🪪', 'Identité', '#8b5cf6', [
+        ['Naissance', v(e.naissance && fmtDate(e.naissance))],
+        ['Lieu de naissance', v(esc(e.lieuNaissance || ''))],
+        ['N° NEPH', v(esc(e.neph || ''))],
+        ['Code e-photo', v(esc(e.ephotoCode || ''))]])}
+      ${carte('🏍️', 'Formation', '#f97316', [
+        ['Auto-école', v(esc(a?.nom || ''))],
+        ['Formation', v(esc(e.formation || ''))],
+        ['Il roule sur', VEHICULES[vehiculeHabituel(e.id)]],
+        ['Code obtenu le', v(e.code && fmtDate(e.code))],
+        ...(e.heuresPrevues ? [['Heures prévues', esc(e.heuresPrevues) + ' h']] : []),
+        ['Statut', esc(STATUTS_ELEVE[e.statut] || '')]])}
+    </div>
+    ${e.notes ? `<div class="ic-carte ic-notes" style="--c:#64748b"><div class="ic-tete">📝 Notes</div><div class="ic-texte">${esc(e.notes).replace(/\n/g, '<br>')}</div></div>` : ''}
     <button class="btn" style="margin-top:12px" data-action="editEleve" data-id="${id}">✏️ Modifier</button>`;
   }
 
