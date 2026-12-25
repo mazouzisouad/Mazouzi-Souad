@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · page Paiements : grandes cartes, boutons dans ⋯';
+const APP_VERSION = '2026-12-25 · sans les phrases d aide du planning';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -840,8 +840,7 @@ function viewPlanning() {
     }
     return `<div class="pl-avec-eleve"><aside class="pl-aside">${miniCalendrier()}${panneauEleve(e, semaine ? lundi : UI.date, semaine ? 6 : 1)}</aside><div class="pl-main">${grille}</div></div>`;
   })()}
-  <p class="muted small" style="margin-top:8px">${moni ? 'Cliquez sur une leçon ou un examen pour voir les élèves et noter les présences ou les résultats.' : 'Cliquez sur une case vide pour placer une leçon ou un examen · Cliquez dessus pour ajouter un élève, noter les présences ou les résultats · Faites-la glisser pour la déplacer (sur tablette : appuyez un instant puis glissez).'}
-  &nbsp; ${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;
+  <p class="muted small" style="margin-top:8px">${DB.agences.length > 1 ? DB.agences.map((a) => `<span class="dot" style="background:${esc(a.couleur)}"></span>${esc(a.nom)}`).join(' &nbsp; ') : ''}</p>`;
 }
 
 // Panneau à gauche : l'élève choisi (comme dans AGX) — ses infos, ses leçons, et on clique pour lui en placer
@@ -873,7 +872,6 @@ function panneauEleve(e, du, nbJours) {
     <div class="pa-type">${['plateau', 'circulation'].map((t) => `<button type="button" class="${typePose(e.id) === t ? 'on' : ''} ${t}" data-action="plTypePose" data-t="${t}" data-id="${e.id}">${ICONE_TYPE[t]} ${TYPES[t].label}</button>`).join('')}</div>
     <div class="pa-mode">${Object.entries(MODES_POSE).map(([k, l]) => `<button type="button" class="${modePose(e.id) === k ? 'on' : ''} ${k}" data-action="plModePose" data-m="${k}" data-id="${e.id}">${l}</button>`).join('')}</div>
     <button class="pa-trouver" data-action="trouverCreneau" data-id="${e.id}">✨ Trouve-moi un créneau</button>
-    <div class="pa-conseil">Sélectionnez un créneau (clic, ou glissez pour choisir la durée), puis <b>double-clic</b> dessus : le rendez-vous est posé en <b>${TYPES[typePose(e.id)].label.toLowerCase()}${modePose(e.id) !== 'lecon' ? ' · ' + MODES_POSE[modePose(e.id)].replace(/^\S+\s/, '').toLowerCase() : ''}</b>.</div>
     ${(() => { const nv = rdvNouveaux(e.id).length; return nv ? `<button class="pa-carte-nouv" data-action="carteRdv" data-id="${e.id}" title="Ces rendez-vous ne lui ont pas encore été envoyés"><span>📇</span><span><b>${nv} nouveau${nv > 1 ? 'x' : ''} RDV</b> pas encore envoyé${nv > 1 ? 's' : ''}<small>Envoyer sa carte de RDV ›</small></span></button>` : ''; })()}
     <div class="lbl" style="margin:10px 0 4px">Prochaines leçons</div>
     ${aVenir.length ? aVenir.map(ligne).join('') : '<p class="small muted" style="margin:0">Aucune leçon à venir.</p>'}
