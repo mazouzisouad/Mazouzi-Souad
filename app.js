@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · J-x avant examen sur les cases';
+const APP_VERSION = '2026-12-25 · fiche : lignes absent / excusé / examen en couleur';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2760,7 +2760,8 @@ function viewFiche(id) {
         const p = s.eleves.find((x) => x.eleveId === id);
         const cls = { present: 'ok', admis: 'ok', valide: 'ok', absent: 'bad', ajourne: 'bad', nonexam: 'bad', nonvalide: 'bad', excuse: 'warn', prevu: '' }[p.statut];
         const annPref = s.annule && p.statut === 'prevu'; // examen annulé par la préfecture : il ne l'a pas passé
-        return `<tr class="clickable ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
+        const fond = p.statut === 'absent' ? 'l-absent' : p.statut === 'excuse' ? 'l-excuse' : isExam(s.type) ? 'l-exam' : ''; // couleur de la ligne
+        return `<tr class="clickable ${fond} ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
           <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}${modeDe(s, id) === 'offerte' ? ' <span class="badge ok">🎁 Offerte</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
