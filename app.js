@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · recherche : planifier, appeler, WhatsApp';
+const APP_VERSION = '2026-12-25 · J-x avant examen sur les cases';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1208,6 +1208,15 @@ function finiePlanning(date, fin) {
   const n = new Date(); return toMin(fin) <= n.getHours() * 60 + n.getMinutes();
 }
 const etiquetteANoter = '<span class="tag-anoter">⚠️ présence ?</span>';
+// Leçon d'un élève qui passe l'examen dans 7 jours ou moins : « 🎓 J-2 »
+function etiquetteJx(s, eid) {
+  if (categorie(s.type) !== 'lecon') return '';
+  const ex = DB.seances.filter((x) => isExam(x.type) && !x.annule && x.date >= s.date && x.eleves.some((q) => q.eleveId === eid && q.statut === 'prevu'))
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!ex) return '';
+  const j = Math.round((parseISO(ex.date) - parseISO(s.date)) / 864e5);
+  return j <= 7 ? `<span class="tag-jx" title="${TYPES[ex.type].label} le ${fmtDate(ex.date)} à ${ex.debut}">🎓 ${j === 0 ? 'Jour J' : 'J-' + j}</span>` : '';
+}
 function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const d0 = debutPlanning(s);
   const top = ((toMin(d0) - hMin) / 30) * ROW_H;
@@ -1232,7 +1241,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
       : m === 'prepa' ? '<span class="tag-el prepa"><span class="long">🎯 Prépa examen</span><span class="court">🎯 Prépa ex.</span></span>'
       : m === 'evaluation' ? '<span class="tag-el evaluation"><span class="long">🧭 Évaluation de départ</span><span class="court">🧭 Évaluation</span></span>'
       : m === 'offerte' ? '<span class="tag-el offerte">🎁 Offerte</span>' : '';
-    return `<div class="ag-el ${barre ? 'abs' : ''} ${manque ? 'heures-manque' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}${manque}</div>`;
+    return `<div class="ag-el ${barre ? 'abs' : ''} ${manque ? 'heures-manque' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="--a:${esc(a?.couleur || '#94a3b8')}"><span class="ini">${esc((e?.prenom || eleveCourt(e) || '?').trim()[0]?.toUpperCase() || '?')}</span>${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}${tag}${manque}${etiquetteJx(s, p.eleveId)}</div>`;
   }).join('');
   const nbBlancs = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'blanc').length : 0;
   const nbPrepa = categorie(s.type) === 'lecon' ? s.eleves.filter((p) => modeP(s, p) === 'prepa').length : 0;
@@ -1286,6 +1295,7 @@ function blocCoteACote(s, top, height, cap, etroit) {
     return `<div class="ag-carte ${etat} ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}</div>
+      ${etiquetteJx(s, p.eleveId)}
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
       ${etat === 'a-noter' ? etiquetteANoter : ''}
     </div>`;

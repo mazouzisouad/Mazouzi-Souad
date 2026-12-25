@@ -1992,3 +1992,7 @@ td .tr-barre { width: 70px; }
 .rg-act { display: flex; gap: 5px; padding-right: 6px; flex-shrink: 0; }
 .rg-act > * { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; font-size: 17px; text-decoration: none; cursor: pointer; padding: 0; }
 .rg-act > *:hover { border-color: #94a3b8; }
+
+/* Examen dans 7 jours ou moins */
+.tag-jx { display: inline-block; align-self: flex-start; background: #dc2626; color: #fff; font-weight: 800; font-size: 10.5px; line-height: 15px; border-radius: 6px; padding: 0 5px; margin: 2px 0 0 3px; white-space: nowrap; }
+.ag-carte .tag-jx { margin-left: 0; }
