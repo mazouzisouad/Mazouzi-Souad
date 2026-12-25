@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · barre du planning sur une ligne';
+const APP_VERSION = '2026-12-25 · sans passerelle';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
