@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · fiche : lignes absent / excusé / examen en couleur';
+const APP_VERSION = '2026-12-25 · fiche : bouton WhatsApp';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2818,7 +2818,7 @@ function viewFiche(id) {
       <div>
         <h1>${esc(e.prenom)} ${esc(e.nom.toUpperCase())}</h1>
         <div class="row" style="margin-top:4px">${agenceBadge(a)} <span class="muted">${esc(e.formation || '')}</span> <span class="badge veh-${vehiculeHabituel(e.id)}" title="Se change avec ✏️">${VEHICULES[vehiculeHabituel(e.id)]}</span>
-          ${e.tel ? `<a class="muted" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a>` : ''}</div>
+          ${e.tel ? `<a class="muted" href="tel:${esc(e.tel)}">📞 ${esc(e.tel)}</a> <a class="btn-wa" href="https://wa.me/${phoneIntl(e.tel)}" target="_blank" rel="noopener" title="Écrire sur WhatsApp">🟢 WhatsApp</a>` : ''}</div>
         ${postitHtml(e, true)}
       </div>
       <div class="row">
