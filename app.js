@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · récap : explications derrière ⓘ';
+const APP_VERSION = '2026-12-25 · paramètres : explications derrière ⓘ';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3642,8 +3642,12 @@ function paramEnTuiles(v) {
   }
   for (const x of infos) x.c.hidden = x !== choisi;
   grille.classList.add('param-seule');
+  // les longues explications passent derrière ⓘ (les avertissements ⚠️ restent visibles)
+  const expl = [...choisi.c.querySelectorAll('p.muted, p.small')].filter((x) => x.textContent.trim().length > 70 && !/^⚠️/.test(x.textContent.trim()) && !x.closest('.alert'));
+  expl.forEach((x) => x.classList.add('rcp-expl'));
+  if (UI.paramInfo) choisi.c.classList.add('voir-info');
   const r = document.createElement('div'); r.className = 'param-retour';
-  r.innerHTML = `<button type="button" class="btn" data-action="paramRetour">◀ Paramètres</button><span class="param-titre">${choisi.ico} ${esc(choisi.lib)}</span>`;
+  r.innerHTML = `<button type="button" class="btn" data-action="paramRetour">◀ Paramètres</button><span class="param-titre">${choisi.ico} ${esc(choisi.lib)}</span>${expl.length ? `<button type="button" class="rcp-i ${UI.paramInfo ? 'on' : ''}" data-action="paramInfo" title="Explications">ⓘ</button>` : ''}`;
   grille.before(r);
 }
 function viewParametres() {
@@ -4639,7 +4643,8 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
-  paramOuvrir(d) { UI.paramSection = d.cle; render(); window.scrollTo(0, 0); },
+  paramOuvrir(d) { UI.paramSection = d.cle; UI.paramInfo = false; render(); window.scrollTo(0, 0); },
+  paramInfo() { UI.paramInfo = !UI.paramInfo; render(); },
   paramRetour() { UI.paramSection = null; render(); window.scrollTo(0, 0); },
   voirANoter() { openANoter(); },
   anoterTous(d) {
