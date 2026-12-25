@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-24 · carte RDV : message court aussi en partage et en copie';
+const APP_VERSION = '2026-12-25 · leçons passées grisées, présence à noter en orange';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -1152,6 +1152,13 @@ function choixHoraire(p, i) {
   return `<select class="horaire-el ${hz.partiel ? 'partiel' : ''}" data-on-change="setHoraireEleve" data-i="${i}" aria-label="Horaire de l'élève">${opts.map(([v, l]) => `<option value="${v}" ${v === cle ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 const nrmTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// Leçon terminée ? (pour la griser) ; présence pas notée = elle reste en couleur avec « ⚠️ présence ? »
+function finiePlanning(date, fin) {
+  const auj = todayISO();
+  if (date !== auj) return date < auj;
+  const n = new Date(); return toMin(fin) <= n.getHours() * 60 + n.getMinutes();
+}
+const etiquetteANoter = '<span class="tag-anoter">⚠️ présence ?</span>';
 function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const d0 = debutPlanning(s);
   const top = ((toMin(d0) - hMin) / 30) * ROW_H;
@@ -1184,7 +1191,8 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
   const resume = (nbBlancs ? ` <span class="tag-blancs resume-mode">📝 ${nbBlancs} blanc${nbBlancs > 1 ? 's' : ''}</span>` : '') + (nbPrepa ? ` <span class="tag-prepa resume-mode">🎯 ${nbPrepa} prépa</span>` : '');
   return `
   ${(() => { blocSeance.ajout = ajoutADroite && categorie(s.type) === 'lecon' && !estMoniteur() && n < cap; return ''; })()}
-  <div class="ag-bloc ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
+  ${(() => { const fini = !s.annule && finiePlanning(s.date, s.fin); blocSeance.etat = !fini ? '' : n && s.eleves.some((q) => q.statut === 'prevu') ? 'a-noter' : 'passee'; return ''; })()}
+  <div class="ag-bloc ${blocSeance.etat} ${s.type} ${s.annule ? 'annule' : ''} ${s.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'contient-sel' : ''} ${blocSeance.ajout ? 'avec-ajout' : ''} ${categorie(s.type) === 'lecon' && n < cap && !estMoniteur() ? 'a-place' : ''}" style="top:${top + 1}px;height:${height}px" data-action="editSeance" data-id="${s.id}">
     <div class="ag-bloc-top"><span class="ag-type"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i><span>${isExam(s.type) && d0 !== s.debut ? `<span class="ag-rdvh">RDV ${d0}</span> · 🎓 ${s.debut}` : s.debut}<span class="ag-nomtype"> · ${isExam(s.type) ? (d0 !== s.debut ? '' : '🎓 ') + TYPES[s.type].label : TYPES[s.type].short}</span></span>${resume}</span>${placesRonds(n, isExam(s.type) ? placesAffichees(s) : cap)}</div>
     ${s.annule ? `<div class="ag-annule">🚫 ANNULÉ ${esc(s.annule.par ? 'par la ' + s.annule.par : '')}</div>` : ''}
     <div class="ag-els ${isExam(s.type) || nbBlancs || nbPrepa || nbEval || s.eleves.some((p) => horaireP(s, p).partiel) ? 'en-lignes' : ''}">${noms}</div>
@@ -1192,6 +1200,7 @@ function blocSeance(s, hMin, coteACote, ajoutADroite) {
     ${isExam(s.type) && s.lieu ? `<div class="ag-lieu">📍 ${esc(s.lieu)}</div>` : ''}
     ${isExam(s.type) && byId('agences', s.agenceRdv) ? `<div class="ag-rdv" style="--a:${esc(byId('agences', s.agenceRdv).couleur || '#94a3b8')}" title="Places réservées sur le compte RdvPermis de cette auto-école">🎫 RdvPermis ${esc(byId('agences', s.agenceRdv).nom)}</div>` : ''}
     ${blocSeance.ajout ? colonneAjout(s, n, n + 1).replace(/class="ag-ajout" style="[^"]*"/, 'class="ag-ajout a-droite"') : ''}
+    ${blocSeance.etat === 'a-noter' ? etiquetteANoter : ''}
   </div>`;
 }
 
@@ -1215,18 +1224,21 @@ function blocCoteACote(s, top, height, cap, etroit) {
     const res = ['valide', 'admis'].includes(p.statut) ? ' ✅' : ['nonvalide', 'ajourne'].includes(p.statut) ? ' ❌' : p.statut === 'nonexam' ? ' ⛔' : '';
     const t = ((toMin(hz.debut) - toMin(s.debut)) / 30) * ROW_H;
     const h = Math.max(ROW_H, ((toMin(hz.fin) - toMin(hz.debut)) / 30) * ROW_H) - 3;
+    const etat = finiePlanning(s.date, hz.fin) ? (p.statut === 'prevu' ? 'a-noter' : 'passee') : '';
     if (isExam(s.type)) {
-      return `<div class="ag-carte exam ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
+      return `<div class="ag-carte exam ${etat} ${baseDe(s.type)} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · examen ${TYPES[s.type].label.toLowerCase()} ${s.debut}${s.lieu ? ' · ' + esc(s.lieu) : ''}">
       <div class="c-h"><i>🎓</i>${s.debut}</div>
       <div class="c-n">${nomCase(e)}${res}</div>
       <div class="c-t">Examen ${baseDe(s.type) === 'plateau' ? 'plateau' : 'circu'}</div>
       ${s.lieu && !etroit ? `<div class="c-lieu">📍 ${esc(s.lieu)}</div>` : ''}
+      ${etat === 'a-noter' ? etiquetteANoter : ''}
     </div>`;
     }
-    return `<div class="ag-carte ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
+    return `<div class="ag-carte ${etat} ${baseDe(s.type)} ${m} ${barre ? 'abs' : ''} ${p.eleveId === UI.eleveSel ? 'sel' : ''}" data-action="caseEleve" data-id="${s.id}" data-eid="${p.eleveId}" style="left:calc(${(voieEl[i] * 100) / lanes}% + 1px);width:calc(${100 / lanes}% - 3px);top:${t}px;height:${h}px;--a:${esc(a?.couleur || '#94a3b8')}" title="${esc(eleveNom(e))} · ${hz.debut}–${hz.fin}${e?.postit ? ' · 📌 ' + esc(e.postit) : ''}">
       <div class="c-h"><i>${ICONE_TYPE[baseDe(s.type)] || '🏍️'}</i>${hz.partiel ? `${heureCourte(hz.debut)}-${heureCourte(hz.fin)}` : hz.debut}</div>
       <div class="c-n">${vehiculeP(p) === 'scooter' ? '<span class="scoot" title="Maxi scooter">🛵</span>' : ''}${nomCase(e)}${res}</div>
       ${MOTS[m] ? `<div class="c-t">${etroit ? MOTS[m].split(' ')[0] : MOTS[m]}</div>` : ''}
+      ${etat === 'a-noter' ? etiquetteANoter : ''}
     </div>`;
   }).join('');
   return `
@@ -4621,3 +4633,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     rechargee = true; location.reload();
   });
 }
+
+// Planning ouvert : toutes les 5 minutes on redessine (ligne de l'heure, leçons terminées grisées)
+setInterval(() => {
+  if (document.hidden || UI.view !== 'planning' || document.querySelector('.modal') || GLISSE.actif || TRACE.actif || TRACE.selection) return;
+  const y = window.scrollY, ag = document.querySelector('#agenda'), x = ag ? ag.scrollLeft : 0;
+  render(); window.scrollTo(0, y); const ag2 = document.querySelector('#agenda'); if (ag2) ag2.scrollLeft = x;
+}, 5 * 60 * 1000);
