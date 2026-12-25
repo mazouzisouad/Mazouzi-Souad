@@ -1928,3 +1928,13 @@ td .tr-barre { width: 70px; }
 .ag-bloc.passee:not(.ag-cote), .ag-carte.passee { opacity: .45; filter: grayscale(.6); }
 .ag-bloc.a-noter:not(.ag-cote), .ag-carte.a-noter { outline: 3px solid #f59e0b; outline-offset: -1px; }
 .tag-anoter { position: absolute; left: 5px; bottom: 3px; background: #f59e0b; color: #fff; font-weight: 700; font-size: 10px; line-height: 14px; border-radius: 6px; padding: 0 5px; pointer-events: none; white-space: nowrap; z-index: 1; }
+/* Paiements : 3 grandes cartes */
+.pay-tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+.pt-t { color: #fff; border-radius: 18px; padding: 16px 20px; box-shadow: 0 6px 0 rgba(15,23,42,.08); display: flex; flex-direction: column; }
+.pt-t i { font-style: normal; font-size: 24px; }
+.pt-t b { font-size: 28px; font-weight: 800; margin-top: 4px; }
+.pt-t span { font-weight: 600; opacity: .95; }
+.pt-t.vert { background: linear-gradient(135deg, #10b981, #059669); }
+.pt-t.orange { background: linear-gradient(135deg, #f97316, #ef4444); }
+.pt-t.violet { background: linear-gradient(135deg, #8b5cf6, #6366f1); }
+@media (max-width: 640px) { .pay-tuiles { grid-template-columns: 1fr; gap: 8px; } .pt-t b { font-size: 22px; } }

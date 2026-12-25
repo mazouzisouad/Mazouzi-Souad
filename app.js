@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · page Élèves : boutons dans ⋯';
+const APP_VERSION = '2026-12-25 · page Paiements : grandes cartes, boutons dans ⋯';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -757,6 +757,18 @@ function openMenuEleves() {
       <button class="btn" data-action="${pre ? 'voirPreinscriptions' : 'qrInscription'}">📱 QR inscription${pre ? ` <span class="count">${pre}</span>` : ''}</button>
       <button class="btn" data-action="annonce">📢 Message à tous</button>
       <button class="btn" data-action="importEleves">📥 Importer des élèves</button>
+    </div>`,
+    foot: '<button class="btn" data-action="closeModal">Fermer</button>',
+  });
+}
+function openMenuPaiements(debut) {
+  openModal({
+    title: 'Plus',
+    body: `<div class="menu-pl">
+      <button class="btn" data-action="newFacture">🧾 Faire une facture</button>
+      <button class="btn" data-action="openReprise">🧾 Reprise des paiements</button>
+      <button class="btn" data-action="exportComptable">⬇️ Export comptable</button>
+      <label class="field"><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut || '')}" data-on-change="debutComptes" title="Les élèves qui conduisent depuis cette date sont comptés en entier (même avant) ; les anciens qui ne conduisent plus ne sont pas comptés"></label>
     </div>`,
     foot: '<button class="btn" data-action="closeModal">Fermer</button>',
   });
@@ -2964,16 +2976,13 @@ function viewPaiements() {
     <h1>Paiements</h1>
     <div class="spacer"></div>
     ${agenceSelect(UI.filtreAgence, 'filtreAgence')}
-    <button class="btn" data-action="openReprise" title="Saisir ce que les élèves ont déjà payé avant Go Moto">🧾 Reprise des paiements</button>
-    <button class="btn" data-action="exportComptable">⬇️ Export comptable</button>
-    <button class="btn" data-action="newFacture">🧾 Facture</button>
     <button class="btn primary" data-action="newPaiement">💶 Encaisser</button>
+    <button class="btn pastille-pl plus" data-action="menuPaiements" data-debut="${esc(debut)}" title="Facture, reprise des paiements, export comptable">⋯</button>
   </div>
-  <div class="mini-stats card" style="margin-bottom:14px">
-    <div><span>Encaissé ce mois</span><strong>${eur(encMois)}</strong></div>
-    <div><span>Reste à encaisser</span><strong style="color:var(--bad)">${eur(impayes)}</strong></div>
-    <div><span>Heures posées non payées</span><strong style="color:var(--bad)">${eur(nonPayees)}</strong></div>
-    <div><span>Compté à partir du</span><input type="date" class="debut-comptes" value="${esc(debut)}" data-on-change="debutComptes" title="Les élèves qui conduisent depuis cette date sont comptés en entier (même avant) ; les anciens qui ne conduisent plus ne sont pas comptés"></div>
+  <div class="pay-tuiles">
+    <div class="pt-t vert"><i>💰</i><b>${eur(encMois)}</b><span>encaissé ce mois</span></div>
+    <div class="pt-t orange"><i>⚠️</i><b>${eur(impayes)}</b><span>reste à encaisser</span></div>
+    <div class="pt-t violet"><i>🏍️</i><b>${eur(nonPayees)}</b><span>heures posées non payées</span></div>
   </div>
   <div class="seg" style="margin-bottom:12px">
     <button class="${o === 'factures' ? 'on' : ''}" data-action="ongletPaiements" data-o="factures">Factures</button>
@@ -4493,6 +4502,7 @@ const ACTIONS = {
   },
   menuPlanning() { openMenuPlanning(); },
   menuEleves() { openMenuEleves(); },
+  menuPaiements(d) { openMenuPaiements(d.debut); },
   async cloudLogout() { if (confirm(`Se déconnecter (${Cloud.user ? Cloud.user.email : ''}) ?`)) await Cloud.logout(); },
   async cloudUpload() {
     try { await Cloud.upload(DB); toast('Données envoyées en ligne ✅'); render(); }
