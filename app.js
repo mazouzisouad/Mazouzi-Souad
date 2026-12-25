@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · paiements : caisse du jour';
+const APP_VERSION = '2026-12-25 · fiche : dernière leçon il y a X jours';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2839,7 +2839,17 @@ function viewFiche(id) {
       return `<div class="fiche-tuiles">
       <div class="ft violet"><i>🏍️</i><b>${fmtH(h.plateau + h.circulation)} faites</b>
         <span>+ ${fmtH(h.aVenir)} à venir · plateau ${fmtH(h.plateau)} · circu ${fmtH(h.circulation)}${h.evaluation ? ` · 🧭 éval ${fmtH(h.evaluation)}` : ''}</span>
-        ${h.aNoter ? `<em title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites">⚠️ ${fmtH(h.aNoter)} présence à noter</em>` : ''}</div>
+        ${h.aNoter ? `<em title="Leçons passées dont la présence n'a pas été notée : elles sont comptées comme faites">⚠️ ${fmtH(h.aNoter)} présence à noter</em>` : ''}
+        ${(() => { // pas de leçon depuis plus de 2 semaines (et rien de prévu) : à relancer
+          if (e.statut && e.statut !== 'en_cours') return '';
+          const auj = todayISO();
+          const sts = eleveSeances(id).filter((s) => !s.annule && s.eleves.some((q) => q.eleveId === id && q.statut !== 'excuse'));
+          if (sts.some((s) => s.date >= auj)) return '';
+          const der = sts.filter((s) => s.date < auj).map((s) => s.date).sort().pop();
+          if (!der) return '';
+          const j = Math.round((parseISO(auj) - parseISO(der)) / 864e5);
+          return j > 14 ? `<em title="Aucune leçon prévue">⚠️ dernière leçon il y a ${j} jours</em>` : '';
+        })()}</div>
       <div class="ft rouge"><i>🎓</i><b>${px ? `${fmtDate(px.date).slice(0, 5)} à ${px.debut}` : 'Pas d\'examen prévu'}</b>
         <span>${px ? TYPES[px.type].label.toLowerCase() : ''}</span>${etats ? `<div class="ft-l">${etats}</div>` : ''}
         ${prochains.map((x) => `<div class="ft-tags">${alerteHeures(id, x)} ${alertePaiementExamen(id, x.type)} ${prepBadge(preparation(id, x))}</div>`).join('')}
