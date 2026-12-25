@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · onglets de la fiche en grands boutons';
+const APP_VERSION = '2026-12-25 · mêmes onglets partout';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2571,11 +2571,11 @@ function seanceConflicts(s) {
    --------------------------------------------------------------------- */
 function ongletsEleves() {
   const n = repassages().filter((r) => !r.programme && (!UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)).length;
-  return `<div class="seg" style="margin-bottom:12px">
-    <button class="${UI.ongletEleves === 'tous' ? 'on' : ''}" data-action="ongletEleves" data-o="tous">Tous les élèves</button>
-    <button class="${UI.ongletEleves === 'repassage' ? 'on' : ''}" data-action="ongletEleves" data-o="repassage">En attente de repassage ${n ? `<span class="count">${n}</span>` : ''}</button>
-    <button class="${UI.ongletEleves === 'prets' ? 'on' : ''}" data-action="ongletEleves" data-o="prets">Prêts pour l'examen ${(() => { const n = pretsPourExamen().filter((r) => !r.exam && (!UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)).length; return n ? `<span class="count">${n}</span>` : ''; })()}</button>
-    <button class="${UI.ongletEleves === 'examens' ? 'on' : ''}" data-action="ongletEleves" data-o="examens">Examens à venir ${placesLibres() ? `<span class="count">${placesLibres()}</span>` : ''}</button>
+  return `<div class="fiche-onglets" style="margin:0 0 12px">
+    <button class="${UI.ongletEleves === 'tous' ? 'on' : ''}" data-action="ongletEleves" data-o="tous">👥 Tous les élèves</button>
+    <button class="${UI.ongletEleves === 'repassage' ? 'on' : ''}" data-action="ongletEleves" data-o="repassage">🔁 En attente de repassage ${n ? `<span class="count">${n}</span>` : ''}</button>
+    <button class="${UI.ongletEleves === 'prets' ? 'on' : ''}" data-action="ongletEleves" data-o="prets">🎯 Prêts pour l'examen ${(() => { const n = pretsPourExamen().filter((r) => !r.exam && (!UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)).length; return n ? `<span class="count">${n}</span>` : ''; })()}</button>
+    <button class="${UI.ongletEleves === 'examens' ? 'on' : ''}" data-action="ongletEleves" data-o="examens">🎓 Examens à venir ${placesLibres() ? `<span class="count">${placesLibres()}</span>` : ''}</button>
     <button class="${UI.ongletEleves === 'endormis' ? 'on' : ''}" data-action="ongletEleves" data-o="endormis">😴 Endormis ${(() => { const n = nbEndormis(); return n ? `<span class="count">${n}</span>` : ''; })()}</button>
   </div>`;
 }
@@ -3057,10 +3057,10 @@ function viewPaiements() {
     <div class="pt-t orange"><i>⚠️</i><b>${eur(impayes)}</b><span>reste à encaisser</span></div>
     <div class="pt-t violet"><i>🏍️</i><b>${eur(nonPayees)}</b><span>heures posées non payées</span></div>
   </div>
-  <div class="seg" style="margin-bottom:12px">
-    <button class="${o === 'factures' ? 'on' : ''}" data-action="ongletPaiements" data-o="factures">Factures</button>
-    <button class="${o === 'encaissements' ? 'on' : ''}" data-action="ongletPaiements" data-o="encaissements">Encaissements</button>
-    <button class="${o === 'aregler' ? 'on' : ''}" data-action="ongletPaiements" data-o="aregler">À régler</button>
+  <div class="fiche-onglets" style="margin:0 0 12px">
+    <button class="${o === 'factures' ? 'on' : ''}" data-action="ongletPaiements" data-o="factures">🧾 Factures</button>
+    <button class="${o === 'encaissements' ? 'on' : ''}" data-action="ongletPaiements" data-o="encaissements">💶 Encaissements</button>
+    <button class="${o === 'aregler' ? 'on' : ''}" data-action="ongletPaiements" data-o="aregler">⚠️ À régler</button>
   </div>
   ${contenu}`;
 }
