@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · encaisser : élève en haut, mode en gros boutons';
+const APP_VERSION = '2026-12-25 · leçon : Tous présents, présence en 3 boutons';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2306,7 +2306,7 @@ function openSeance(seance) {
       </div>
       <div class="lbl">Durée</div>
       <div class="seg" id="s-duree"></div>
-      <div class="lbl row between"><span>Élèves <span id="s-cap" class="fill"></span></span></div>
+      <div class="lbl row between"><span>Élèves <span id="s-cap" class="fill"></span></span><span id="s-tous"></span></div>
       <div id="s-eleves" class="chips"></div>
       <div id="s-suggest" style="margin-top:8px"></div>
       <div id="s-picker">
@@ -2369,6 +2369,9 @@ function refreshDraft() {
     const av = toMin(draft.debut) - toMin(rdv);
     $('#s-rdvchips').innerHTML = [[0, 'Pile'], [30, '30 min avant'], [45, '45 min'], [60, '1 h avant']].map(([m, l]) => `<button type="button" data-action="setRdvAvance" data-m="${m}" class="${av === m ? 'on' : ''}">${l}</button>`).join('');
   }
+  // « Tous présents » : leçon commencée, au moins un élève pas encore noté
+  if ($('#s-tous')) $('#s-tous').innerHTML = !ex && !isBlanc(draft.type) && n && draft.date <= todayISO() && draft.eleves.some((p) => p.statut === 'prevu')
+    ? '<button type="button" class="btn small primary" data-action="tousPresents">✅ Tous présents</button>' : '';
   const capEl = $('#s-cap');
   capEl.textContent = ex ? (Number(draft.places) > 0 ? `${n}/${Math.max(Number(draft.places), n)}` : `${n}`) : `${n}/${cap}`;
   capEl.className = 'fill ' + (!ex && n >= cap ? 'full' : 'free');
@@ -2387,9 +2390,11 @@ function refreshDraft() {
         ${lecon ? `<select class="mode-sel ${m}" data-on-change="setModeEleveSel" data-i="${i}" aria-label="Ce que fait l'élève">${Object.entries(MODES_ELEVE).map(([k, l]) => `<option value="${k}" ${m === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
         ${voirHoraire ? choixHoraire(p, i) : lecon && toMin(draft.fin) - toMin(draft.debut) > 60 ? `<button type="button" class="btn small ghost" data-action="voirHoraire" data-i="${i}" title="Il ne fait qu'une partie de la leçon">⏱</button>` : ''}
         <select class="vehicule-sel ${vehiculeP(p)}" data-on-change="setVehicule" data-i="${i}" aria-label="Moto ou maxi scooter">${Object.entries(VEHICULES).map(([k, l]) => `<option value="${k}" ${vehiculeP(p) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <select data-on-change="setPresence" data-i="${i}" class="presence ${p.statut}" aria-label="Présence">
+        ${statutsEleve(draft, p) === STATUTS_PRESENCE
+          ? `<span class="pres-btns">${[['present', '✅ Présent'], ['absent', '❌ Absent'], ['excuse', '🟡 Excusé']].map(([k, l]) => `<button type="button" class="${p.statut === k ? 'on ' + k : ''}" data-action="setPresBtn" data-i="${i}" data-s="${k}" title="${k === 'absent' ? 'Absent : la leçon est due' : ''}">${l}</button>`).join('')}</span>`
+          : `<select data-on-change="setPresence" data-i="${i}" class="presence ${p.statut}" aria-label="Présence">
           ${Object.entries(statutsEleve(draft, p)).map(([k, l]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${l}</option>`).join('')}
-        </select>
+        </select>`}
         ${draft.id ? `<button class="btn small ghost" data-action="suiviDepuisSeance" data-eleve="${p.eleveId}" title="Fiche de suivi">📋</button>` : ''}
         <button class="btn small ghost es-suppr" data-action="removeEleve" data-i="${i}" title="Retirer de la leçon" aria-label="Retirer ${esc(eleveNom(e))} de la leçon">🗑️</button>
       </span>
@@ -4093,6 +4098,17 @@ const ACTIONS = {
     if (p.factureId && !confirm('Cette leçon est déjà facturée pour cet élève. La retirer quand même ?')) return;
     draft.eleves.splice(+d.i, 1);
     refreshDraft();
+  },
+  setPresBtn(d) {
+    readDraft();
+    const p = draft.eleves[+d.i]; p.statut = p.statut === d.s ? 'prevu' : d.s; // 2e appui : on revient à « prévu »
+    refreshDraft(); renderSuggestions();
+    if (p.statut === 'excuse' && $('#s-suggest .result')) toast('Une place s\'est libérée : voyez les élèves proposés en bas 💡');
+  },
+  tousPresents() {
+    readDraft();
+    for (const p of draft.eleves) if (p.statut === 'prevu' && statutsEleve(draft, p) === STATUTS_PRESENCE) p.statut = 'present';
+    refreshDraft(); renderSuggestions();
   },
   setPresence(d, el) {
     draft.eleves[+d.i].statut = el.value; el.className = 'presence ' + el.value;
