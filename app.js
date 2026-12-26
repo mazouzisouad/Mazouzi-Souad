@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-25 · paramètres : explications derrière ⓘ';
+const APP_VERSION = '2026-12-26 · supprimer un élève même avec paiements';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -4379,12 +4379,21 @@ const ACTIONS = {
     render();
   },
   deleteEleve(d) {
-    const id = d.id;
-    if (DB.factures.some((f) => f.eleveId === id) || DB.paiements.some((p) => p.eleveId === id) || DB.contrats.some((c) => c.eleveId === id && c.statut === 'signe')) {
-      return toast('Cet élève a des factures, paiements ou un contrat signé : mettez-le plutôt en « Permis obtenu » ou « Abandon ».', true);
-    }
-    if (!confirm('Supprimer cet élève et le retirer de ses leçons ?')) return;
-    DB.eleves = DB.eleves.filter((e) => e.id !== id);
+    const id = d.id; const e = byId('eleves', id); if (!e) return;
+    const nf = DB.factures.filter((f) => f.eleveId === id).length, np = DB.paiements.filter((p) => p.eleveId === id).length;
+    const nc = DB.contrats.filter((c) => c.eleveId === id).length;
+    const nl = DB.seances.filter((s) => s.eleves.some((p) => p.eleveId === id)).length;
+    if (nf || np || nc) {
+      // il a des papiers : on peut quand même le supprimer, après une confirmation claire
+      const liste = [np && `${np} paiement${np > 1 ? 's' : ''}`, nf && `${nf} facture${nf > 1 ? 's' : ''}`, nc && `${nc} contrat${nc > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+      if (!confirm(`⚠️ Supprimer ${eleveNom(e)} pour de bon ?\n\nIl est retiré de ses ${nl} leçon${nl > 1 ? 's' : ''}, et on supprime aussi : ${liste}.\nSes paiements ne compteront plus dans la caisse ni dans l'export comptable${nf ? ', et ses factures disparaîtront (leur numéro ne sera pas réutilisé)' : ''}.\n\nPour garder une trace, mettez-le plutôt en « Abandon ».`)) return;
+      if (!confirm(`Dernière vérification : supprimer définitivement ${eleveNom(e)} ?`)) return;
+      DB.paiements = DB.paiements.filter((p) => p.eleveId !== id);
+      DB.factures = DB.factures.filter((f) => f.eleveId !== id);
+      DB.contrats = DB.contrats.filter((c) => c.eleveId !== id);
+      if (Array.isArray(DB.suivi)) DB.suivi = DB.suivi.filter((x) => x.eleveId !== id);
+    } else if (!confirm('Supprimer cet élève et le retirer de ses leçons ?')) return;
+    DB.eleves = DB.eleves.filter((x) => x.id !== id);
     for (const s of DB.seances) s.eleves = s.eleves.filter((p) => p.eleveId !== id);
     UI.eleveOuvert = null;
     save(); closeModal(); render(); toast('Élève supprimé');
