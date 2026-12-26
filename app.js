@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-26 · supprimer un élève même avec paiements';
+const APP_VERSION = '2026-12-26 · WhatsApp : la carte en PDF';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -3518,7 +3518,10 @@ function openSendDialog({ title, doc, filename, eleve, subject, text, textMail =
           } else if (k === 'share') await navigator.share({ files: [file], title: subject, text: textMail }); // la carte est jointe : message court
           else if (k === 'mail') { downloadBlob(blob, filename); setTimeout(() => { window.location.href = mailto; }, 400); toast('PDF téléchargé : joignez-le à l\'e-mail'); }
           else if (k === 'sms') window.location.href = sms;
-          else if (k === 'wa') window.open(wa, '_blank');
+          else if (k === 'wa') {
+            // iPad / téléphone : on envoie le PDF (message court) — choisir WhatsApp puis l'élève ; sinon le texte complet
+            if (canShareFile) { try { await navigator.share({ files: [file], text: textMail }); } catch (err) { /* annulé */ } } else window.open(wa, '_blank');
+          }
           else if (k === 'download') downloadBlob(blob, filename);
           else if (k === 'open') window.open(URL.createObjectURL(blob), '_blank');
         } catch (err) {
