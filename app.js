@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-26 · WhatsApp : la carte en PDF';
+const APP_VERSION = '2026-12-26 · prêts : sans ceux qui ont une date';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -533,11 +533,12 @@ function pretsPourExamen() {
 function viewPrets() {
   const q = UI.rechercheEleve.toLowerCase();
   const list = pretsPourExamen()
+    .filter((r) => !r.exam) // déjà placé sur une date : il est dans « Examens à venir », plus ici
     .filter((r) => !UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)
     .filter((r) => !q || `${r.eleve.nom} ${r.eleve.prenom} ${r.eleve.prenom} ${r.eleve.nom}`.toLowerCase().includes(q));
   const { min, max } = DB.settings.heuresPrepa;
   const ajout = `<div class="row" style="margin-bottom:8px"><button class="btn" data-action="ajoutListeExamen" data-l="prets">+ Ajouter un élève à la main</button></div>`;
-  if (!list.length) return ajout + `<div class="card empty">Aucun élève n'a encore validé d'examen blanc.<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>` + sectionBientotPrets();
+  if (!list.length) return ajout + `<div class="card empty">${pretsPourExamen().some((r) => r.exam) ? '✅ Tous les élèves prêts ont une date d\'examen (voir « Examens à venir »).' : 'Aucun élève n\'a encore validé d\'examen blanc.'}<br><span class="small">Placez un « 📝 Examen blanc » dans le planning, puis notez « Validé ✅ » quand l'élève ne fait aucune faute éliminatoire.</span></div>` + sectionBientotPrets();
   return `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Auto-école</th><th>Épreuve</th><th>Examen blanc</th><th>Examen</th><th>Préparation (${min} à ${max}h)</th></tr></thead>
     <tbody>${list.map((r) => {
