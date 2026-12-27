@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-27 · repassage : moins de texte';
+const APP_VERSION = '2026-12-27 · repassage : sans ceux qui ont une date';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2680,6 +2680,7 @@ function openAjoutListe(liste, eleveId) {
 function viewRepassages() {
   const q = UI.rechercheEleve.toLowerCase();
   const list = repassages()
+    .filter((r) => !r.programme) // déjà remis sur une date : il est dans « Examens à venir », plus ici
     .filter((r) => !UI.filtreAgence || r.eleve.agenceId === UI.filtreAgence)
     .filter((r) => !q || `${r.eleve.nom} ${r.eleve.prenom} ${r.eleve.prenom} ${r.eleve.nom}`.toLowerCase().includes(q));
   const ligne = (r) => {
@@ -2701,7 +2702,7 @@ function viewRepassages() {
   return list.length ? `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Agence</th><th>Épreuve à repasser</th><th>Passage</th><th>Dernier examen</th><th>Examen blanc</th><th></th></tr></thead>
     <tbody>${list.map(ligne).join('')}</tbody></table></div>`
-    : ajout + '<div class="card empty">Aucun élève en attente de repassage 👍</div>';
+    : ajout + `<div class="card empty">${repassages().some((r) => r.programme) ? '✅ Tous les élèves à repasser ont une nouvelle date (voir « Examens à venir »).' : 'Aucun élève en attente de repassage 👍'}</div>`;
 }
 
 function viewEleves() {
