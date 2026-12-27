@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-26 · prêts : sans ceux qui ont une date';
+const APP_VERSION = '2026-12-27 · examens à venir en cartes';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2624,23 +2624,34 @@ const lireNvExam = () => {
 
 function viewExamens() {
   const list = examensAVenir();
-  const form = estMoniteur() ? '' : formNouvelExamen();
+  // formulaire « Ajouter un examen » replié derrière un bouton
+  const form = estMoniteur() ? '' : UI.formExamenOuvert ? formNouvelExamen()
+    : '<div style="margin-bottom:12px"><button class="btn primary" data-action="formExamenOuvrir">🎓 + Ajouter un examen</button></div>';
   if (!list.length) return form + '<div class="card empty">Aucun examen à venir.</div>';
-  return `${form}<div class="table-wrap"><table>
-    <thead><tr><th>Date</th><th>Épreuve</th><th>Centre</th><th>Moniteur</th><th>Élèves</th><th>Places</th></tr></thead>
-    <tbody>${list.map((x) => {
-      const cap = placesAffichees(x);
-      const libres = cap - x.eleves.length;
-      return `<tr class="clickable ${x.annule ? 'ex-annule' : ''}" data-action="editSeance" data-id="${x.id}">
-        <td><strong>${fmtDate(x.date)}</strong> ${x.debut}${x.annule ? '<div><span class="badge bad">🚫 annulé (préfecture)</span></div>' : ''}</td>
-        <td><span class="badge ${x.type}">${TYPES[x.type].label}</span></td>
-        <td>${esc(x.lieu || '—')}</td>
-        <td>${esc(moniteurNom(byId('moniteurs', x.moniteurId)))}</td>
-        <td>${x.eleves.map((p) => `<div>${esc(eleveNom(byId('eleves', p.eleveId)))} ${p.statut === 'prevu' && !x.annule ? alerteHeures(p.eleveId, x) + ' ' + alertePaiementExamen(p.eleveId, x.type) + ' ' + prepBadge(preparation(p.eleveId, x)) : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
-        <td>${x.annule ? `<span class="badge bad">${x.eleves.length} à replacer</span>` : libres > 0 ? `<span class="badge warn">${libres} à attribuer</span>` : '<span class="badge ok">complet</span>'} <span class="muted small">${x.eleves.length}/${cap}</span></td>
-      </tr>`;
-    }).join('')}</tbody></table></div>
-    <p class="muted small" style="margin-top:8px">Cliquez sur un examen pour attribuer les places : les élèves en attente de repassage sont proposés en premier.</p>`;
+  const { min } = DB.settings.heuresPrepa;
+  return `${form}<div class="exav-grille">${list.map((x) => {
+    const cap = placesAffichees(x), d = parseISO(x.date);
+    const places = x.annule ? `<span class="badge bad">🚫 annulé · ${x.eleves.length} à replacer</span>`
+      : `<span class="badge ${x.eleves.length >= cap ? 'ok' : 'warn'}">${x.eleves.length}/${cap} place${cap > 1 ? 's' : ''}</span>`;
+    const lignes = x.eleves.map((p) => {
+      const e = byId('eleves', p.eleveId);
+      let tags = '';
+      if (p.statut === 'prevu' && !x.annule) {
+        const pr = preparation(p.eleveId, x), pa = paiementAvantExamen(p.eleveId, x.type);
+        tags = alerteHeures(p.eleveId, x)
+          + `<span class="badge ${pr.total >= min ? 'ok' : 'bad'}" title="Prépa examen : ${fmtH(pr.faites)} faite(s) + ${fmtH(pr.prevues)} prévue(s)">🎯 ${pr.total >= min ? fmtH(pr.total) : 'prépa ' + fmtH(pr.total)}</span>`
+          + `<span class="badge ${pa.ok ? 'ok' : 'bad'}" title="${pa.ok ? 'Payé avant l\'examen' : 'Manque ' + eur(pa.manque) + ' avant l\'examen'}">💶 ${pa.ok ? '✓' : Math.round(pa.manque) + ' €'}</span>`;
+      } else if (p.statut !== 'prevu') tags = `<span class="badge">${esc(STATUTS_EXAMEN[p.statut] || p.statut)}</span>`;
+      return `<div class="exav-el"><b>${esc(eleveNom(e))}</b><span class="exav-tags">${tags}</span></div>`;
+    }).join('') || '<div class="muted small exav-el">Aucun élève pour l\'instant</div>';
+    return `<div class="exav-carte clickable ${x.annule ? 'ex-annule' : ''}" data-action="editSeance" data-id="${x.id}">
+      <div class="exav-date"><small>${d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').toUpperCase()}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '').toUpperCase()}</small><span>${x.debut}</span></div>
+      <div class="exav-corps">
+        <div class="exav-tete"><b>🎓 ${TYPES[x.type].label}</b>${places}</div>
+        <div class="small muted exav-lieu">📍 ${esc(x.lieu || '—')} · ${esc(moniteurNom(byId('moniteurs', x.moniteurId)))}</div>
+        ${lignes}
+      </div></div>`;
+  }).join('')}</div>`;
 }
 
 // « ✍️ Ajouté à la main » (+ note), avec ✕ pour l'enlever de la liste
@@ -4016,7 +4027,7 @@ const ACTIONS = {
     if (errors.length) return toast(errors[0], true);
     DB.seances.push(s); save();
     UI.nvExam = { type: s.type, mon: s.moniteurId, lieu: s.lieu, agrdv: s.agenceRdv }; // on garde l'épreuve, le moniteur et le centre pour le suivant
-    render();
+    render(); // le formulaire reste ouvert pour en ajouter un autre
     toast(`✅ ${TYPES[s.type].label} du ${fmtDate(s.date)} à ${s.debut} mis sur le planning${eleves.length ? ` (${eleves.length} élève${eleves.length > 1 ? 's' : ''})` : ''}`);
   },
   calMois(d) { const m = parseISO((UI.calMois || UI.date.slice(0, 7)) + '-01'); m.setMonth(m.getMonth() + Number(d.n)); UI.calMois = toISODate(m).slice(0, 7); render(); },
@@ -4656,6 +4667,7 @@ const ACTIONS = {
     catch (e) { toast('Impossible : ' + e.message, true); }
   },
   menuPlanning() { openMenuPlanning(); },
+  formExamenOuvrir() { UI.formExamenOuvert = true; render(); },
   paramOuvrir(d) { UI.paramSection = d.cle; UI.paramInfo = false; render(); window.scrollTo(0, 0); },
   paramInfo() { UI.paramInfo = !UI.paramInfo; render(); },
   paramRetour() { UI.paramSection = null; render(); window.scrollTo(0, 0); },
