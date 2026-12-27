@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-27 · examens à venir en cartes';
+const APP_VERSION = '2026-12-27 · repassage : moins de texte';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2700,9 +2700,7 @@ function viewRepassages() {
   const ajout = `<div class="row" style="margin-bottom:8px"><button class="btn" data-action="ajoutListeExamen" data-l="repassage">+ Ajouter un élève à la main</button></div>`;
   return list.length ? `${ajout}<div class="table-wrap"><table>
     <thead><tr><th>Élève</th><th>Agence</th><th>Épreuve à repasser</th><th>Passage</th><th>Dernier examen</th><th>Examen blanc</th><th></th></tr></thead>
-    <tbody>${list.map(ligne).join('')}</tbody></table></div>
-    <p class="muted small" style="margin-top:8px"><button class="btn small" data-action="importExamens">📥 Importer des dates d'examen (RdvPermis)</button></p>
-    <p class="muted small" style="margin-top:8px">Un élève apparaît ici dès qu'il est noté « Ajourné » ou « Absent » à un examen. Il disparaît quand il est admis au repassage.</p>`
+    <tbody>${list.map(ligne).join('')}</tbody></table></div>`
     : ajout + '<div class="card empty">Aucun élève en attente de repassage 👍</div>';
 }
 
