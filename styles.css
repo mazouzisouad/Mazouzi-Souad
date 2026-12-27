@@ -2098,3 +2098,19 @@ tr.l-exam td { background: #fdf2f8; }
 .exav-tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .exav-carte.ex-annule { opacity: .7; }
 @media (max-width: 640px) { .exav-grille { grid-template-columns: 1fr; } }
+
+/* Compte : une seule barre */
+.cb { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; }
+.cb-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cb-tete b { font-size: 21px; }
+.cb-du { color: #b91c1c; }
+.cb-ok { color: #15803d; }
+.cb-barre { display: flex; height: 18px; border-radius: 999px; overflow: hidden; margin: 12px 0 10px; background: #f1f5f9; }
+.cb-barre i, .cb-leg i { display: block; }
+.cb-barre .paye, .cb-leg i.paye { background: #10b981; }
+.cb-barre .fait, .cb-leg i.fait { background: #ef4444; }
+.cb-barre .prevu, .cb-leg i.prevu { background: repeating-linear-gradient(135deg, #fdba74 0 6px, #fed7aa 6px 12px); }
+.cb-barre .libre, .cb-leg i.libre { background: #cbd5e1; }
+.cb-leg { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; }
+.cb-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.cb-leg i { width: 11px; height: 11px; border-radius: 3px; }

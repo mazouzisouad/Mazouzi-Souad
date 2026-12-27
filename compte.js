@@ -198,6 +198,23 @@ function postesAEncaisser(eid) {
 }
 
 /* ---------- Affichage dans la fiche (onglet Compte) : simple et visuel ---------- */
+// Une seule barre : payé / fait pas payé / posé à venir / reste du forfait pas encore posé
+function barreCompte(c) {
+  const fait = Math.max(0, c.nonPayeFait), prevu = Math.max(0, c.nonPayePrevu);
+  const forfaitLibre = c.forfait ? Math.max(0, round2(c.reste - c.montantNonPaye)) : 0;
+  const tout = Math.max(0.01, c.paye + fait + prevu + forfaitLibre);
+  const w = (v) => `${(v / tout) * 100}%`;
+  const titre = c.montantNonPaye > 0.005
+    ? `<b class="cb-du">⚠️ ${eur(c.montantNonPaye)} à encaisser</b>${fait > 0.005 ? `<span class="muted">dont ${eur(fait)} déjà fait</span>` : '<span class="muted">pour les leçons à venir</span>'}`
+    : c.reste < -0.005 ? `<b class="cb-ok">✅ À jour</b><span class="muted">trop-perçu ${eur(-c.reste)}</span>`
+    : `<b class="cb-ok">✅ À jour</b><span class="muted">${c.heuresPossibles > 0.01 ? `encore ${fmtH(c.heuresPossibles)} payées à poser` : 'tout ce qui est posé est payé'}</span>`;
+  const leg = (cls, lib, m) => (m > 0.005 ? `<span><i class="${cls}"></i>${lib} <b>${eur(m)}</b></span>` : '');
+  return `<div class="cb">
+    <div class="cb-tete">${titre}</div>
+    <div class="cb-barre">${c.paye > 0.005 ? `<i class="paye" style="width:${w(c.paye)}"></i>` : ''}${fait > 0.005 ? `<i class="fait" style="width:${w(fait)}"></i>` : ''}${prevu > 0.005 ? `<i class="prevu" style="width:${w(prevu)}"></i>` : ''}${forfaitLibre > 0.005 ? `<i class="libre" style="width:${w(forfaitLibre)}"></i>` : ''}</div>
+    <div class="cb-leg">${leg('paye', 'Payé', c.paye)}${leg('fait', 'Fait, pas payé', fait)}${leg('prevu', 'Posé, à venir', prevu)}${leg('libre', 'Reste du forfait, pas encore posé', forfaitLibre)}${c.paye < 0.005 && fait < 0.005 && prevu < 0.005 && forfaitLibre < 0.005 ? '<span class="muted">Rien de posé ni de payé pour l\'instant</span>' : ''}</div>
+  </div>`;
+}
 function blocCompte(eid) {
   const c = compteEleve(eid);
   const f = c.forfait;
@@ -218,14 +235,7 @@ function blocCompte(eid) {
   const base = f && f.ajouts ? f.base : f;
   return `
   <div class="cl ${etat}">
-    <div class="cl-haut">
-      ${statut}
-      <div class="cl-tuiles">
-        <div><span>Total</span><b>${eur(c.total)}</b></div>
-        <div class="paye"><span>Payé</span><b>${eur(c.paye)}</b></div>
-        <div class="${c.reste > 0.005 ? 'reste' : 'zero'}"><span>${c.reste >= 0 ? 'Reste' : 'Trop-perçu'}</span><b>${eur(Math.abs(c.reste))}</b></div>
-      </div>
-    </div>
+    ${barreCompte(c)}
 
     <div class="cl-heures">
       <div class="cl-h-tete"><b>${fmtH(posees)}</b> posées${inclus ? (c.heuresSup > 0.01 ? ` · forfait <b>${fmtH(c.inclus)}</b> + <b>${fmtH(c.heuresSup)}</b> à l'unité` : ` sur <b>${fmtH(c.inclus)}</b>`) : ''} <span class="muted">· ${fmtH(c.heuresFaites)} faites</span></div>
