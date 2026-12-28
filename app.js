@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-28 · compte : retour aux 80 € à encaisser';
+const APP_VERSION = '2026-12-28 · nouvelle icône Go Moto';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
