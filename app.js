@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-27 · compte : une seule barre';
+const APP_VERSION = '2026-12-28 · compte : retour aux 80 € à encaisser';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
