@@ -204,7 +204,10 @@ function barreCompte(c) {
   const forfaitLibre = c.forfait ? Math.max(0, round2(c.reste - c.montantNonPaye)) : 0;
   const tout = Math.max(0.01, c.paye + fait + prevu + forfaitLibre);
   const w = (v) => `${(v / tout) * 100}%`;
-  const titre = c.montantNonPaye > 0.005
+  const totalDu = round2(Math.max(c.montantNonPaye, c.forfait ? c.reste : 0)); // avec un forfait : tout ce qu'il doit encore sur le forfait
+  const titre = c.forfait && totalDu > 0.005
+    ? `<b class="cb-du">💶 ${eur(totalDu)} à payer en tout</b><span class="muted">${c.montantNonPaye > 0.005 ? `dont ${eur(c.montantNonPaye)} déjà posé${fait > 0.005 ? ` (${eur(fait)} déjà fait)` : ''}` : 'rien de posé à payer pour l\'instant'}</span>`
+    : c.montantNonPaye > 0.005
     ? `<b class="cb-du">⚠️ ${eur(c.montantNonPaye)} à encaisser</b>${fait > 0.005 ? `<span class="muted">dont ${eur(fait)} déjà fait</span>` : '<span class="muted">pour les leçons à venir</span>'}`
     : c.reste < -0.005 ? `<b class="cb-ok">✅ À jour</b><span class="muted">trop-perçu ${eur(-c.reste)}</span>`
     : `<b class="cb-ok">✅ À jour</b><span class="muted">${c.heuresPossibles > 0.01 ? `encore ${fmtH(c.heuresPossibles)} payées à poser` : 'tout ce qui est posé est payé'}</span>`;

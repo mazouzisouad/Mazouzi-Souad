@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-27 · compte : une seule barre';
+const APP_VERSION = '2026-12-28 · forfait : total à payer en tout';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2883,8 +2883,10 @@ function viewFiche(id) {
         ${prochains.map((x) => `<div class="ft-tags">${alerteHeures(id, x)} ${alertePaiementExamen(id, x.type)} ${prepBadge(preparation(id, x))}</div>`).join('')}
         ${pret ? `<div class="ft-l">${esc(pret)}</div>` : ''}</div>
       <div class="ft ${c.montantNonPaye > 0.005 || c.reste > 0.005 ? 'orange' : 'vert'} clickable" data-action="ongletFiche" data-o="compte"><i>${c.montantNonPaye > 0.005 ? '⚠️' : '💶'}</i>
-        <b>${c.montantNonPaye > 0.005 ? eur(c.montantNonPaye) : c.reste > 0.005 ? eur(c.reste) : 'À jour ✅'}</b>
-        <span>${c.montantNonPaye > 0.005 ? 'à encaisser' : c.reste > 0.005 ? 'reste à payer' : 'rien à encaisser'} · ${c.forfait ? esc(c.forfait.libelle) : 'sans forfait'}</span></div>
+        ${c.forfait && c.reste > c.montantNonPaye + 0.005
+          ? `<b>${eur(c.reste)}</b><span>à payer en tout${c.montantNonPaye > 0.005 ? ` · dont ${eur(c.montantNonPaye)} déjà posé` : ''} · ${esc(c.forfait.libelle)}</span>`
+          : `<b>${c.montantNonPaye > 0.005 ? eur(c.montantNonPaye) : c.reste > 0.005 ? eur(c.reste) : 'À jour ✅'}</b>
+        <span>${c.montantNonPaye > 0.005 ? 'à encaisser' : c.reste > 0.005 ? 'reste à payer' : 'rien à encaisser'} · ${c.forfait ? esc(c.forfait.libelle) : 'sans forfait'}</span>`}</div>
     </div>`; })()}
     <div class="fiche-onglets">
       <button class="${o === 'lecons' ? 'on' : ''}" data-action="ongletFiche" data-o="lecons">🏍️ Leçons</button>
