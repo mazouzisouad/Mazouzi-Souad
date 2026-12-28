@@ -2114,3 +2114,18 @@ tr.l-exam td { background: #fdf2f8; }
 .cb-leg { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; }
 .cb-leg span { display: inline-flex; align-items: center; gap: 6px; }
 .cb-leg i { width: 11px; height: 11px; border-radius: 3px; }
+/* Grille de l'examen blanc */
+.grille-info { margin: -4px 0 8px; }
+.grille-partie { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.grille-titre { background: #f8fafc; font-weight: 700; padding: 8px 12px; font-size: 14px; }
+.grille-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid #f1f5f9; font-size: 14px; }
+.grille-ligne.ok { background: #f0fdf4; } .grille-ligne.ko { background: #fef2f2; }
+.grille-btns { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.grille-btns button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 9px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--ink); }
+.grille-btns button.on.ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.grille-btns button.on.ko { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.grille-fautes .grille-titre { background: #fef2f2; color: #991b1b; }
+.grille-faute { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid #f1f5f9; font-size: 14px; cursor: pointer; }
+.grille-faute input { width: auto; }
+.grille-res { margin-top: 10px; padding: 10px 14px; border-radius: 12px; font-weight: 700; background: #f1f5f9; color: var(--muted); text-align: center; }
+.grille-res.valide { background: #dcfce7; color: #166534; } .grille-res.nonvalide { background: #fee2e2; color: #991b1b; }

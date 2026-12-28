@@ -43,6 +43,7 @@ function contenuPopEleve(s, p) {
     ${seanceAMoi(s) ? seg('popStatut', statutsEleve(s, p), p.statut) : `<div class="small"><b>${esc(statutsEleve(s, p)[p.statut] || p.statut)}</b> <span class="muted">· leçon d'un autre moniteur</span></div>`}
     ${direction ? `<div class="pe-lbl">Véhicule</div>${seg('popVehicule', VEHICULES, vehiculeP(p))}` : ''}
     <div class="pe-actions">
+      ${estExamenBlanc(s, p) ? `<button type="button" class="btn small primary" data-action="popGrille" data-id="${s.id}" data-eleve="${p.eleveId}">📝 Grille</button>` : ''}
       <button type="button" class="btn small" data-action="popSuivi">📋 Suivi</button>
       ${direction ? '<button type="button" class="btn small" data-action="popFiche">👤 Fiche</button>' : ''}
       <button type="button" class="btn small" data-action="popLecon">✏️ La leçon</button>

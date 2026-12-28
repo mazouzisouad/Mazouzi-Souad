@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-28 · nouvelle icône Go Moto';
+const APP_VERSION = '2026-12-28 · grille de l examen blanc';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -2267,6 +2267,7 @@ function openSeanceMoniteur(s) {
             <select data-presence-i="${i}" class="presence ${p.statut}" ${aMoi ? '' : 'disabled'}>
               ${Object.entries(statutsEleve(s, p)).map(([k, l]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
+            ${estExamenBlanc(s, p) ? `<button class="btn small ${p.grille ? '' : 'primary'}" data-action="grilleOuvrir" data-id="${s.id}" data-eleve="${p.eleveId}" title="Grille de l'examen blanc">📝 Grille</button>` : ''}
             <button class="btn small" data-action="suiviDepuisSeance" data-eleve="${p.eleveId}" title="Fiche de suivi">📋 Suivi</button>
           </div>`;
         }).join('') : '<div class="muted small">Aucun élève inscrit.</div>'}
@@ -2443,6 +2444,7 @@ function refreshDraft() {
           : `<select data-on-change="setPresence" data-i="${i}" class="presence ${p.statut}" aria-label="Présence">
           ${Object.entries(statutsEleve(draft, p)).map(([k, l]) => `<option value="${k}" ${p.statut === k ? 'selected' : ''}>${l}</option>`).join('')}
         </select>`}
+        ${draft.id && byId('seances', draft.id) && estExamenBlanc(draft, p) ? `<button class="btn small ${p.grille ? '' : 'primary'}" data-action="grilleOuvrir" data-id="${draft.id}" data-eleve="${p.eleveId}" title="Grille de l'examen blanc">📝 Grille${p.grille ? ' ' + resumeGrille(p.grille, baseDe(draft.type)).replace(/<[^>]+>/g, '') : ''}</button>` : ''}
         ${draft.id ? `<button class="btn small ghost" data-action="suiviDepuisSeance" data-eleve="${p.eleveId}" title="Fiche de suivi">📋</button>` : ''}
         <button class="btn small ghost es-suppr" data-action="removeEleve" data-i="${i}" title="Retirer de la leçon" aria-label="Retirer ${esc(eleveNom(e))} de la leçon">🗑️</button>
       </span>
@@ -2785,7 +2787,7 @@ function viewFiche(id) {
         const fond = p.statut === 'absent' ? 'l-absent' : p.statut === 'excuse' ? 'l-excuse' : isExam(s.type) ? 'l-exam' : ''; // couleur de la ligne
         return `<tr class="clickable ${fond} ${p.statut === 'excuse' || annPref ? 'annulee' : ''}" data-action="editSeance" data-id="${s.id}">
           <td>${fmtDate(s.date)}</td><td>${horaireP(s, p).debut}–${horaireP(s, p).fin}</td>
-          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}${modeDe(s, id) === 'offerte' ? ' <span class="badge ok">🎁 Offerte</span>' : ''}</td>
+          <td><span class="badge ${s.type}">${TYPES[s.type].short}</span>${vehiculeP(p) === 'scooter' ? ' <span class="badge veh-scooter">🛵 Maxi scooter</span>' : ''}${modeDe(s, id) === 'prepa' ? ' <span class="badge prepa">🎯 Prépa exam</span>' : ''}${categorie(s.type) === 'lecon' && modeDe(s, id) === 'blanc' ? ' <span class="badge blanc_plateau">📝 Examen blanc</span>' : ''}${p.grille ? ' ' + resumeGrille(p.grille, baseDe(s.type)) : ''}${modeDe(s, id) === 'evaluation' ? ' <span class="badge">🧭 Évaluation</span>' : ''}${modeDe(s, id) === 'offerte' ? ' <span class="badge ok">🎁 Offerte</span>' : ''}</td>
           <td>${esc(moniteurNom(byId('moniteurs', s.moniteurId)))}</td>
           <td>${annPref ? `<span class="badge warn" title="Il ne l'a pas passé">🚫 Annulé par la préfecture</span>${s.annule.le ? `<div class="small muted">annulé le ${fmtDate(s.annule.le)} · pas passé</div>` : ''}` : `<span class="badge ${cls}">${statutLabelEleve(s, p)}</span>`}</td>
           ${cumul.get(s.id)?.eval || cumul.get(s.id)?.offerte ? `<td class="num" colspan="2"><span class="muted small" title="Pas comptée dans les heures">${cumul.get(s.id).offerte ? '🎁 offerte' : 'hors forfait'} (${fmtH(cumul.get(s.id).h)})</span></td></tr>`
@@ -4747,7 +4749,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS, ENDORMIS_ACTIONS, TRAME_ACTIONS, RECU_ACTIONS);
+Object.assign(ACTIONS, PROMO_ACTIONS, JOURNEE_ACTIONS, ECHEANCIER_ACTIONS, CASE_ELEVE_ACTIONS, DOUBLONS_ACTIONS, CONTRAT_ACTIONS, RAPPEL_ACTIONS, SUIVI_ACTIONS, EMAIL_ACTIONS, MOTO_ACTIONS, COMPTE_ACTIONS, IMPORT_ELEVES_ACTIONS, IMPORT_AGENDA_ACTIONS, RECAP_ACTIONS, ABSENCE_ACTIONS, SAUVEGARDE_ACTIONS, REPRISE_ACTIONS, ENTRETIEN_ACTIONS, FELICITATIONS_ACTIONS, PREINSC_ACTIONS, DOSSIER_ACTIONS, CRENEAU_ACTIONS, FERIES_ACTIONS, ANNONCE_ACTIONS, BILAN_ACTIONS, POSTIT_ACTIONS, ENDORMIS_ACTIONS, TRAME_ACTIONS, RECU_ACTIONS, GRILLE_ACTIONS);
 
 /* ---------------------------------------------------------------------
    Synchronisation en ligne
