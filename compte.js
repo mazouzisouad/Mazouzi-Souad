@@ -70,6 +70,8 @@ function compteEleve(eid, ajout) {
       // repassage (après un échec, non examinable, absent) : facturé dès qu'il est remis sur une date
       const repassagePose = p.statut === 'prevu' && !s.annule && numeroPassage(eid, s) > 1 && !repassageDejaAjoute(e, s);
       if (!repassagePose && !['admis', 'ajourne', 'nonexam', 'absent'].includes(p.statut)) continue;
+      // repassage déjà compté à la main (Encaisser › Repassage, ou « il nous doit ») : pas deux fois
+      if (numeroPassage(eid, s) > 1 && repassageDejaAjoute(e, s)) continue;
       const l = ligneSeance(s, eid);
       if (l.pu > 0) res.examens += l.pu;
       continue;
@@ -132,7 +134,10 @@ function compteEleve(eid, ajout) {
     const hForfaitDispo = Math.max(0, resteForfait);
     const enForfait = tauxF ? Math.min(hForfaitDispo, dispo / tauxF) : 0;
     const resteArgent = dispo - enForfait * (tauxF || 0);
-    res.heuresPossibles = enForfait + (resteArgent > 0 ? resteArgent / (DB.settings.tarifHeure.plateau || 45) : 0);
+    // heures en plus : au tarif circulation si le plateau est déjà obtenu
+    const plateauOk = seances.some((s) => s.type === 'exam_plateau' && s.eleves.some((q) => q.eleveId === eid && q.statut === 'admis'));
+    const tarifSuite = (plateauOk ? DB.settings.tarifHeure.circulation : DB.settings.tarifHeure.plateau) || 45;
+    res.heuresPossibles = enForfait + (resteArgent > 0 ? resteArgent / tarifSuite : 0);
   }
   // 4) total à régler à terme : le forfait + les heures en plus déjà faites + les frais
   res.total = round2((f ? Number(f.prix) || 0 : res.valeurPosee) + res.montantHeuresSup + res.examens + res.autres);

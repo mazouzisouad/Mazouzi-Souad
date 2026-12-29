@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-28 · grille de l examen blanc';
+const APP_VERSION = '2026-12-29 · repassage pas compté deux fois';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
