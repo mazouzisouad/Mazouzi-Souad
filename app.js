@@ -8,7 +8,7 @@
 'use strict';
 
 const STORAGE_KEY = 'motoplanning_v1';
-const APP_VERSION = '2026-12-29 · repassage pas compté deux fois';
+const APP_VERSION = '2026-12-30 · places comptées en même temps';
 
 const TYPES = {
   plateau: { label: 'Plateau', short: 'Plateau' },
@@ -943,7 +943,7 @@ function placerDirect(o) {
     if (categorie(l.type) !== 'lecon') return toast('Double-clic : seulement sur une leçon ou un examen (pour un examen blanc, ouvrez-le).', true);
     if (l.eleves.some((q) => q.eleveId === e.id)) return toast(`${eleveNom(e)} est déjà dans cette leçon.`, true);
     if (baseDe(l.type) !== typePose(e.id)) return toast(`Cette leçon est en ${TYPES[baseDe(l.type)].label.toLowerCase()} et vous avez choisi ${TYPES[typePose(e.id)].label.toLowerCase()} à gauche : changez le choix à gauche ou prenez un autre créneau.`, true);
-    if (l.eleves.length >= capDe(l)) return toast(`Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`, true);
+    if (o.a == null && !placeSurCreneau(l, toMin(l.debut), toMin(l.fin)) && elevesEnMemeTemps(l) >= capDe(l)) return toast(`Cette leçon est complète (${elevesEnMemeTemps(l)}/${capDe(l)} en même temps).`, true);
     let tot = toMin(l.fin) - toMin(l.debut);
     let base = l, eleves = l.eleves;
     // créneau tracé plus long que la leçon (ex. 16h-20h sur une leçon 16h-18h) : la leçon s'allonge,
@@ -988,7 +988,7 @@ function placerDirect(o) {
 // La leçon du moniteur à cette heure, si elle a encore de la place (bande libre à droite des élèves)
 function leconAvecPlace(date, mon, t) {
   const l = DB.seances.find((x) => x.date === date && x.moniteurId === mon && toMin(x.debut) <= t && t < toMin(x.fin));
-  return l && categorie(l.type) === 'lecon' && l.eleves.length < capDe(l) ? l : null;
+  return l && categorie(l.type) === 'lecon' && placeSurCreneau(l, t, t + 30) ? l : null;
 }
 function selectionnerCreneau(d) {
   const debut = toMin(d.t);
@@ -1613,7 +1613,7 @@ function bougerTrace(y) {
   const touches = DB.seances.filter((x) => x.date === g.col.dataset.date && x.moniteurId === g.col.dataset.mon && toMin(x.debut) < b && a < toMin(x.fin));
   // une seule leçon sous le tracé, avec de la place : on y ajoute l'élève (refus seulement si elle est complète)
   const l = touches.length === 1 && categorie(touches[0].type) === 'lecon' ? touches[0] : null;
-  const rejoindre = l && l.eleves.length < capDe(l) && !(UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel)) ? l : null;
+  const rejoindre = l && placeSurCreneau(l, Math.max(a, toMin(l.debut)), Math.min(b, toMin(l.fin))) && !(UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel)) ? l : null;
   const pris = rejoindre ? null : touches[0];
   const absent = absenceSur(g.col.dataset.mon, g.col.dataset.date, a, b);
   g.creneau = { debut: a, fin: b, pris, absent, rejoindre };
@@ -1627,7 +1627,7 @@ function bougerTrace(y) {
     return;
   }
   g.fantome.classList.toggle('refus', !!(pris || absent));
-  const raison = !pris ? '' : l && l.eleves.length >= capDe(l) ? `Cette leçon est complète (${l.eleves.length}/${capDe(l)}).`
+  const raison = !pris ? '' : l && !placeSurCreneau(l, Math.max(a, toMin(l.debut)), Math.min(b, toMin(l.fin))) ? `Cette leçon est complète à cette heure-là (${capDe(l)} élèves en même temps).`
     : l && UI.eleveSel && l.eleves.some((q) => q.eleveId === UI.eleveSel) ? 'Cet élève est déjà dans cette leçon.' : messageMoniteurPris(pris);
   g.fantome.innerHTML = `<b>${fromMin(a)} – ${fromMin(b)}</b><span>${fmtH((b - a) / 60)}</span>${pris ? `<em>⛔ ${esc(raison)}</em>` : absent ? `<em>⛔ ${esc(libelleAbsence(absent.a))}</em>` : rejoindre ? `<em class="ok">＋ Ajouter dans la leçon de ${esc(TYPES[l.type].label.toLowerCase())} (${heureCourte(l.debut)}-${heureCourte(l.fin)})</em>` : ''}`;
 }
@@ -2533,11 +2533,21 @@ function renderResults() {
 function messageMoniteurPris(o) {
   return `${moniteurNom(byId('moniteurs', o.moniteurId))} a déjà ${isExam(o.type) || isBlanc(o.type) ? 'un ' : 'une leçon de '}${TYPES[o.type].label.toLowerCase()} de ${o.debut} à ${o.fin} : en même temps, il peut faire tout en ${baseDe(o.type)}, mais pas du plateau et de la circulation à la fois.`;
 }
+// Leçon : nombre d'élèves en même temps (ex. 10h-12h puis 12h-14h = 1 à la fois, pas 2)
+function elevesEnMemeTemps(s, a, b) {
+  const plages = s.eleves.filter((q) => q.statut !== 'excuse').map((q) => { const h = horaireP(s, q); return [toMin(h.debut), toMin(h.fin)]; });
+  const lo = a != null ? a : -Infinity, hi = b != null ? b : Infinity;
+  const points = [...new Set(plages.map(([x]) => x).concat(a != null ? [a] : []))].filter((m) => m >= lo && m < hi);
+  return points.reduce((max, m) => Math.max(max, plages.filter(([x, y]) => x <= m && m < y).length), 0);
+}
+// Il reste une place sur ce créneau (a, b en minutes) de la leçon ?
+const placeSurCreneau = (s, a, b) => categorie(s.type) !== 'lecon' ? s.eleves.length < capDe(s) : elevesEnMemeTemps(s, a, b) < capDe(s);
 function seanceConflicts(s) {
   const errors = [];
   const cap = capDe(s);
   if (!s.date) errors.push('Choisissez une date.');
-  if (s.eleves.length > cap) errors.push(`${s.eleves.length} élèves pour ${cap} place${cap > 1 ? 's' : ''} en ${TYPES[s.type].label.toLowerCase()}.`);
+  const nbMax = categorie(s.type) === 'lecon' ? elevesEnMemeTemps(s) : s.eleves.length;
+  if (nbMax > cap) errors.push(`${nbMax} élèves en même temps pour ${cap} place${cap > 1 ? 's' : ''} en ${TYPES[s.type].label.toLowerCase()}.`);
   const avant = s.id ? byId('seances', s.id) : null;
   const memeCreneau = avant && avant.date === s.date && avant.debut === s.debut && avant.fin === s.fin && avant.moniteurId === s.moniteurId;
   const absent = !memeCreneau && s.moniteurId && s.date ? absenceSur(s.moniteurId, s.date, toMin(s.debut), toMin(s.fin)) : null;
